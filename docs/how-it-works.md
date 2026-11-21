@@ -45,7 +45,7 @@ The recipient's side (steps 5–7) always runs in a browser, whichever sender wa
 ### 1. Upload, phase 1
 
 - **Who acts:** the sender's browser (web app) or terminal (CLI), then the server.
-- **What crosses the wire:** a request to `POST /upload/begin`, authenticated by the login session and its CSRF token (web app) or by the API token in `Authorization: Bearer` (CLI). Both clients declare the share-format version they speak in a `protocol` field — today always `BKV3`; a server that doesn't speak it refuses before `H` mints, so an outdated client fails fast (#346). The server answers with a fresh `file_id`, a random 32-byte key share `H` and the version it speaks.
+- **What crosses the wire:** a request to `POST /upload/begin`, authenticated by the login session and its CSRF token (web app) or by the API token in `Authorization: Bearer` (CLI). Both clients must declare the share-format version they speak in a `protocol` field — today always `BKV3`; a request without it, or with a version the server doesn't speak, is refused before `H` mints (and the refusal names the version spoken), so an outdated client fails fast (#346). The server answers with a fresh `file_id`, a random 32-byte key share `H` and the version it speaks.
 - **What the server sees:** that this account is starting an upload. Nothing about the file or note yet.
 - **Never sees:** the file or note, and the password.
 - **Why:** the file key needs `H`, so `H` has to exist before anything is encrypted. The server keeps `H`; this is the half of the key it will later hand out exactly once. A share begun and never finished is swept once it is over an hour old (`KEY_SHARE_PENDING_TTL_SECONDS`), at the next `/upload/begin` or restart.
@@ -66,7 +66,7 @@ The recipient's side (steps 5–7) always runs in a browser, whichever sender wa
 ### 3. Upload, phase 2
 
 - **Who acts:** the sender's browser or terminal, then the server.
-- **What crosses the wire:** `POST /upload` with the ciphertext, the `file_id`, `V` and `SHA-256(receipt)`, authenticated the same way as step 1. Only the account that ran step 1 may finish it.
+- **What crosses the wire:** `POST /upload` with the ciphertext, the `file_id`, `V`, `SHA-256(receipt)` and the same `protocol` declaration as step 1, authenticated the same way. Only the account that ran step 1 may finish it.
 - **What the server sees:** the ciphertext and its approximate size, `V`, the receipt's hash, the expiry you chose, an optional private note to yourself, and for a file its declared extension. It stores the ciphertext (on disk or in S3) and binds `V` to `H`.
 - **Never sees:** the password, `Kp` and the content.
 - **Why:** `V` lets the server check the password later without ever learning it. `V` can't be turned back into `Kp`.
