@@ -343,7 +343,7 @@ def test_delete_file_says_so_in_the_page_language(client, app, files_store, csrf
                         headers=polish, follow_redirects=True)
 
     assert 'Przesyłkę usunięto' in deleted.get_data(as_text=True)
-    assert 'Nie znaleziono przesyłki' in again.get_data(as_text=True)
+    assert 'Tej przesyłki już nie ma' in again.get_data(as_text=True)
 
 
 def test_delete_file_requires_csrf(client, app, files_store):

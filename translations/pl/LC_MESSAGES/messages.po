@@ -222,10 +222,6 @@ msgid "No selected file"
 msgstr "Nie wybrano pliku"
 
 #: app.py
-msgid "Drop not found"
-msgstr "Nie znaleziono przesyłki"
-
-#: app.py
 msgid "Drop deleted"
 msgstr "Przesyłkę usunięto"
 

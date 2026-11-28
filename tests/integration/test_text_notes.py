@@ -377,24 +377,24 @@ def test_success_route_shows_file_wording_for_files(client, app, key_release_upl
     assert b'The file downloads once' in response.data
 
 
-def test_success_route_unknown_id_is_not_found(client, app):
+def test_success_route_unknown_id_is_gone(client, app):
     login_user(client, 'testuser', 'password')
 
     response = client.get(url_for('upload_success', file_id='no-such-id'), follow_redirects=True)
 
     assert response.request.path == url_for('index')
-    assert b'Drop not found' in response.data
+    assert b'This drop is gone' in response.data
     assert b'is in the hive' not in response.data
 
 
-def test_success_route_says_drop_not_found_in_the_page_language(client):
+def test_success_route_says_drop_is_gone_in_the_page_language(client):
     login_user(client, 'testuser', 'password')
 
     response = client.get(url_for('upload_success', file_id='nonexistentid'),
                           headers={'Accept-Language': 'pl'}, follow_redirects=True)
 
     assert response.request.path == url_for('index')
-    assert 'Nie znaleziono przesyłki' in response.get_data(as_text=True)
+    assert 'Tej przesyłki już nie ma' in response.get_data(as_text=True)
 
 
 def test_success_route_hides_other_users_share(client, app, files_store):
@@ -408,11 +408,11 @@ def test_success_route_hides_other_users_share(client, app, files_store):
     response = other.get(url_for('upload_success', file_id=file_id), follow_redirects=True)
 
     assert response.request.path == url_for('index')
-    assert b'Drop not found' in response.data
+    assert b'This drop is gone' in response.data
     assert b'is in the hive' not in response.data
 
 
-def test_success_route_says_drop_not_found_for_other_users_share_in_the_page_language(
+def test_success_route_says_drop_is_gone_for_other_users_share_in_the_page_language(
         client, app, files_store):
     login_user(client, 'testuser', 'password')
     file_id = upload_note(client, files_store).get_json()['file_id']
@@ -425,10 +425,10 @@ def test_success_route_says_drop_not_found_for_other_users_share_in_the_page_lan
                          headers={'Accept-Language': 'pl'}, follow_redirects=True)
 
     assert response.request.path == url_for('index')
-    assert 'Nie znaleziono przesyłki' in response.get_data(as_text=True)
+    assert 'Tej przesyłki już nie ma' in response.get_data(as_text=True)
 
 
-def test_success_route_gone_drop_answers_like_not_found(client, app, files_store, claim_ticket):
+def test_success_route_gone_drop_answers_like_a_missing_one(client, app, files_store, claim_ticket):
     """An already-opened drop has no live link to celebrate: /success
     answers exactly like a drop that isn't there (#233)."""
     login_user(client, 'testuser', 'password')
@@ -443,5 +443,5 @@ def test_success_route_gone_drop_answers_like_not_found(client, app, files_store
 
     assert gone.status_code == missing.status_code
     assert gone.request.path == missing.request.path == url_for('index')
-    assert b'Drop not found' in gone.data
+    assert b'This drop is gone' in gone.data
     assert b'is in the hive' not in gone.data

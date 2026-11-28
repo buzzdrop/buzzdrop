@@ -1686,7 +1686,7 @@ def delete_file(file_id):
         return redirect(url_for('index'))
 
     if not file_info or file_info.get('uploaded_by') != current_username:
-        flash(_('Drop not found'))
+        flash(_('This drop is gone'))
         return redirect(url_for('index'))
 
     # Remove the file from storage if it hasn't been downloaded yet
@@ -1706,13 +1706,13 @@ def delete_file(file_id):
 def upload_success(file_id):
     file_info = file_repo.get_by_id(file_id)
     if not file_info or file_info.get('uploaded_by') != get_current_user()['username']:
-        flash(_('Drop not found'))
+        flash(_('This drop is gone'))
         return redirect(url_for('index'))
     # A drop already opened or expired has no live link to celebrate —
     # answer like a drop that isn't there (#233).
     if (file_info.get('downloaded_at') is not None
             or check_and_handle_expiry(file_info)):
-        flash(_('Drop not found'))
+        flash(_('This drop is gone'))
         return redirect(url_for('index'))
     share_link = url_for('view_file', file_id=file_id, _external=True)
     return render_template('success.html', share_link=share_link,
