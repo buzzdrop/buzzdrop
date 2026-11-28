@@ -73,15 +73,18 @@ Optional: enable "notify me when opened" to get one email with the decryption ou
 Terminal client that speaks the same protocol — encrypts locally, uploads via API token.
 
 ```bash
-# Install the binary
+# Install the binary of the newest version (or pin one: releases/download/vX.Y.Z/buzz)
 curl -fsSL https://github.com/buzzdrop/buzzdrop/releases/latest/download/buzz -o ~/.local/bin/buzz
 chmod +x ~/.local/bin/buzz
+buzz --version
 
 # Configure: ~/.buzz_token → {"token": "<api-token>", "server": "https://your-host"}
 buzz file.pdf                  # generates a 6-word passphrase
 buzz file.pdf -p mypassword
 buzz file.pdf --expiry 2025-12-31T23:59+01:00   # expiry needs an explicit zone
 ```
+
+The CLI is released with the server, one version for both: use the CLI of the version your server runs, and see [CHANGELOG.md](CHANGELOG.md) for what changed. Each Release also carries `buzz.sha256` and a build-provenance attestation (`gh attestation verify ~/.local/bin/buzz -R buzzdrop/buzzdrop`).
 
 Get an API token with `POST /api/token` (see below) — it's shown once. `buzz` refuses plain `http://` servers outside localhost unless you pass `--insecure`, and it aborts against a server that doesn't answer `/upload/begin`.
 

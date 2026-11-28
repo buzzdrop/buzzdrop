@@ -18,6 +18,7 @@ Never commit issue work to `main`. Before the first change, branch off an up-to-
   - what to expect, and what the behaviour was before the change.
 
   When nothing is visible in the app (docs, CI, tests only, an internal refactor), write one line saying so instead.
+- **Changelog.** When a change is visible to a user, a self-hoster, an API client or the CLI, the PR adds its line under `## Unreleased` in `CHANGELOG.md`; a breaking change says what to do. Otherwise label the PR `no-changelog`. CI's `changelog` job checks it. Rules and how a version is cut: `docs/dev/changelog.md`.
 - **No secrets.** Never put real credentials, secrets or tokens in a PR description, a commit message or a GitHub comment. That covers values from `.env`, passwords, API tokens, `FLASK_SECRET_KEY`/`TOKEN_HASH_SECRET`, S3 or SMTP keys, session cookies, and the drop links and passwords of real drops. Test values are fine: the ones in `tests/e2e/e2e.env`, `tests/e2e/support.js`, the `conftest.py` users and the placeholders in `.env.example`. When the steps need a real secret, name the variable (e.g. `set S3_SECRET_KEY`) and leave out its value.
 
 ## Commands
@@ -55,6 +56,7 @@ Each pointer names when to read it. Folder-level `CLAUDE.md` files load on their
   - The server renders its own text in UTC. The index page script (`features/shared-files`) shows local times with `Intl` from the `<field>_iso` twins. `DEFAULT_TIMEZONE` is used for notification emails only.
 - **`BKV3` and `BKD1` are the only share formats.** BKV3 envelopes drops, BKD1 envelopes dropzone submissions (`docs/dev/share-protocol.md`). Legacy formats are rejected — a deliberate pre-production break, with no backward compatibility.
 - **JSON responses stay English.** An error the web UI may show carries a stable `code` that the browser maps to its own text.
+- **One product, one change** (ADR-0004). The server, the browser front end and the `buzz` CLI are one product with one version. A change to what they share (protocol, API routes and their answers, crypto, passphrase, limits, a behaviour both clients offer) updates all of them in the same PR; say in the PR which parts it touched and why any part needs nothing.
 - **Protocol contract — keep in step.** When a response of `/upload/begin`, `/upload`, `/download`, `/release`, `/report_decryption` or the dropzone routes (`/api/dropzones*`, `/dropzone/<id>/submit`, `/dropzones/<id>/release|submission|report|delete`) changes (its status, its body or the condition that triggers it), the JS protocol fake must follow. The steps are in `tests/CLAUDE.md` §Protocol contract.
 - **Explainer — keep in step.** `docs/how-it-works.md` is the technical account of the share flow. The reader-level explainer is a page on the Website (`WEBSITE_URL`), written from it; the App serves no explainer page.
   - A change to the upload/view/release/download/expiry flow, the crypto, what is stored or how long it is kept must update the doc in the same PR, and say whether a claim the Website's explainer makes has changed, in which case the PR links a `buzzdrop/website` issue. Otherwise the PR says the flow is unaffected.

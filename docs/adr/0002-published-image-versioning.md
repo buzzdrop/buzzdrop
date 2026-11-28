@@ -24,5 +24,5 @@ Self-hosters run a published image, `ghcr.io/buzzdrop/buzzdrop` (public, GHCR on
 
 - The image carries its version as `BUZZDROP_VERSION` (`main+<sha>` on `main` builds) and as OCI labels (`org.opencontainers.image.version`, `.revision`, `.source`). Showing it in the app is a separate decision.
 - Each image gets a GitHub build-provenance attestation (`gh attestation verify`). No cosign signature, no SBOM.
-- The image workflow is separate from `release-cli.yml`. The CLI keeps its own `cli-*` tags and is not versioned with the app.
+- ~~The image workflow is separate from `release-cli.yml`. The CLI keeps its own `cli-*` tags and is not versioned with the app.~~ Superseded by [ADR-0004](0004-one-version-for-app-and-cli.md): Buzzdrop is one product, and a version tag releases the app and the CLI together.
 - The base image must have arm64 wheels for our dependencies. armv7 is not built.

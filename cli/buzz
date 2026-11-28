@@ -38,6 +38,11 @@ from html.parser import HTMLParser
 from io import BytesIO
 from urllib.parse import urlparse
 
+# The version this binary belongs to (ADR-0004). The release workflow
+# (.github/workflows/release-cli.yml) replaces 'dev' with X.Y.Z when it
+# builds a version's binary; a checkout run from source says 'dev'.
+VERSION = 'dev'
+
 # ---------------------------------------------------------------------------
 # EFF large wordlist (public domain) — 7776 unique words.
 # Source: https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
@@ -2189,6 +2194,7 @@ def main():
                     "Subcommand: 'buzz dropzone' — collect files through a "
                     'request link (docs/adr/0001).',
     )
+    parser.add_argument('--version', action='version', version=f'buzz {VERSION}')
     parser.add_argument('file', help='File to share')
     parser.add_argument(
         '-p', '--password',

@@ -14,4 +14,4 @@ It encrypts with the same `BKV3` format as the browser and runs the same two-pha
 
 Its crypto, upload and passphrase functions are part of the `docs/how-it-works.md` fingerprint; the exact list is the `'cli/buzz'` entry of `FUNCTIONS` in `tests/unit/test_how_it_works_fingerprint.py`.
 
-A push to `main` that changes `cli/` or `requirements-cli.txt` builds a binary and publishes it to GitHub Releases (`.github/workflows/release-cli.yml`).
+The CLI is released with the app, one version for both (ADR-0004). A version tag builds the binary with `VERSION` stamped (`buzz --version`; `dev` from source) and attaches it to the version's GitHub Release (`.github/workflows/release-cli.yml`). A pull request that touches `cli/` builds and smoke-tests it without releasing. `VERSION = 'dev'` must stay one line of exactly that form: the workflow replaces it.
