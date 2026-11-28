@@ -1,25 +1,66 @@
-name: Release CLI
+name: Release
 
+# One version for the app and the CLI (ADR-0004).
+#
+# - Called by CI on a version tag vX.Y.Z, once every check has passed and
+#   the image is published: builds `buzz` stamped with X.Y.Z and creates the
+#   version's GitHub Release, its notes the version's CHANGELOG.md section,
+#   with `buzz` and `buzz.sha256` attached. That Release is Latest, so the
+#   README's releases/latest/download/buzz is always the newest version's.
+# - On a pull request that touches the CLI: builds and smoke-tests the
+#   binary only, so a broken build shows before a version is cut.
 on:
-  push:
+  workflow_call:
+  pull_request:
     branches: [ main ]
     paths:
       - 'cli/**'
       - 'requirements-cli.txt'
+      - 'requirements-cli-build.txt'
+      - '.github/workflows/release-cli.yml'
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-release:
+  cli:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
       attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASING: ${{ github.ref_type == 'tag' }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
-        with:
-          fetch-depth: 0
+
+      # X.Y.Z for a version tag; dev for a pull request's test build.
+      - name: Compute the version
+        id: version
+        run: |
+          if [ "$RELEASING" = true ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Fails before anything is built if the changelog lacks the version.
+      - name: Release notes from CHANGELOG.md
+        if: env.RELEASING == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md \
+            | sed '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "::error title=Release::CHANGELOG.md has no '## $VERSION — …' section (docs/dev/changelog.md §Cutting a version)."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/notes.md"
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
@@ -30,6 +71,13 @@ jobs:
         run: |
           pip install --require-hashes -r requirements-cli-build.txt
 
+      - name: Stamp the version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          test "$(grep -c "^VERSION = 'dev'$" cli/buzz)" = 1
+          sed -i "s/^VERSION = 'dev'$/VERSION = '$VERSION'/" cli/buzz
+
       - name: Build binary with PyInstaller
         run: |
           pyinstaller \
@@ -39,8 +87,11 @@ jobs:
             cli/buzz
 
       - name: Smoke-test binary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           ./dist/buzz --help
+          test "$(./dist/buzz --version)" = "buzz $VERSION"
 
       - name: Checksum binary
         run: |
@@ -49,61 +100,19 @@ jobs:
 
       # Verify with: gh attestation verify ~/.local/bin/buzz -R buzzdrop/buzzdrop
       - name: Attest build provenance
+        if: env.RELEASING == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4
         with:
           subject-path: dist/buzz
 
-      - name: Compute release tag
-        id: tag
+      - name: Create the version's GitHub Release
+        if: env.RELEASING == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          echo "tag=cli-$(date -u '+%Y%m%d%H%M%S')-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3
-        with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: "buzz CLI – ${{ steps.tag.outputs.tag }}"
-          body: |
-            Automated release of the `buzz` CLI binary.
-
-            ## Breaking change
-
-            API tokens generated before Buzzdrop switched token storage to
-            PBKDF2-HMAC-SHA256 are no longer accepted by this release. Generate
-            a replacement token with `POST /api/token` and update
-            `~/.buzz_token` before using this CLI build.
-
-            **Triggered by commit:** ${{ github.sha }}
-            **Commit message:** ${{ github.event.head_commit.message }}
-
-            ## Installation
-
-            ```bash
-            curl -fsSL https://github.com/${{ github.repository }}/releases/download/${{ steps.tag.outputs.tag }}/buzz -o ~/.local/bin/buzz
-            chmod +x ~/.local/bin/buzz
-            ```
-
-            Verify the download (optional but recommended):
-
-            ```bash
-            curl -fsSL https://github.com/${{ github.repository }}/releases/download/${{ steps.tag.outputs.tag }}/buzz.sha256 -o /tmp/buzz.sha256
-            (cd ~/.local/bin && sha256sum -c /tmp/buzz.sha256)
-            gh attestation verify ~/.local/bin/buzz -R ${{ github.repository }}
-            ```
-
-            Then create `~/.buzz_token`:
-            ```json
-            {"token": "YOUR_API_TOKEN", "server": "https://your-buzzdrop-instance.example.com"}
-            ```
-
-            ## Usage
-
-            ```
-            buzz file.pdf                    # generates a random 6-word passphrase
-            buzz file.pdf -p my-passphrase   # use your own password
-            buzz file.pdf --expiry 2025-12-31T23:59+01:00
-            ```
-          files: |
-            dist/buzz
-            dist/buzz.sha256
-          fail_on_unmatched_files: true
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Buzzdrop $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            dist/buzz dist/buzz.sha256

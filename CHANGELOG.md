@@ -10,6 +10,14 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 None.
 
+### Changed
+
+- **The `buzz` CLI is released with the server, one version for both** (#486). Each version's GitHub Release carries the `buzz` binary and `buzz.sha256`, and `releases/latest/download/buzz` gives the newest version's CLI. Separate `cli-*` Releases are no longer made; the existing ones stay.
+
+### Added
+
+- **`buzz --version`** says which version a binary belongs to (#486).
+
 ## 0.2.0 — 2026-11-28
 
 The image is ghcr.io/buzzdrop/buzzdrop:0.2.0 (amd64, arm64).

@@ -36,14 +36,7 @@ A change is **breaking** when an instance or a client that works on the previous
 2. **Pick the number**: minor if `Breaking changes` lists anything, patch otherwise.
 3. **Open a PR** that renames `## Unreleased` to `## X.Y.Z — YYYY-MM-DD`, puts the line `The image is ghcr.io/buzzdrop/buzzdrop:X.Y.Z (amd64, arm64).` first in it, adds a last line `Dependency updates: …` from the `dependencies` PRs, and starts a new empty `## Unreleased` with `### Breaking changes` / `None.` above it.
 4. **After it merges**, on an up-to-date `main` whose CI is green, tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. CI publishes `X.Y.Z`, `X.Y` and `latest` (`docs/dev/configuration.md` §Cutting a version).
-5. **Publish the GitHub Release** once the tag's CI is green, with the section as its notes:
-
-   ```bash
-   awk -v v="X.Y.Z" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > /tmp/notes.md
-   gh release create vX.Y.Z --title "Buzzdrop X.Y.Z" --notes-file /tmp/notes.md --latest=false
-   ```
-
-   `--latest=false` matters: the README installs the CLI from `releases/latest/download/buzz`, so GitHub's "Latest" release must stay the newest `cli-*` one, which carries the `buzz` binary. A version marked Latest breaks that download until a `cli-*` release is marked Latest again (`gh release edit <cli-tag> --latest`).
+5. **CI does the rest** once the tag's checks pass (ADR-0004): it publishes the image, builds `buzz` stamped with the version, and creates the GitHub Release "Buzzdrop X.Y.Z" with the version's section as its notes and `buzz` and `buzz.sha256` attached. Nothing is published by hand. If the tag's CI fails, fix `main`, delete the tag (`git push origin :vX.Y.Z`) and tag again.
 
 ## When to cut a version
 
