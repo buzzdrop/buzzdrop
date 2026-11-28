@@ -1,10 +1,15 @@
-# ADR-0004: One version for the app and the CLI
+# ADR-0004: Buzzdrop is one product: one change, one version
 
 - Status: accepted
 - Date: 2026-11-28
 - Decided in [One version for the app and the CLI](https://github.com/buzzdrop/buzzdrop/issues/486). Supersedes the CLI part of [ADR-0002](0002-published-image-versioning.md) ("The CLI keeps its own `cli-*` tags and is not versioned with the app").
 
-The `buzz` CLI and the server are one product: the CLI speaks the server's protocol, and a server change (a refused login, a new route) can need a new CLI. So they share one version. A `vX.Y.Z` tag releases both, from the same commit, after the same checks.
+Buzzdrop is one product: the server (Python), the web front end (browser JS, templates) and the `buzz` CLI. They speak one protocol, and a change in one part usually needs the others: a refused login, a new route or a new field changes the server, the page that calls it and the CLI that calls it.
+
+So:
+
+- **One change, every part.** A change that touches what the parts share (the share or dropzone protocol, an API route, its status or JSON, the crypto, the passphrase, a limit, a user-facing behaviour both clients offer) changes the server, the front end and the CLI together, in the same pull request. No part ships a half: the CLI is not left behind the browser, nor the browser behind the CLI.
+- **One version, one tag.** A `vX.Y.Z` tag releases the whole product, the image and the CLI, from the same commit, after the same checks. There are no separate versions for any part.
 
 ## What a version tag does
 
