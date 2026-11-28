@@ -40,8 +40,10 @@ A change is **breaking** when an instance or a client that works on the previous
 
    ```bash
    awk -v v="X.Y.Z" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > /tmp/notes.md
-   gh release create vX.Y.Z --title "Buzzdrop X.Y.Z" --notes-file /tmp/notes.md
+   gh release create vX.Y.Z --title "Buzzdrop X.Y.Z" --notes-file /tmp/notes.md --latest=false
    ```
+
+   `--latest=false` matters: the README installs the CLI from `releases/latest/download/buzz`, so GitHub's "Latest" release must stay the newest `cli-*` one, which carries the `buzz` binary. A version marked Latest breaks that download until a `cli-*` release is marked Latest again (`gh release edit <cli-tag> --latest`).
 
 ## When to cut a version
 
