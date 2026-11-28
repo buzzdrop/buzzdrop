@@ -18,6 +18,7 @@ Never commit issue work to `main`. Before the first change, branch off an up-to-
   - what to expect, and what the behaviour was before the change.
 
   When nothing is visible in the app (docs, CI, tests only, an internal refactor), write one line saying so instead.
+- **Changelog.** When a change is visible to a user, a self-hoster, an API client or the CLI, the PR adds its line under `## Unreleased` in `CHANGELOG.md`; a breaking change says what to do. Otherwise label the PR `no-changelog`. CI's `changelog` job checks it. Rules and how a version is cut: `docs/dev/changelog.md`.
 - **No secrets.** Never put real credentials, secrets or tokens in a PR description, a commit message or a GitHub comment. That covers values from `.env`, passwords, API tokens, `FLASK_SECRET_KEY`/`TOKEN_HASH_SECRET`, S3 or SMTP keys, session cookies, and the drop links and passwords of real drops. Test values are fine: the ones in `tests/e2e/e2e.env`, `tests/e2e/support.js`, the `conftest.py` users and the placeholders in `.env.example`. When the steps need a real secret, name the variable (e.g. `set S3_SECRET_KEY`) and leave out its value.
 
 ## Commands

@@ -1,0 +1,59 @@
+name: Changelog
+
+# A PR that touches the shipped code must add its line to CHANGELOG.md,
+# or say it changes nothing anyone sees with the `no-changelog` label
+# (`dependencies` for Dependabot). docs/dev/changelog.md has the rules.
+# Re-runs when a label is added or removed, so the label takes effect.
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened, labeled, unlabeled ]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: changelog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+      LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+    steps:
+      - name: Require a CHANGELOG.md entry for shipped code
+        run: |
+          set -euo pipefail
+          for label in $LABELS; do
+            case "$label" in
+              no-changelog|dependencies)
+                echo "Label '$label': no changelog entry needed."
+                exit 0 ;;
+            esac
+          done
+
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+
+          if grep -qx 'CHANGELOG.md' <<<"$files"; then
+            echo "CHANGELOG.md is updated."
+            exit 0
+          fi
+
+          # The code a self-hoster runs: the root modules and what the image ships.
+          shipped=$(grep -E '^([^/]+\.py|auth/.*|db/.*|templates/.*|static/.*|translations/.*|cli/.*|Dockerfile|gunicorn\.conf\.py|requirements(-cli)?\.txt|render\.yaml)$' <<<"$files" || true)
+
+          if [ -z "$shipped" ]; then
+            echo "No shipped code changed: no changelog entry needed."
+            exit 0
+          fi
+
+          echo "::error title=Changelog::This PR changes shipped code but not CHANGELOG.md. Add its line under '## Unreleased' (docs/dev/changelog.md), or label it no-changelog if nothing a user, self-hoster, API client or CLI user sees changes."
+          echo "Shipped files changed:"
+          echo "$shipped"
+          exit 1

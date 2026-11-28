@@ -1,0 +1,78 @@
+# Changelog
+
+What changed in each Buzzdrop version, newest first. A version is the image a self-hoster runs, `ghcr.io/buzzdrop/buzzdrop:<version>` ([ADR-0002](docs/adr/0002-published-image-versioning.md)). On `0.x` a minor version may break things and a patch never does: read **Breaking changes** before crossing a minor.
+
+Every pull request that changes what a user, a self-hoster, an API client or the `buzz` CLI sees adds its line under **Unreleased**. The rules, and how a version is cut from this file, are in [`docs/dev/changelog.md`](docs/dev/changelog.md).
+
+## Unreleased
+
+### Breaking changes
+
+None.
+
+## 0.2.0 — 2026-11-28
+
+The image is ghcr.io/buzzdrop/buzzdrop:0.2.0 (amd64, arm64).
+
+### Breaking changes
+
+- **A misconfigured instance now refuses to start instead of guessing.** Read the error and fix the variable it names (#466):
+  - A boolean variable set to a value Buzzdrop doesn't recognise (anything other than `1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off`, any case) stops the start. 0.1.1 read such a value as off, so `SESSION_COOKIE_SECURE=enabled` switched secure cookies off.
+  - An unknown `FLASK_ENV` (e.g. `prod`) stops the start. 0.1.1 fell back to the development configuration.
+  - Each entry in `LANGUAGES` must be a valid locale.
+- **Signing in through `POST /login` needs the page's CSRF token** (#466). Scripts that post the login form directly must first read the token from the login page. Use the `buzz` CLI from `cli-20261120101434-2b019b2` or later. Older CLI versions can't set up a token on first run against this version. API tokens (`Authorization: Bearer`) are unaffected.
+- **Fetch routes answer an expired or missing session with `401 {"code": "login_required"}`** instead of redirecting to the login page (#434). This covers `/upload/begin`, `/upload`, `POST /api/token`, `/api/user/files/status`, `/api/dropzones*` and the dropzone release, submission and delete routes. Only requests without a Bearer token or a session are affected.
+- **An `Authorization` header other than Bearer no longer skips the CSRF check** (#466).
+- **`HEAD /download/<id>` answers 405** (#466). A HEAD request used to burn the one-time download ticket.
+
+### Changed
+
+- **The server no longer stores file names** (#440). Uploads send only the extension, and the drop list titles a file by its memo or by its time. The notification email no longer names the file. Existing drops keep their stored names until they are deleted or expire, but the names are no longer shown.
+- **Dead links and missing drops use plainer wording** (#482). "There's no drop at this link" replaces "This drop is gone". A sender's own opened or expired drop, and a requester's own collected or expired dropzone, now say which it is.
+- **Polish copy without hive metaphors** (#483): „Zaloguj się", „Plik gotowy", „Notatka gotowa", and more.
+- **Messages appear as toasts that close by themselves** (#475).
+- **Error pages are themed**, including 429 and other HTTP errors, and carry the footer with the source-code link (#448). A request with a JSON body gets JSON errors.
+- **The dropzone password gets a strength check** when a dropzone is created (#438).
+- **The open-notification email names the drop by its memo** (#470).
+
+### Added
+
+- **API token labels**, e.g. "laptop CLI", set at Generate token or as `label` in `POST /api/token`. Revoke names the token by its label (#461). The database gains the `api_tokens.label` column on start, with no manual step.
+- **`TRUSTED_PROXY_IPS`**, optional: honour forwarded client-IP headers only from these peers (#466). If left empty, the behaviour stays the same and a warning is logged at start. Guidance is in `docs/dev/edge-hardening.md`.
+- **`python cleanup_orphans.py`** (`--dry-run`) deletes stored blobs that no drop or submission references, locally or on S3 (#466).
+
+### Security
+
+- Login timing no longer reveals which usernames exist (#466).
+- The image's base and Python dependencies are pinned by digest and hash. CI actions are pinned by SHA (#466).
+- The `buzz` CLI release ships `buzz.sha256` and a build-provenance attestation (#466).
+
+### Fixed
+
+- The `buzz` CLI sets up its token on first run again (#436).
+- The success page is never empty and is never shown for a dead drop (#311).
+- A decryption the recipient reported as failed shows "Reported as failed", not "Locked" (#466).
+
+Dependency updates: gunicorn 27.0.0, boto3 1.44.1.
+
+## 0.1.1 — 2026-11-08
+
+The image is ghcr.io/buzzdrop/buzzdrop:0.1.1 (amd64, arm64).
+
+### Breaking changes
+
+None.
+
+### Changed
+
+- An ephemeral instance now tells visitors it keeps no data across restarts, on every page and on the dead-link page. It is switched on by `EPHEMERAL_INSTANCE=true`, which the Render Try it button sets.
+- Try it deploys on Render now run in Frankfurt.
+- The README links to the Try it page.
+
+## 0.1.0 — 2026-11-07
+
+First published version. The image is ghcr.io/buzzdrop/buzzdrop:0.1.0 (amd64, arm64).
+
+### Breaking changes
+
+None (first version).

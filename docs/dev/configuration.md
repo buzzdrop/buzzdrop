@@ -98,11 +98,11 @@ CI publishes the image to `ghcr.io/buzzdrop/buzzdrop` (public) for amd64 and arm
 - Each published index has a GitHub build-provenance attestation. Check it with `gh attestation verify oci://ghcr.io/buzzdrop/buzzdrop:<tag> -R buzzdrop/buzzdrop`.
 - There is no moving `0` tag, and old `main`/`sha-*` images are kept.
 
-**Cutting a version** (by hand). Versions are SemVer on `0.x`: a minor bump may break things, a patch never does.
+**Cutting a version** (by hand). Versions are SemVer on `0.x`: a minor bump may break things, a patch never does. The notes come from `CHANGELOG.md`; the full steps, from renaming `Unreleased` to publishing the Release, are in `docs/dev/changelog.md` §Cutting a version.
 
-1. On an up-to-date `main` whose CI is green, tag it and push the tag: `git tag v0.4.2 && git push origin v0.4.2`. Only `vX.Y.Z` tags publish; a pre-release suffix doesn't match.
+1. On an up-to-date `main` whose CI is green and whose `CHANGELOG.md` names the version, tag it and push the tag: `git tag v0.4.2 && git push origin v0.4.2`. Only `vX.Y.Z` tags publish; a pre-release suffix doesn't match.
 2. CI runs again on the tag and publishes `0.4.2`, `0.4` and `latest`.
-3. Publish a GitHub Release for the tag. Its notes always have a **Breaking changes** section, even when it says "None". Outside the GitHub Release itself, text for self-hosters says **version** (see `CONTEXT.md`).
+3. Publish a GitHub Release for the tag, with the version's `CHANGELOG.md` section as its notes. They always have a **Breaking changes** section, even when it says "None". Outside the GitHub Release itself, text for self-hosters says **version** (see `CONTEXT.md`).
 
 The CLI is not versioned with the app: `release-cli.yml` keeps its own `cli-*` tags.
 
