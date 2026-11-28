@@ -2,7 +2,7 @@
    section (features/composer): the refusals it shows in its own error
    regions, in the responder's "submit" wording. `strings` covers the
    status line and the per-code refusal text keyed by /submit's `code`;
-   'consumed'/'expired'/'invalid_link' mirror _drop_gone's uniform tone —
+   'consumed'/'expired'/'invalid_link' mirror _dropzone_gone's uniform tone —
    the page never says which case it is beyond what the server answered. #}
 {% set composer = {
     'chooseFile': _('Choose a file to submit.'),
@@ -24,7 +24,7 @@
     'unreachable': _('Could not reach the server — check the connection and try again.'),
     'throttled': _('Too many tries in a short time — wait a minute and try again.'),
     'refusals': {
-        'not_found': _('This dropzone is gone. Ask the requester for a new link.'),
+        'not_found': _("There's no dropzone at this link. Ask the requester for a new link."),
         'invalid_link': _('This request link is not valid — check that the whole link was copied, including the part after #.'),
         'consumed': _('This request link was already used. Ask the requester for a new one.'),
         'expired': _('This dropzone has expired. Ask the requester for a new link.'),

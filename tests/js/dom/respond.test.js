@@ -147,7 +147,7 @@ describe('respond page', () => {
 
     describe('what the server refuses', () => {
         it.each(/** @type {const} */ ([
-            ['the zone was deleted', 'gone', 'This dropzone is gone. Ask the requester for a new link.'],
+            ['the zone was deleted', 'gone', "There's no dropzone at this link. Ask the requester for a new link."],
             ['the link was already used', 'used', 'This request link was already used. Ask the requester for a new one.'],
             ['the zone has expired', 'expired', 'This dropzone has expired. Ask the requester for a new link.'],
             ['the file is over the server\'s limit', 'too-large', 'That file is too large for this server.'],

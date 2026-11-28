@@ -136,9 +136,9 @@ _Avoid_: timed out
 The sender removed the drop.
 _Avoid_: revoked, cancelled
 
-**Gone**:
-What a recipient is told about any drop they can no longer open, deliberately without saying why.
-_Avoid_: unavailable, not found
+**Dead link**:
+A drop link or request link that opens nothing — because its drop was opened, expired, locked or deleted, or because it never existed. Whoever has no right to know which is told one thing for all of these, worded to be true in every case: there is nothing at this link. It never says that something was there, nor why it isn't. The sender about their own drop, and the requester about their own dropzone, are told its state instead.
+_Avoid_: gone, no longer, already (each implies something was there), not found, unavailable
 
 ### Product
 

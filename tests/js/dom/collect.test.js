@@ -199,10 +199,10 @@ describe('collect page', () => {
             ['earlier tries used up every attempt', 'locked-out', 'Too many incorrect passwords — this dropzone is locked.'],
             ['another session won the release', 'already-released', 'This submission was already collected.'],
             ['the submission was already taken', 'already-collected', 'This submission was already collected.'],
-            ['the zone has expired', 'expired', 'This dropzone is gone.'],
-            ['the zone was deleted', 'deleted', 'This dropzone is gone.'],
-            ['the collect window closed', 'collect-window-closed', 'This dropzone is gone.'],
-            ['the wrapped key can\'t be fetched', 'key-unavailable', 'This dropzone is gone.'],
+            ['the zone has expired', 'expired', 'This submission can no longer be collected.'],
+            ['the zone was deleted', 'deleted', 'This submission can no longer be collected.'],
+            ['the collect window closed', 'collect-window-closed', 'This submission can no longer be collected.'],
+            ['the wrapped key can\'t be fetched', 'key-unavailable', 'This submission can no longer be collected.'],
             ['the server fails', 'error', 'The server refused to release this submission.'],
         ]))('%s', async (_, server, message) => {
             const page = await openCollectPage({ server });

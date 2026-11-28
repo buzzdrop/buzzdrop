@@ -45,11 +45,11 @@ describe('in Polish', () => {
         expect(screen.queryByText(/w zmiennych/, keepingNonBreakingSpaces)).toBeNull();
     });
 
-    it('serves the drop-is-gone page', () => {
+    it('serves the dead-link page', () => {
         const gone = openGonePage({ language: 'pl' });
 
         expect(gone.language()).toBe('pl');
-        expect(screen.getByRole('heading', { name: 'Tej przesyłki już nie ma' })).toBeVisible();
+        expect(screen.getByRole('heading', { name: 'Pod tym linkiem nie ma przesyłki' })).toBeVisible();
         expect(screen.getByText('Poproś nadawcę o nową.')).toBeVisible();
         expect(screen.getByRole('link', { name: 'Jak działa Buzzdrop' })).toBeVisible();
         expect(screen.getByRole('link', { name: 'Zaloguj' })).toBeVisible();
@@ -352,9 +352,9 @@ describe('in Polish', () => {
 
     it.each([
         ['a drop locked before this try', { server: /** @type {const} */ ('burned') },
-            'Tej przesyłki już nie ma. Poproś nadawcę o nową.'],
+            'Pod tym linkiem nie ma przesyłki. Poproś nadawcę o nową.'],
         ['an expired drop', { server: /** @type {const} */ ('expired') },
-            'Tej przesyłki już nie ma. Poproś nadawcę o nową.'],
+            'Pod tym linkiem nie ma przesyłki. Poproś nadawcę o nową.'],
         ['a refused release', { server: /** @type {const} */ ('error') },
             'Serwer odmówił otwarcia tej przesyłki.'],
         ['a corrupted drop', { share: /** @type {const} */ ('corrupted') },

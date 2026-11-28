@@ -1,4 +1,5 @@
 import pytest
+from markupsafe import escape
 import os
 import re
 from flask import url_for, session, current_app
@@ -307,7 +308,7 @@ def test_public_views_do_not_show_private_note(client, files_store, csrf_form_da
 def test_view_file_not_found_or_downloaded(client):
     response = client.get(url_for('view_file', file_id='nonexistentid'))
     assert response.status_code == 404
-    assert b'This drop is gone' in response.data
+    assert str(escape("There's no drop at this link")) in response.get_data(as_text=True)
 
 
 def test_delete_file_requires_login(client):
@@ -343,7 +344,7 @@ def test_delete_file_says_so_in_the_page_language(client, app, files_store, csrf
                         headers=polish, follow_redirects=True)
 
     assert 'Przesyłkę usunięto' in deleted.get_data(as_text=True)
-    assert 'Tej przesyłki już nie ma' in again.get_data(as_text=True)
+    assert 'Nie ma takiej przesyłki' in again.get_data(as_text=True)
 
 
 def test_delete_file_requires_csrf(client, app, files_store):
@@ -391,7 +392,7 @@ def test_view_file_expired(client, app, files_store, key_release_upload):
 
     response = client.get(url_for('view_file', file_id=file_id))
     assert response.status_code == 404
-    assert b'This drop is gone' in response.data
+    assert str(escape("There's no drop at this link")) in response.get_data(as_text=True)
     updated = files_store.get_by_id(file_id)
     assert updated['status'] == 'expired'
     assert not os.path.exists(updated['path'])

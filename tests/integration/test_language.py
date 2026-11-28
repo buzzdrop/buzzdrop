@@ -289,7 +289,7 @@ def test_the_gone_page_in_polish(client):
 
     assert response.status_code == 404
     html = response.get_data(as_text=True)
-    assert 'Tej przesyłki już nie ma' in html
+    assert 'Pod tym linkiem nie ma przesyłki' in html
     assert 'Jak działa Buzzdrop' in html
     assert _language_of(response) == 'pl'
 

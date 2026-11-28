@@ -2,7 +2,7 @@
    status line once the password is in, and why a submission can't be
    collected. Mirrors _view_strings.html for the reversed flow — the
    requester collects instead of the recipient opening. 'missing' never
-   says why (translations/pl/GLOSSARY.md, Gone). What the copy announces
+   says why (the requester learns the state from their list of dropzones). What the copy announces
    is clipboard-feedback's (_clipboard_feedback_strings.html). #}
 {# Set apart only so the translators' note sits right above its message. #}
 {# Translators: the requester's wrong passwords locked the dropzone; the lock can't be lifted. #}
@@ -27,7 +27,7 @@
     'gone': {
         'collected': _('This submission was already collected.'),
         'locked': locked,
-        'missing': _('This dropzone is gone.'),
+        'missing': _('This submission can no longer be collected.'),
         'refused': _('The server refused to release this submission.'),
         'corrupted': _('The submission could not be decrypted — it may be corrupted.'),
     },

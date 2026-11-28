@@ -392,7 +392,7 @@ def send_submission_notification_email(zone: dict) -> bool:
 app.add_template_filter(format_timestamp, 'timestamp')
 app.add_template_filter(iso_twin, 'timestamp_iso')
 
-# The recipient's pages, the "drop is gone" page included: their language
+# The recipient's pages, the dead-link page included: their language
 # is their browser's, and reloading one could lose the drop, so they offer
 # no language menu (#287). The respond page keeps its menu — its script
 # carries the #s fragment through the switch itself.
@@ -904,13 +904,25 @@ def _drop_gone():
     reveals nothing about which — just as /release answers a uniform 404
     and /download without a ticket answers a uniform 403 (#240).
     """
-    # The same for every dead link, so it doesn't say why this one is gone.
+    # Worded to be true even for a drop that never existed, so it never
+    # says one was there (CONTEXT.md, Dead link).
     detail = None
     if app.config['EPHEMERAL_INSTANCE']:
         detail = _('The drop may have been lost when this instance restarted.')
-    # Like the text, which never says why (translations/pl/GLOSSARY.md, Gone).
-    return _error_page(404, _('Dead link'), _('This drop is gone'),
+    return _error_page(404, _('Dead link'), _("There's no drop at this link"),
                        _('Ask the sender for a new one.'), detail=detail)
+
+
+def _dropzone_gone():
+    """
+    _drop_gone for a request link: the responder's page for a dropzone
+    that was consumed, expired or never existed, the same for each.
+    """
+    detail = None
+    if app.config['EPHEMERAL_INSTANCE']:
+        detail = _('The dropzone may have been lost when this instance restarted.')
+    return _error_page(404, _('Dead link'), _("There's no dropzone at this link"),
+                       _('Ask the requester for a new link.'), detail=detail)
 
 
 @app.route('/')
@@ -1685,8 +1697,9 @@ def delete_file(file_id):
         flash(_('Invalid request'))
         return redirect(url_for('index'))
 
+    # The same for a stranger's drop as for one that never existed.
     if not file_info or file_info.get('uploaded_by') != current_username:
-        flash(_('This drop is gone'))
+        flash(_("There's no such drop"))
         return redirect(url_for('index'))
 
     # Remove the file from storage if it hasn't been downloaded yet
@@ -1705,14 +1718,17 @@ def delete_file(file_id):
 @login_required
 def upload_success(file_id):
     file_info = file_repo.get_by_id(file_id)
+    # The same for a stranger's drop as for one that never existed.
     if not file_info or file_info.get('uploaded_by') != get_current_user()['username']:
-        flash(_('This drop is gone'))
+        flash(_("There's no such drop"))
         return redirect(url_for('index'))
-    # A drop already opened or expired has no live link to celebrate —
-    # answer like a drop that isn't there (#233).
-    if (file_info.get('downloaded_at') is not None
-            or check_and_handle_expiry(file_info)):
-        flash(_('This drop is gone'))
+    # A drop already opened or expired has no live link to celebrate (#233).
+    # It is the sender's own, so say which, as their list does.
+    if file_info.get('downloaded_at') is not None:
+        flash(_('This drop has already been opened.'))
+        return redirect(url_for('index'))
+    if check_and_handle_expiry(file_info):
+        flash(_('This drop has expired.'))
         return redirect(url_for('index'))
     share_link = url_for('view_file', file_id=file_id, _external=True)
     return render_template('success.html', share_link=share_link,
@@ -1940,13 +1956,13 @@ def _dropzone_rate_limit_key(prefix: str) -> str:
 )
 def respond_dropzone(dropzone_id):
     """The responder's page. A live, unconsumed, unexpired zone renders
-    the submit UI; everything else gets the same uniform 'gone' page a
-    dead drop link gets — the page reveals nothing about which."""
+    the submit UI; everything else gets one uniform dead-link page
+    (_dropzone_gone) — the page reveals nothing about which."""
     zone = file_repo.get_dropzone(dropzone_id)
     if (not zone or zone.get('link_consumed_at') is not None
             or zone.get('sv') is None
             or _expire_dropzone(zone)):
-        return _drop_gone()
+        return _dropzone_gone()
     return render_template(
         'respond.html',
         dropzone_id=dropzone_id,
@@ -2240,17 +2256,23 @@ def collect_dropzone(dropzone_id):
     interactive page where the password is proven, then the browser
     releases wS, fetches the submission ciphertext and decrypts it.
 
-    Uniform 'gone' for anything that isn't a live zone of this user's:
-    a stranger's zone, a missing one, an expired one, or an already
-    collected one (once collected_at is set there is nothing to
-    collect). A zone still awaiting a submission renders — its release
-    answers no_submission and the page says so."""
+    A stranger's zone and a missing one get the same page, so it reveals
+    nothing about whose a zone is. The requester's own zone that was
+    already collected (once collected_at is set there is nothing to
+    collect) or expired with nothing submitted is named for what it is,
+    as their list of dropzones does. A zone still awaiting a submission
+    renders — its release answers no_submission and the page says so."""
     zone = file_repo.get_dropzone(dropzone_id)
     current_user = get_current_user()
-    if (not zone or zone.get('created_by') != current_user['username']
-            or zone.get('collected_at') is not None
-            or _expire_dropzone(zone)):
-        return _drop_gone()
+    if not zone or zone.get('created_by') != current_user['username']:
+        return _error_page(404, _('Dead link'), _("There's no such dropzone"),
+                           _('Check your list of dropzones.'))
+    if zone.get('collected_at') is not None:
+        return _error_page(410, _('Dropzone'), _('This submission was already collected.'),
+                           _('Each submission can be collected once.'))
+    if _expire_dropzone(zone):
+        return _error_page(410, _('Dropzone'), _('This dropzone has expired.'),
+                           _('Nothing was submitted before it expired.'))
     max_attempts = current_app.config['DROPZONE_MAX_ATTEMPTS']
     attempts_remaining = max(0, max_attempts - (zone.get('attempts') or 0))
     return render_template(

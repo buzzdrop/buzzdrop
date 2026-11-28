@@ -37,7 +37,7 @@ The server renders the BKV3 envelope salt into the view page config, so nothing 
   - Refuses an `expiry` that isn't an ISO time with a zone (400, `timestamps.parse_expiry`). The check runs before the bind, so the share can retry. The browser sends `Date.toISOString()`.
   - Binds V to the pending share atomically, stores the encrypted blob and returns the share link. On a storage or DB failure the pending share is burned.
 - `/view/<file_id>` (GET): Shows the download confirmation page.
-  - A drop that was already opened, released (even if never downloaded), expired, never bound or never existed gets one uniform 404 "This drop is gone" page (`_drop_gone`, `templates/error.html`). The same applies on `/view/<file_id>/confirm`, so the page doesn't reveal which case it is. `/download/<id>` without a ticket answers a uniform 403 whatever the drop's state (#240).
+  - A drop that was already opened, released (even if never downloaded), expired, never bound or never existed gets one uniform 404 "There's no drop at this link" page (`_drop_gone`, `templates/error.html`). The same applies on `/view/<file_id>/confirm`, so the page doesn't reveal which case it is; its wording is true even for a drop that never existed (`CONTEXT.md`, Dead link). `/download/<id>` without a ticket answers a uniform 403 whatever the drop's state (#240).
   - Unknown URLs and server errors render the same template (`handle_not_found`/`handle_server_error`; JSON for API clients).
 - `/view/<file_id>/confirm` (POST): Shows the decryption interface, with the envelope salt in the page config
 - `/download/<file_id>` (GET): Serves the ciphertext once, and only to the release winner.
@@ -77,7 +77,7 @@ The reversed flow (`docs/adr/0001-dropzone-reverse-flow.md`): a requester create
 
 ### Submission (responder)
 
-1. `GET /dropzone/<id>` renders the respond page while the zone is live; a missing, consumed or expired zone gets the same uniform "drop is gone" page a dead drop link gets, so the page reveals nothing about which.
+1. `GET /dropzone/<id>` renders the respond page while the zone is live; a missing, consumed or expired zone gets one uniform "There's no dropzone at this link" page (`_dropzone_gone`), so the page reveals nothing about which.
 2. The responder's browser draws a fresh random `K` and encrypts `BKP-FIL2 ‖ receipt(32B) ‖ name_len(2B BE) ‖ name ‖ data` under AES-GCM — the BKV3 inner layout, but a **BKD1** envelope (`BKD1 ‖ iv(12) ‖ ciphertext`): BKV3's salt exists to feed the password KDF and a random `K` has nothing to derive from it. Then `wK = AES-GCM(s, K)`. Wrapped keys travel as `iv(12) ‖ ct` in hex.
 3. `POST /dropzone/<id>/submit` (`file` or `note_text`, plus `type`, `wk`, `receipt_hash`, `sv`). The server constant-time compares `sv` to the stored `SV` **before** consuming the link, in the `consume_for_submission` transaction, so a bare `dropzone_id` from logs can't burn the zone and racing submissions get exactly one winner. A rejected `sv` leaves the link alive.
 
@@ -89,7 +89,7 @@ The reversed flow (`docs/adr/0001-dropzone-reverse-flow.md`): a requester create
 
 ### Routes
 
-- `/dropzone/<id>` (GET): the responder's page. Uniform "gone" page for missing/consumed/expired zones; shares the `PUBLIC_FILE_RATE_LIMIT` bucket with `/view`.
+- `/dropzone/<id>` (GET): the responder's page. Uniform dead-link page (`_dropzone_gone`) for missing/consumed/expired zones; shares the `PUBLIC_FILE_RATE_LIMIT` bucket with `/view`.
 - `/dropzone/<id>/submit` (POST): the responder's one shot, gated on `sv`. Rate-limited per `dropzone_id` via `DROPZONE_SUBMIT_RATE_LIMIT`. Checks the blob's `BKD1` magic before storing; a refused consume deletes the blob again.
   - Answers (`code` in `SUBMIT_REFUSALS`): 404 `not_found`; 403 `invalid_link` on a bad `sv`; 410 `consumed` once the link is used; 410 `expired`; 400 `invalid_submission` for a missing/invalid field or non-BKD1 blob.
 - `/api/dropzones` (POST): creates the zone (`created_by` = the authed user; shares the `UPLOAD_RATE_LIMIT` bucket) and (GET) lists the caller's zones for the index section and API clients. `/api/dropzones/<id>` (GET) returns the salt and submission metadata, owner-only (404 otherwise).

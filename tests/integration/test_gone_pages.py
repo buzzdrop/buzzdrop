@@ -6,13 +6,14 @@ URLs get a themed 404 instead of Werkzeug's default.
 from datetime import datetime, timedelta
 from timestamps import now_iso, to_utc_iso, utcnow
 
+from markupsafe import escape
 import pytest
 from flask import url_for
 from werkzeug.exceptions import InternalServerError
 
 from app import handle_server_error
 
-GONE_HEADING = 'This drop is gone'
+GONE_HEADING = str(escape("There's no drop at this link"))
 
 
 def _gone_drops(file_record):

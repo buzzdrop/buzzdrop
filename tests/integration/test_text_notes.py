@@ -1,4 +1,5 @@
 import base64
+from markupsafe import escape
 from flask import url_for
 
 from unittest import mock
@@ -224,7 +225,7 @@ def test_text_note_deletion_after_view(client, app, files_store, claim_ticket):
 
     # Try to view again - should fail
     response = client.get(url_for('view_file', file_id=note_id))
-    assert response.status_code == 404  # The uniform "drop is gone" page
+    assert response.status_code == 404  # The uniform dead-link page
 
 def test_delete_text_note_before_view(client, app, files_store, csrf_form_data):
     """Test manual deletion of text note before it's viewed."""
@@ -377,24 +378,24 @@ def test_success_route_shows_file_wording_for_files(client, app, key_release_upl
     assert b'The file downloads once' in response.data
 
 
-def test_success_route_unknown_id_is_gone(client, app):
+def test_success_route_unknown_id_is_no_such_drop(client, app):
     login_user(client, 'testuser', 'password')
 
     response = client.get(url_for('upload_success', file_id='no-such-id'), follow_redirects=True)
 
     assert response.request.path == url_for('index')
-    assert b'This drop is gone' in response.data
+    assert str(escape("There's no such drop")) in response.get_data(as_text=True)
     assert b'is in the hive' not in response.data
 
 
-def test_success_route_says_drop_is_gone_in_the_page_language(client):
+def test_success_route_says_no_such_drop_in_the_page_language(client):
     login_user(client, 'testuser', 'password')
 
     response = client.get(url_for('upload_success', file_id='nonexistentid'),
                           headers={'Accept-Language': 'pl'}, follow_redirects=True)
 
     assert response.request.path == url_for('index')
-    assert 'Tej przesyłki już nie ma' in response.get_data(as_text=True)
+    assert 'Nie ma takiej przesyłki' in response.get_data(as_text=True)
 
 
 def test_success_route_hides_other_users_share(client, app, files_store):
@@ -408,11 +409,11 @@ def test_success_route_hides_other_users_share(client, app, files_store):
     response = other.get(url_for('upload_success', file_id=file_id), follow_redirects=True)
 
     assert response.request.path == url_for('index')
-    assert b'This drop is gone' in response.data
+    assert str(escape("There's no such drop")) in response.get_data(as_text=True)
     assert b'is in the hive' not in response.data
 
 
-def test_success_route_says_drop_is_gone_for_other_users_share_in_the_page_language(
+def test_success_route_says_no_such_drop_for_other_users_share_in_the_page_language(
         client, app, files_store):
     login_user(client, 'testuser', 'password')
     file_id = upload_note(client, files_store).get_json()['file_id']
@@ -425,12 +426,13 @@ def test_success_route_says_drop_is_gone_for_other_users_share_in_the_page_langu
                          headers={'Accept-Language': 'pl'}, follow_redirects=True)
 
     assert response.request.path == url_for('index')
-    assert 'Tej przesyłki już nie ma' in response.get_data(as_text=True)
+    assert 'Nie ma takiej przesyłki' in response.get_data(as_text=True)
 
 
-def test_success_route_gone_drop_answers_like_a_missing_one(client, app, files_store, claim_ticket):
-    """An already-opened drop has no live link to celebrate: /success
-    answers exactly like a drop that isn't there (#233)."""
+def test_success_route_says_the_drop_was_opened(client, app, files_store, claim_ticket):
+    """An already-opened drop has no live link to celebrate (#233). It is
+    the sender's own, so /success says it was opened rather than
+    pretending it isn't there."""
     login_user(client, 'testuser', 'password')
     file_id = upload_note(client, files_store).get_json()['file_id']
 
@@ -438,10 +440,8 @@ def test_success_route_gone_drop_answers_like_a_missing_one(client, app, files_s
     client.get(url_for('download_file', file_id=file_id),
                headers=ticket_headers(claim_ticket(file_id)))
 
-    gone = client.get(url_for('upload_success', file_id=file_id), follow_redirects=True)
-    missing = client.get(url_for('upload_success', file_id='no-such-id'), follow_redirects=True)
+    opened = client.get(url_for('upload_success', file_id=file_id), follow_redirects=True)
 
-    assert gone.status_code == missing.status_code
-    assert gone.request.path == missing.request.path == url_for('index')
-    assert b'This drop is gone' in gone.data
-    assert b'is in the hive' not in gone.data
+    assert opened.request.path == url_for('index')
+    assert 'This drop has already been opened.' in opened.get_data(as_text=True)
+    assert b'is in the hive' not in opened.data
