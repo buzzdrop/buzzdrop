@@ -21,9 +21,9 @@ describe('flash toasts', () => {
     });
 
     it('an error is an alert', () => {
-        openToastsPage({ flashed: [{ kind: 'error', message: 'Drop not found' }] });
+        openToastsPage({ flashed: [{ kind: 'error', message: "There's no such drop" }] });
 
-        expect(within(/** @type {HTMLElement} */ (region())).getByRole('alert')).toHaveTextContent('Drop not found');
+        expect(within(/** @type {HTMLElement} */ (region())).getByRole('alert')).toHaveTextContent("There's no such drop");
     });
 
     it('the toasts sit outside the page content', () => {
@@ -44,13 +44,13 @@ describe('flash toasts', () => {
     });
 
     it('an error stays for 10 s', () => {
-        const toasts = openToastsPage({ flashed: [{ kind: 'error', message: 'Drop not found' }] });
+        const toasts = openToastsPage({ flashed: [{ kind: 'error', message: "There's no such drop" }] });
 
         toasts.wait(ERROR_MS - 1);
-        expect(shown('Drop not found')).toBeVisible();
+        expect(shown("There's no such drop")).toBeVisible();
 
         toasts.wait(1 + LEAVE_MS);
-        expect(shown('Drop not found')).toBeNull();
+        expect(shown("There's no such drop")).toBeNull();
     });
 
     it('the close button closes it at once', async () => {

@@ -71,5 +71,5 @@ test('an expiry a minute ago in the uploader\'s zone has passed on the server', 
     // Read as New York wall-clock time, it would be hours in the future.
     const view = await recipient.goto(link);
     expect(view?.status()).toBe(404);
-    await expect(recipient.getByRole('heading', { name: 'This drop is gone' })).toBeVisible();
+    await expect(recipient.getByRole('heading', { name: "There's no drop at this link" })).toBeVisible();
 });

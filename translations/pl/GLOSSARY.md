@@ -70,7 +70,7 @@ Status labels agree with *przesyłka*, so they are feminine.
 | Locked | **Zablokowana** | In everyday Polish a block can be lifted; this one can't. Wherever the copy explains a lock, say so: „Przesyłka zablokowana na stałe". |
 | Expired | **Wygasła** | |
 | Deleted | **Usunięta** | |
-| Gone | „**Tej przesyłki już nie ma**" | Recipient-facing. Never says why. |
+| Dead link | „**Pod tym linkiem nie ma przesyłki**" („…nie ma skrytki" for a request link) | For anyone without a right to know. True whether or not a drop ever existed: never „już nie ma", „nie znaleziono" or „niedostępna". The sender and the requester are told their own drop's or dropzone's state instead. |
 
 ### Product
 

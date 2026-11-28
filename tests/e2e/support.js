@@ -393,7 +393,7 @@ export function flash(page) {
 }
 
 /**
- * The share link leads nowhere: it answers 404 with the "drop is gone" page
+ * The share link leads nowhere: it answers 404 with the dead-link page
  * and offers no way to proceed.
  * @param {Page} page
  * @param {string} link
@@ -401,6 +401,6 @@ export function flash(page) {
 export async function expectDeadLink(page, link) {
     const response = await page.goto(link);
     expect(response?.status()).toBe(404);
-    await expect(page.getByRole('heading', { name: 'This drop is gone' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "There's no drop at this link" })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Proceed to / })).toHaveCount(0);
 }

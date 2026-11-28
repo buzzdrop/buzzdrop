@@ -7,6 +7,7 @@ requester's API (create/list/get), the password-first release, the
 one-time submission download, the receipt report and delete — plus the
 owner-only, CSRF and expiry behaviour on each.
 """
+from markupsafe import escape
 import base64
 import hashlib
 import io
@@ -172,7 +173,7 @@ def test_respond_page_renders_for_a_live_zone(client):
 
 def test_respond_page_dead_zones_get_the_gone_page(client, files_store):
     """Missing, consumed and expired zones all answer the same uniform
-    'drop is gone' page — it reveals nothing about which. Only the
+    dead-link page — it reveals nothing about which. Only the
     page's own address (the language menu's `next`) may differ."""
     login_user(client)
     consumed = _submitted_zone(client)
@@ -185,7 +186,7 @@ def test_respond_page_dead_zones_get_the_gone_page(client, files_store):
         response = client.get(
             url_for('respond_dropzone', dropzone_id=dropzone_id))
         assert response.status_code == 404, dropzone_id
-        assert 'This drop is gone' in response.get_data(as_text=True)
+        assert str(escape("There's no dropzone at this link")) in response.get_data(as_text=True)
         bodies.append(response.get_data().replace(dropzone_id.encode(), b'<id>'))
 
     assert len(set(bodies)) == 1
@@ -447,18 +448,21 @@ def test_collect_page_requires_login(client):
 
 
 def test_collect_page_is_owner_only(client):
-    """Another account's zone answers the same uniform 'gone' page a dead
-    link gets — the page reveals nothing about whose it is."""
+    """Another account's zone answers the same page a missing one gets —
+    the page reveals nothing about whose it is."""
     login_user(client)
     dropzone_id = _submitted_zone(client)
 
     login_user(client, 'adminuser', 'adminpass')
     response = client.get(url_for('collect_dropzone', dropzone_id=dropzone_id))
-    assert response.status_code == 404
-    assert 'This drop is gone' in response.get_data(as_text=True)
+    missing = client.get(url_for('collect_dropzone', dropzone_id='never-existed'))
+    assert response.status_code == missing.status_code == 404
+    assert str(escape("There's no such dropzone")) in response.get_data(as_text=True)
+    assert (response.get_data().replace(dropzone_id.encode(), b'<id>')
+            == missing.get_data().replace(b'never-existed', b'<id>'))
 
 
-def test_collect_page_gone_for_collected_expired_and_missing(client, files_store):
+def test_collect_page_for_collected_expired_and_missing(client, files_store):
     login_user(client)
     collected = _submitted_zone(client)
     assert _release(client, collected).status_code == 200
@@ -471,11 +475,14 @@ def test_collect_page_gone_for_collected_expired_and_missing(client, files_store
     files_store.update_dropzone_fields(
         expired, {'expiry_at': to_utc_iso(utcnow() - timedelta(minutes=5))})
 
-    for dropzone_id in (collected, 'never-existed'):
-        response = client.get(
-            url_for('collect_dropzone', dropzone_id=dropzone_id))
-        assert response.status_code == 404, dropzone_id
-        assert 'This drop is gone' in response.get_data(as_text=True)
+    # The requester's own collected zone is named for what it is.
+    response = client.get(url_for('collect_dropzone', dropzone_id=collected))
+    assert response.status_code == 410
+    assert 'This submission was already collected.' in response.get_data(as_text=True)
+
+    response = client.get(url_for('collect_dropzone', dropzone_id='never-existed'))
+    assert response.status_code == 404
+    assert str(escape("There's no such dropzone")) in response.get_data(as_text=True)
 
     # Expiry bounded the submit window, not collection — a landed
     # submission stays collectable past expiry_at.

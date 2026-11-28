@@ -1,7 +1,7 @@
 {# The words pages/view/ writes: the progress bar's step names, the status
    line once the password is in, and why a drop can't be opened, keyed by
    the share protocol's `gone` reason; 'missing' never says why
-   (translations/pl/GLOSSARY.md, Gone). What the copy announces is
+   and never says a drop was there (CONTEXT.md, Dead link). What the copy announces is
    clipboard-feedback's (_clipboard_feedback_strings.html). #}
 {# Set apart only so the translators' note sits right above its message. #}
 {# Translators: the recipient's wrong passwords locked the drop; the lock can't be lifted. #}
@@ -24,7 +24,7 @@
     'gone': {
         'claimed': _('This drop has already been opened.'),
         'locked': locked,
-        'missing': _('This drop is gone. Ask the sender for a new one.'),
+        'missing': _("There's no drop at this link. Ask the sender for a new one."),
         'refused': _('The server refused to open this drop.'),
         'corrupted': _('Incorrect password or corrupted drop. Ask the sender to send it again.'),
     },

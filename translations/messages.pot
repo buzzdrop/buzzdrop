@@ -178,11 +178,23 @@ msgid "Dead link"
 msgstr ""
 
 #: app.py
-msgid "This drop is gone"
+msgid "There's no drop at this link"
 msgstr ""
 
 #: app.py
 msgid "Ask the sender for a new one."
+msgstr ""
+
+#: app.py
+msgid "The dropzone may have been lost when this instance restarted."
+msgstr ""
+
+#: app.py
+msgid "There's no dropzone at this link"
+msgstr ""
+
+#: app.py
+msgid "Ask the requester for a new link."
 msgstr ""
 
 #: app.py
@@ -214,11 +226,47 @@ msgid "No selected file"
 msgstr ""
 
 #: app.py
-msgid "Drop not found"
+msgid "There's no such drop"
 msgstr ""
 
 #: app.py
 msgid "Drop deleted"
+msgstr ""
+
+#: app.py templates/_view_strings.html
+msgid "This drop has already been opened."
+msgstr ""
+
+#: app.py
+msgid "This drop has expired."
+msgstr ""
+
+#: app.py
+msgid "There's no such dropzone"
+msgstr ""
+
+#: app.py
+msgid "Check your list of dropzones."
+msgstr ""
+
+#: app.py templates/collect.html templates/respond.html
+msgid "Dropzone"
+msgstr ""
+
+#: app.py templates/_collect_strings.html templates/_dropzones_strings.html
+msgid "This submission was already collected."
+msgstr ""
+
+#: app.py
+msgid "Each submission can be collected once."
+msgstr ""
+
+#: app.py templates/_dropzones_strings.html
+msgid "This dropzone has expired."
+msgstr ""
+
+#: app.py
+msgid "Nothing was submitted before it expired."
 msgstr ""
 
 #: utils.py
@@ -401,12 +449,8 @@ msgstr ""
 msgid "Too many tries in a short time — wait a minute and try again."
 msgstr ""
 
-#: templates/_collect_strings.html templates/_dropzones_strings.html
-msgid "This submission was already collected."
-msgstr ""
-
 #: templates/_collect_strings.html
-msgid "This dropzone is gone."
+msgid "This submission can no longer be collected."
 msgstr ""
 
 #: templates/_collect_strings.html
@@ -595,10 +639,6 @@ msgid "Your session has expired. Log in again to manage your dropzones."
 msgstr ""
 
 #: templates/_dropzones_strings.html
-msgid "This dropzone has expired."
-msgstr ""
-
-#: templates/_dropzones_strings.html
 msgid "Could not download the submission."
 msgstr ""
 
@@ -731,7 +771,7 @@ msgid ""
 msgstr ""
 
 #: templates/_respond_strings.html
-msgid "This dropzone is gone. Ask the requester for a new link."
+msgid "There's no dropzone at this link. Ask the requester for a new link."
 msgstr ""
 
 #: templates/_respond_strings.html
@@ -835,11 +875,7 @@ msgid "This drop uses an unsupported format. Ask the sender to send it again."
 msgstr ""
 
 #: templates/_view_strings.html
-msgid "This drop has already been opened."
-msgstr ""
-
-#: templates/_view_strings.html
-msgid "This drop is gone. Ask the sender for a new one."
+msgid "There's no drop at this link. Ask the sender for a new one."
 msgstr ""
 
 #: templates/_view_strings.html
@@ -906,10 +942,6 @@ msgstr ""
 
 #: templates/base.html
 msgid "AGPL-3.0 licence text (opens in new tab)"
-msgstr ""
-
-#: templates/collect.html templates/respond.html
-msgid "Dropzone"
 msgstr ""
 
 #: templates/collect.html

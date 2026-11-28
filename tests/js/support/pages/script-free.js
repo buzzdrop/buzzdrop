@@ -1,4 +1,4 @@
-// Page driver for the "drop is gone" dead end, a page with no script of its
+// Page driver for the dead-link page, a page with no script of its
 // own (docs/frontend-test-strategy.md §7a). It only has a fixture in Polish
 // (#268); the English one is covered by pytest.
 import { openPage } from './page.js';

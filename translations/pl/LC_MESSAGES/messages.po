@@ -186,12 +186,24 @@ msgid "Dead link"
 msgstr "Nieaktywny link"
 
 #: app.py
-msgid "This drop is gone"
-msgstr "Tej przesyłki już nie ma"
+msgid "There's no drop at this link"
+msgstr "Pod tym linkiem nie ma przesyłki"
 
 #: app.py
 msgid "Ask the sender for a new one."
 msgstr "Poproś nadawcę o nową."
+
+#: app.py
+msgid "The dropzone may have been lost when this instance restarted."
+msgstr "Skrytka mogła zniknąć przy restarcie tej instancji."
+
+#: app.py
+msgid "There's no dropzone at this link"
+msgstr "Pod tym linkiem nie ma skrytki"
+
+#: app.py
+msgid "Ask the requester for a new link."
+msgstr "Poproś zamawiającego o nowy link."
 
 #: app.py
 msgid "Invalid request"
@@ -222,12 +234,48 @@ msgid "No selected file"
 msgstr "Nie wybrano pliku"
 
 #: app.py
-msgid "Drop not found"
-msgstr "Nie znaleziono przesyłki"
+msgid "There's no such drop"
+msgstr "Nie ma takiej przesyłki"
 
 #: app.py
 msgid "Drop deleted"
 msgstr "Przesyłkę usunięto"
+
+#: app.py templates/_view_strings.html
+msgid "This drop has already been opened."
+msgstr "Tę przesyłkę już otwarto."
+
+#: app.py
+msgid "This drop has expired."
+msgstr "Ta przesyłka wygasła."
+
+#: app.py
+msgid "There's no such dropzone"
+msgstr "Nie ma takiej skrytki"
+
+#: app.py
+msgid "Check your list of dropzones."
+msgstr "Sprawdź swoją listę skrytek."
+
+#: app.py templates/collect.html templates/respond.html
+msgid "Dropzone"
+msgstr "Skrytka"
+
+#: app.py templates/_collect_strings.html templates/_dropzones_strings.html
+msgid "This submission was already collected."
+msgstr "To zgłoszenie już odebrano."
+
+#: app.py
+msgid "Each submission can be collected once."
+msgstr "Każde zgłoszenie można odebrać tylko raz."
+
+#: app.py templates/_dropzones_strings.html
+msgid "This dropzone has expired."
+msgstr "Ta skrytka wygasła."
+
+#: app.py
+msgid "Nothing was submitted before it expired."
+msgstr "Nic nie złożono przed upływem terminu ważności."
 
 #: utils.py
 msgid "Active"
@@ -414,13 +462,9 @@ msgstr "Nie udało się połączyć z serwerem – sprawdź połączenie i spró
 msgid "Too many tries in a short time — wait a minute and try again."
 msgstr "Zbyt wiele prób w krótkim czasie – odczekaj chwilę i spróbuj ponownie."
 
-#: templates/_collect_strings.html templates/_dropzones_strings.html
-msgid "This submission was already collected."
-msgstr "To zgłoszenie już odebrano."
-
 #: templates/_collect_strings.html
-msgid "This dropzone is gone."
-msgstr "Tej skrytki już nie ma."
+msgid "This submission can no longer be collected."
+msgstr "Tego zgłoszenia nie można już odebrać."
 
 #: templates/_collect_strings.html
 msgid "The server refused to release this submission."
@@ -616,10 +660,6 @@ msgid "Your session has expired. Log in again to manage your dropzones."
 msgstr "Sesja wygasła. Zaloguj się ponownie, aby zarządzać skrytkami."
 
 #: templates/_dropzones_strings.html
-msgid "This dropzone has expired."
-msgstr "Ta skrytka wygasła."
-
-#: templates/_dropzones_strings.html
 msgid "Could not download the submission."
 msgstr "Nie udało się pobrać zgłoszenia."
 
@@ -765,8 +805,8 @@ msgstr ""
 "link, wraz z częścią po #."
 
 #: templates/_respond_strings.html
-msgid "This dropzone is gone. Ask the requester for a new link."
-msgstr "Tej skrytki już nie ma. Poproś zamawiającego o nowy link."
+msgid "There's no dropzone at this link. Ask the requester for a new link."
+msgstr "Pod tym linkiem nie ma skrytki. Poproś zamawiającego o nowy link."
 
 #: templates/_respond_strings.html
 msgid "This request link was already used. Ask the requester for a new one."
@@ -874,12 +914,8 @@ msgid "This drop uses an unsupported format. Ask the sender to send it again."
 msgstr "Ta przesyłka ma nieobsługiwany format. Poproś nadawcę o ponowne wysłanie."
 
 #: templates/_view_strings.html
-msgid "This drop has already been opened."
-msgstr "Tę przesyłkę już otwarto."
-
-#: templates/_view_strings.html
-msgid "This drop is gone. Ask the sender for a new one."
-msgstr "Tej przesyłki już nie ma. Poproś nadawcę o nową."
+msgid "There's no drop at this link. Ask the sender for a new one."
+msgstr "Pod tym linkiem nie ma przesyłki. Poproś nadawcę o nową."
 
 #: templates/_view_strings.html
 msgid "The server refused to open this drop."
@@ -951,10 +987,6 @@ msgstr "Kod źródłowy"
 #: templates/base.html
 msgid "AGPL-3.0 licence text (opens in new tab)"
 msgstr "Tekst licencji AGPL-3.0 (otwiera się w nowej karcie)"
-
-#: templates/collect.html templates/respond.html
-msgid "Dropzone"
-msgstr "Skrytka"
 
 #: templates/collect.html
 msgid "Collect the submission"
