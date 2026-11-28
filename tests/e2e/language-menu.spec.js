@@ -33,7 +33,7 @@ test('the keyboard opens the menu, picks Polski, and the choice holds across pag
     await expect(languageButton(page)).toHaveAccessibleName('Język: Polski');
 
     await page.goto('/login');
-    await expect(page.getByRole('heading', { name: 'Wejdź do ula' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible();
 });
 
 test('Space on the button opens the menu at the current language', async ({ page }) => {
@@ -67,6 +67,6 @@ test('without JavaScript the menu still switches the language', async ({ browser
     await page.getByRole('menuitemradio', { name: 'Polski' }).click();
 
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { name: 'Wejdź do ula' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible();
     await context.close();
 });

@@ -29,7 +29,7 @@ describe('in Polish', () => {
 
         expect(login.language()).toBe('pl');
         expect(login.title()).toBe('Buzzdrop: bezpieczne, jednorazowe przesyłanie plików');
-        expect(screen.getByRole('heading', { name: 'Wejdź do ula' })).toBeVisible();
+        expect(screen.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible();
         expect(screen.getByLabelText('Nazwa użytkownika')).toBeVisible();
         expect(screen.getByLabelText('Hasło')).toBeVisible();
         expect(screen.getByRole('button', { name: 'Zaloguj' })).toBeVisible();
@@ -86,7 +86,7 @@ describe('in Polish', () => {
         const success = openSuccessPage({ language: 'pl', link: 'one-click' });
 
         expect(success.language()).toBe('pl');
-        expect(screen.getByRole('heading', { level: 1, name: 'Plik jest w\u00a0ulu' })).toBeVisible();
+        expect(screen.getByRole('heading', { level: 1, name: 'Plik gotowy' })).toBeVisible();
         expect(screen.getByText(/^Wyślij poniższy link\. Plik pobierze się raz/)).toBeVisible();
         expect(screen.getByRole('button', { name: 'Skopiuj link' })).toBeVisible();
         expect(screen.getByRole('region', { name: 'Link z\u00a0hasłem' })).toBeVisible();
@@ -96,7 +96,7 @@ describe('in Polish', () => {
     it('serves the success page for a note', () => {
         openSuccessPage({ language: 'pl', type: 'message' });
 
-        expect(screen.getByRole('heading', { level: 1, name: 'Notatka jest w\u00a0ulu' })).toBeVisible();
+        expect(screen.getByRole('heading', { level: 1, name: 'Notatka gotowa' })).toBeVisible();
         expect(screen.getByText(/^Wyślij poniższy link\. Notatka otworzy się raz/)).toBeVisible();
     });
 
@@ -132,7 +132,7 @@ describe('in Polish', () => {
 
         expect(screen.getByRole('tab', { name: 'Plik' })).toBeVisible();
         expect(screen.getByRole('tab', { name: 'Notatka' })).toBeVisible();
-        expect(screen.getByText('Do 100\u00a0MB', keepingNonBreakingSpaces)).toBeVisible();
+        expect(screen.getByText('Maks. 100\u00a0MB', keepingNonBreakingSpaces)).toBeVisible();
         expect(sendPanel().getByLabelText('Dopisek (opcjonalnie)'))
             .toHaveAccessibleDescription('Widzisz go tylko ty. Nie jest szyfrowany.');
         expect(screen.getByRole('button', { name: 'Wyślij plik' })).toBeVisible();
@@ -198,7 +198,7 @@ describe('in Polish', () => {
         expect(row('old.txt').getByText('Wygasła')).toBeVisible();
         expect(row('Plik · 06:00').getByText('Zablokowana')).toBeVisible();
         expect(row('Notatka · 15:35').getByText('Bez terminu')).toBeVisible();
-        expect(row('report.pdf').getByText('Jeszcze nie')).toBeVisible();
+        expect(row('report.pdf').getByText('Brak')).toBeVisible();
         expect(screen.getByRole('combobox', { name: 'Sortuj według' })).toHaveDisplayValue('Najnowsze wysłane');
 
         expect(await upload.deleteShare('report.pdf', { confirm: false }))

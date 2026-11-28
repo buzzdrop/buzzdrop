@@ -74,7 +74,11 @@ Status labels agree with *przesyłka*, so they are feminine.
 
 ### Product
 
-**Buzzdrop** inflects as a masculine noun: Buzzdropa, Buzzdropowi, Buzzdropem, w Buzzdropie.
+**Buzzdrop** inflects as a masculine noun: Buzzdropa, Buzzdropowi, Buzzdropem, w Buzzdropie („Przejdź do Buzzdropa", never „do Buzzdrop").
+
+### Tone
+
+Plain, direct Polish (#462). No hive or bee metaphors and no calques of the English wordplay: „Zaloguj się", not „Wejdź do ula"; „Plik gotowy", not „Plik jest w ulu"; „przesyłka zniknie na zawsze", not „zrobi BZZT". The English copy may keep its puns; the Polish says what happens. A term from the tables above stays even where it reads formal: change the sentence around it, not the term.
 
 ## Style
 
@@ -82,7 +86,7 @@ Status labels agree with *przesyłka*, so they are feminine.
 
 - Address the reader with **ty**, in lowercase (twoje, ciebie, tobie), never the capitalized letter-writing *Ty* or *Pan/Pani*.
 - Buttons and calls to action are imperatives in the second person singular: „Wyślij", „Skopiuj link".
-- Where *ty* reads forced (status messages, errors, confirmations), use an impersonal form: „Skopiowano link", „Nie znaleziono przesyłki".
+- Where *ty* reads forced (status messages, errors, confirmations), use an impersonal form: „Skopiowano link", „Przesyłkę usunięto".
 
 ### No gendered forms
 
