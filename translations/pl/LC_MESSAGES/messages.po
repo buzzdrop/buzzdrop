@@ -121,7 +121,7 @@ msgstr "Odszyfrowanie: %(status)s"
 msgid ""
 "Buzzdrop intentionally omits recipient-sensitive details from this "
 "notification."
-msgstr "Buzzdrop celowo pomija w tym powiadomieniu szczegóły dotyczące odbiorcy."
+msgstr "Buzzdrop celowo nie podaje w tym mailu danych odbiorcy."
 
 #: app.py
 msgid "Buzzdrop submission received"
@@ -141,9 +141,7 @@ msgstr "Otrzymano: %(time)s"
 msgid ""
 "Buzzdrop intentionally omits responder-sensitive details from this "
 "notification."
-msgstr ""
-"Buzzdrop celowo pomija w tym powiadomieniu szczegóły dotyczące "
-"odpowiadającego."
+msgstr "Buzzdrop celowo nie podaje w tym mailu danych odpowiadającego."
 
 #: app.py
 msgid "Drop too large"
@@ -151,7 +149,7 @@ msgstr "Przesyłka jest za duża"
 
 #: app.py
 msgid "Slow down"
-msgstr "Zwolnij"
+msgstr "Za szybko"
 
 #: app.py
 msgid "Page not found"
@@ -171,7 +169,7 @@ msgstr "Wystąpił błąd serwera. Spróbuj ponownie za chwilę."
 
 #: app.py
 msgid "This request didn't go through"
-msgstr "Nie udało się obsłużyć tego żądania"
+msgstr "Tego żądania nie udało się przetworzyć"
 
 #: app.py
 msgid "Go back and try again."
@@ -491,7 +489,7 @@ msgstr ""
 #: templates/_composer.html
 #, python-format
 msgid "Up to %(size)s"
-msgstr "Do %(size)s"
+msgstr "Maks. %(size)s"
 
 #: templates/_composer.html
 msgid "Your note"
@@ -556,7 +554,7 @@ msgstr "Anuluj"
 
 #: templates/_confirm_download_strings.html
 msgid "This link already carries the key — continue and the drop goes BZZT."
-msgstr "Ten link zawiera już hasło – przejdź dalej, a przesyłka zrobi BZZT."
+msgstr "Ten link zawiera już hasło – przejdź dalej, a przesyłka zniknie na zawsze."
 
 #: templates/_dropzones_strings.html templates/index.html
 msgid "Create dropzone"
@@ -629,7 +627,7 @@ msgstr "Złożono"
 
 #: templates/_dropzones_strings.html templates/index.html
 msgid "From"
-msgstr "Z adresu"
+msgstr "Adres IP"
 
 #: templates/_dropzones_strings.html templates/index.html
 msgid "No expiry"
@@ -637,7 +635,7 @@ msgstr "Bez terminu"
 
 #: templates/_dropzones_strings.html templates/_shared_files_strings.html
 msgid "Not yet"
-msgstr "Jeszcze nie"
+msgstr "Brak"
 
 #: templates/_dropzones_strings.html
 msgid "note"
@@ -710,7 +708,7 @@ msgstr "Silne"
 
 #: templates/_password_gate_strings.html
 msgid "That password is on every cracker list ever published."
-msgstr "To hasło jest na każdej opublikowanej liście haseł do łamania."
+msgstr "To jedno z najczęściej łamanych haseł."
 
 #: templates/_password_gate_strings.html
 #, python-format
@@ -974,7 +972,7 @@ msgstr "Każdą przesyłkę można otworzyć raz, potem znika."
 
 #: templates/base.html
 msgid "Built in the open."
-msgstr "Tworzony jawnie."
+msgstr "Tworzony w otwartym kodzie."
 
 #: templates/base.html
 msgid "Source code (opens in new tab)"
@@ -1103,7 +1101,7 @@ msgstr "Bezpieczne przekazanie"
 
 #: templates/index.html
 msgid "Make it <span class=\"honey-text\">buzz</span>, then vanish."
-msgstr "Niech <span class=\"honey-text\">zabzyczy</span>, a potem zniknie."
+msgstr "Wyślij <span class=\"honey-text\">przesyłkę</span>, która potem zniknie."
 
 #: templates/index.html
 msgid "What do you want to do?"
@@ -1327,11 +1325,11 @@ msgstr "Nie masz jeszcze skrytek."
 
 #: templates/login.html
 msgid "Private access"
-msgstr "Dostęp prywatny"
+msgstr "Prywatny dostęp"
 
 #: templates/login.html
 msgid "Enter the hive"
-msgstr "Wejdź do ula"
+msgstr "Zaloguj się"
 
 #: templates/login.html
 msgid ""
@@ -1383,11 +1381,11 @@ msgstr "Przesyłka zabezpieczona"
 
 #: templates/success.html
 msgid "Note is in the hive"
-msgstr "Notatka jest w ulu"
+msgstr "Notatka gotowa"
 
 #: templates/success.html
 msgid "File is in the hive"
-msgstr "Plik jest w ulu"
+msgstr "Plik gotowy"
 
 #: templates/success.html
 msgid ""

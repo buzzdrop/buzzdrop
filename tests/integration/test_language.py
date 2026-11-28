@@ -19,7 +19,7 @@ from conftest import CSRF_TOKEN
 ROOT = Path(__file__).resolve().parents[2]
 NBSP = ' '
 ENGLISH_LOGIN = 'Enter the hive'
-POLISH_LOGIN = 'Wejdź do ula'
+POLISH_LOGIN = 'Zaloguj się'
 
 
 def _login_page(client, **headers):

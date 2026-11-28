@@ -18,14 +18,14 @@ test('a note makes the round trip in Polish, with no language menu for the recip
 
     await page.goto('/login');
     await expectLanguage(page, 'pl');
-    await expect(page.getByRole('heading', { name: 'Wejdź do ula' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible();
     await expect(languageButton(page)).toHaveAccessibleName('Język: Polski');
 
     // Send: the composer's tab, labels and button, the last of them written
     // by the page script from the server's strings (#286).
     await logIn(page, USER, PL);
     const link = await shareNote(page, note, password, PL);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notatka jest w ulu');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notatka gotowa');
 
     // Open: the recipient's browser asks for Polish too, and their pages
     // have no menu (#287), the confirm page nor the view page.
@@ -44,7 +44,7 @@ test('a note makes the round trip in Polish, with no language menu for the recip
 
 test('switching to English with the menu holds across pages', async ({ page, context, sharePassword }) => {
     await page.goto('/login');
-    await expect(page.getByRole('heading', { name: 'Wejdź do ula' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible();
     // Negotiation alone sets no cookie; only a choice in the menu does.
     expect(await context.cookies()).not.toContainEqual(expect.objectContaining({ name: 'lang' }));
 
