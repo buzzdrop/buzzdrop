@@ -57,7 +57,7 @@ def test_header_does_not_offer_login_on_the_login_page(client):
 
 def test_logout_is_not_styled_as_destructive(client):
     _login(client)
-    logout = _tag_with_text(_header(client, 'index'), 'Logout')
+    logout = _tag_with_text(_header(client, 'new_drop'), 'Logout')
     assert 'btn-danger' not in logout
     assert 'btn-secondary' in logout
 
@@ -67,7 +67,7 @@ def test_manage_users_is_marked_current_on_the_users_page(client, as_admin):
 
 
 def test_manage_users_is_not_marked_current_elsewhere(client, as_admin):
-    assert 'aria-current' not in _tag_with_text(_header(client, 'index'), 'Manage Users')
+    assert 'aria-current' not in _tag_with_text(_header(client, 'new_drop'), 'Manage Users')
 
 
 def test_users_page_has_no_back_to_home_link(client, as_admin):
@@ -87,7 +87,7 @@ def test_footer_note_is_neutral_by_default(client, as_admin, endpoint, values):
 
 def test_footer_tells_the_uploader_to_split_link_and_password(client):
     _login(client)
-    assert 'Send the link and the password through different channels' in _footer(client, 'index')
+    assert 'Send the link and the password through different channels' in _footer(client, 'new_drop')
 
 
 def test_success_page_footer_tells_the_uploader_to_split_link_and_password(client, file_record):

@@ -38,7 +38,7 @@ def test_login_successful_normal_user(client, app):
         'password': 'password'
     }, follow_redirects=True)
     assert response.status_code == 200
-    assert url_for('index') in response.request.path # Should redirect to index
+    assert url_for('new_drop') in response.request.path # Lands on the new-drop view
     with client.session_transaction() as sess:
         assert sess['username'] == 'testuser'
         assert sess['is_admin'] == False
@@ -91,7 +91,7 @@ def test_login_successful_admin_user(client, app):
         'password': 'adminpass'
     }, follow_redirects=True)
     assert response.status_code == 200
-    assert url_for('index') in response.request.path
+    assert url_for('new_drop') in response.request.path
     with client.session_transaction() as sess:
         assert sess['username'] == 'adminuser'
         assert sess['is_admin'] == True
@@ -163,7 +163,7 @@ def test_logout(client, app):
     # Then, log out via POST with a valid CSRF token
     response = _post_logout(client)
     assert response.status_code == 200
-    assert url_for('index') in response.request.path
+    assert response.request.path == url_for('login')
     with client.session_transaction() as sess:
         assert 'username' not in sess
         assert 'is_admin' not in sess
@@ -246,7 +246,7 @@ def test_removed_session_user_is_logged_out_on_index(client, monkeypatch, clear_
     from auth import get_users
     get_users.cache_clear()
 
-    response = client.get(url_for('index'))
+    response = client.get(url_for('new_drop'))
 
     assert response.status_code == 302
     assert urlparse(response.headers['Location']).path == url_for('login')
@@ -278,7 +278,7 @@ def test_admin_required_redirects_non_admin_to_index(client, app):
 
     response = client.get(url_for('manage_users'), follow_redirects=True)
     assert response.status_code == 200
-    assert url_for('index') in response.request.path # Should redirect to index
+    assert url_for('new_drop') in response.request.path # Lands on the new-drop view
     assert b'Admin access required' in response.data
 
 def test_admin_required_redirects_anonymous_to_login(client, app):
@@ -326,7 +326,7 @@ def test_admin_required_revokes_session_admin_on_demotion(client, monkeypatch, c
     response = client.get(url_for('manage_users'), follow_redirects=True)
 
     assert response.status_code == 200
-    assert url_for('index') in response.request.path
+    assert url_for('new_drop') in response.request.path
     assert b'Admin access required' in response.data
     with client.session_transaction() as sess:
         assert sess['username'] == 'adminuser'

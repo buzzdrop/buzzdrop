@@ -112,7 +112,7 @@ def test_the_menu_is_on_the_senders_pages(client, page):
 def test_the_menu_is_on_the_logged_in_pages(client):
     _log_in(client)
 
-    assert _menu(client.get(url_for('index'))).button is not None
+    assert _menu(client.get(url_for('new_drop'))).button is not None
 
 
 def test_the_menu_is_not_on_the_recipients_pages(client, bound_share, file_record):

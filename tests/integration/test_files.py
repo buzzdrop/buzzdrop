@@ -106,7 +106,7 @@ def test_upload_file_no_file_part(client, key_share):
         follow_redirects=True,
     )
     assert b'No file part' in response.data
-    assert url_for('index') in response.request.path # Redirects to index
+    assert url_for('new_drop') in response.request.path # Lands on the new-drop view
 
 def test_upload_file_no_selected_file(client, key_share):
     login_user(client, 'testuser', 'password')
@@ -123,7 +123,7 @@ def test_upload_file_no_selected_file(client, key_share):
         follow_redirects=True,
     ) # Empty filename
     assert b'No selected file' in response.data
-    assert url_for('index') in response.request.path
+    assert url_for('new_drop') in response.request.path
 
 def test_upload_file_disallowed_extension(client, app, key_share):
     login_user(client, 'testuser', 'password')
@@ -137,7 +137,7 @@ def test_upload_file_disallowed_extension(client, app, key_share):
     }
     response = client.post(url_for('upload_file'), data=data, content_type='multipart/form-data', follow_redirects=True)
     assert b'That file type is not allowed.' in response.data
-    assert url_for('index') in response.request.path
+    assert url_for('new_drop') in response.request.path
 
 def test_upload_file_too_large(client, app):
     login_user(client, 'testuser', 'password')
@@ -150,7 +150,7 @@ def test_upload_file_too_large(client, app):
 
     response = client.post(url_for('upload_file'), data=data, content_type='multipart/form-data', follow_redirects=True)
     assert b'Drop too large' in response.data
-    assert url_for('index') in response.request.path
+    assert url_for('new_drop') in response.request.path
 
     app.config['MAX_CONTENT_LENGTH'] = original_max_length # Reset
 
@@ -331,6 +331,8 @@ def test_delete_file_before_download(client, app, files_store, csrf_form_data):
     assert b'Drop deleted' in response.data
     assert files_store.get_by_id(file_id) is None
     assert not os.path.exists(file_path)
+    # Back on the drop list, where the delete was asked for (#491).
+    assert response.request.path == url_for('drop_list')
 
 
 def test_delete_file_says_so_in_the_page_language(client, app, files_store, csrf_form_data):
@@ -571,3 +573,14 @@ def test_head_on_download_is_refused_before_the_ticket(client):
     # one-shot ticket and deliver nothing (#465).
     resp = client.head('/download/whatever')
     assert resp.status_code == 405
+
+
+def test_success_page_leads_to_another_drop_or_the_drop_list(client, app, files_store):
+    # Two ways on from a sent drop (#491): send another, or see it among the rest.
+    login_user(client, 'testuser', 'password')
+    file_id, _rc = upload_file_for_user(client, app, files_store, 'next.txt', 'hi', 'testuser')
+
+    html = client.get(url_for('upload_success', file_id=file_id)).data.decode('utf-8')
+
+    assert f'href="{url_for("new_drop")}"' in html and 'Send another drop' in html
+    assert f'href="{url_for("drop_list")}"' in html and 'See it in your drops' in html

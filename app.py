@@ -925,9 +925,56 @@ def _dropzone_gone():
                        _('Ask the requester for a new link.'), detail=detail)
 
 
+# The signed-in page's four views (#491): creating and tracking apart, each
+# with its own address. One template renders them all, showing the view the
+# address names; the page script switches between them in place, so what is
+# typed in the composer survives a look at a list.
+# Each view, by its endpoint, names the half (#410) it belongs to.
+SIGNED_IN_VIEWS = {
+    'new_drop': 'send',
+    'drop_list': 'send',
+    'new_dropzone': 'collect',
+    'dropzone_list': 'collect',
+}
+
+
 @app.route('/')
 def index():
-    """Home page route."""
+    """
+    The front door. Signed in, it is the new-drop view; #410's ?mode=collect
+    links still land on the new-dropzone view. There is no anonymous landing
+    page (#359): a plain / sends a visitor straight to the login page.
+    """
+    if not get_current_user() and not request.query_string:
+        return redirect(url_for('login'))
+    target = 'new_dropzone' if request.args.get('mode') == 'collect' else 'new_drop'
+    args = request.args.to_dict(flat=False)
+    args.pop('mode', None)
+    return redirect(url_for(target, **args))
+
+
+@app.route('/drops/new')
+def new_drop():
+    return _signed_in_page('new_drop')
+
+
+@app.route('/drops')
+def drop_list():
+    return _signed_in_page('drop_list')
+
+
+@app.route('/dropzones/new')
+def new_dropzone():
+    return _signed_in_page('new_dropzone')
+
+
+@app.route('/dropzones')
+def dropzone_list():
+    return _signed_in_page('dropzone_list')
+
+
+def _signed_in_page(view):
+    """Render the signed-in page on `view`, one of SIGNED_IN_VIEWS."""
     current_user = get_current_user()
     if current_user:
         username = current_user['username']
@@ -977,20 +1024,18 @@ def index():
             max_content_length=current_app.config.get('MAX_CONTENT_LENGTH'),
             configured_notification_email=current_user.get('email'),
             status_labels=status_labels(_),
-            # Send or Collect (#410): ?mode=collect opens the dropzones half.
-            page_mode='collect' if request.args.get('mode') == 'collect' else 'send',
+            # Send or Collect (#410), then new or list within it (#491).
+            page_mode=SIGNED_IN_VIEWS[view],
+            page_view=view,
         ))
         response.headers['Cache-Control'] = 'no-store'
         return response
     
-    # There is no anonymous landing page (#359): the front door is the login
-    # page. Flashes live in the session, so they render there after the hop.
-    # A query (e.g. ?mode=collect, #410) rides along as next, so signing in
-    # lands on the page the link named.
+    # A visitor signs in first. Flashes live in the session, so they render
+    # there after the hop. The view's address rides along as next, so signing
+    # in lands on the view the link named.
     query = request.query_string.decode('latin-1')
-    if query:
-        return redirect(url_for('login', next=f'{request.script_root}{request.path}?{query}'))
-    return redirect(url_for('login'))
+    return redirect(url_for('login', next=f'{request.script_root}{request.path}' + (f'?{query}' if query else '')))
 
 
 @app.route('/api/user/files/status', methods=['GET'])
@@ -1711,7 +1756,7 @@ def delete_file(file_id):
 
     file_repo.delete(file_id)
     flash(_('Drop deleted'), 'success')
-    return redirect(url_for('index'))
+    return redirect(url_for('drop_list'))
 
 
 @app.route('/success/<file_id>')

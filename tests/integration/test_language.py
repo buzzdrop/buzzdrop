@@ -316,7 +316,7 @@ def test_login_and_logout_flashes_in_polish(client, csrf_form_data):
     assert 'Nieprawidłowa nazwa użytkownika lub hasło' in response.get_data(as_text=True)
 
     client.post(url_for('login'), data={'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'password'})
-    assert 'Zalogowano' in client.get('/').get_data(as_text=True)
+    assert 'Zalogowano' in client.get('/drops/new').get_data(as_text=True)
 
     client.post(url_for('logout'), data=csrf_form_data())
     assert 'Wylogowano' in client.get('/', follow_redirects=True).get_data(as_text=True)

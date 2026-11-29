@@ -33,44 +33,37 @@ describe('index page', () => {
             const upload = openUploadPage();
 
             expect(upload.selectedMode()).toBe('send');
+            expect(upload.selectedView()).toBe('new_drop');
             // The tab is named by its label; the hint only describes it.
             expect(sendTab()).toHaveAccessibleDescription('Share a file or a note');
             expect(fileField()).toBeVisible();
             expect(createDropzone()).toBeNull();
         });
 
-        it('choosing Collect shows the dropzones, hides the composer and puts ?mode=collect in the address', async () => {
+        it('choosing Collect shows the new-dropzone form, hides the composer and puts /dropzones/new in the address', async () => {
             const upload = openUploadPage();
 
             await upload.chooseMode('collect');
 
             expect(upload.selectedMode()).toBe('collect');
+            expect(upload.selectedView()).toBe('new_dropzone');
             expect(collectTab()).toHaveAttribute('tabindex', '0');
             expect(sendTab()).toHaveAttribute('tabindex', '-1');
             expect(createDropzone()).toBeVisible();
             expect(fileField()).not.toBeVisible();
-            expect(new URL(upload.url()).search).toBe('?mode=collect');
-            expect(upload.dropzoneShown('Tax documents')).toBe(true);
+            expect(new URL(upload.url()).pathname).toBe('/dropzones/new');
         });
 
-        it('back on Send, the address drops ?mode and keeps the rest of the query', async () => {
-            const upload = openUploadPage({ path: '/?shared_search=cet' });
+        it('back on Send, the address keeps the rest of the query', async () => {
+            const upload = openUploadPage({ path: '/drops/new?shared_search=cet' });
 
             await upload.chooseMode('collect');
-            expect(new URL(upload.url()).search).toBe('?shared_search=cet&mode=collect');
+            expect(new URL(upload.url()).search).toBe('?shared_search=cet');
             await upload.chooseMode('send');
 
+            expect(new URL(upload.url()).pathname).toBe('/drops/new');
             expect(new URL(upload.url()).search).toBe('?shared_search=cet');
             expect(fileField()).toBeVisible();
-        });
-
-        it('switching replaces the history entry instead of adding one', async () => {
-            const upload = openUploadPage();
-            const before = upload.historyLength();
-
-            await upload.chooseMode('collect');
-
-            expect(upload.historyLength()).toBe(before);
         });
 
         it('arrow keys move between the two halves; Home and End jump to the ends', async () => {
@@ -89,6 +82,116 @@ describe('index page', () => {
 
             await upload.press('Home');
             expect(sendTab()).toHaveFocus();
+        });
+    });
+
+    describe('creating and the lists (#491)', () => {
+        const dropListTab = () => screen.getByRole('tab', { name: 'Your drops' });
+
+        it('the drop list is a view of its own, out of the composer\'s way', async () => {
+            const upload = openUploadPage();
+            expect(screen.queryByRole('heading', { name: 'Your drops' })).toBeNull();
+
+            await upload.chooseView('drop_list');
+
+            expect(upload.selectedView()).toBe('drop_list');
+            expect(screen.getByRole('heading', { name: 'Your drops' })).toBeVisible();
+            expect(fileField()).not.toBeVisible();
+            expect(new URL(upload.url()).pathname).toBe('/drops');
+        });
+
+        it('each list tab counts every item on its list', async () => {
+            const upload = openUploadPage();
+
+            expect(upload.countOn('drop_list')).toBe(String(screen.getAllByRole('article', { hidden: true }).length));
+            expect(dropListTab()).toHaveAccessibleDescription(upload.countOn('drop_list'));
+            await upload.chooseMode('collect');
+            expect(upload.countOn('dropzone_list')).toBe('1');
+        });
+
+        it('opens on the view its address names', () => {
+            const upload = openUploadPage({ path: '/dropzones' });
+
+            expect(upload.selectedMode()).toBe('collect');
+            expect(upload.selectedView()).toBe('dropzone_list');
+            expect(upload.dropzoneShown('Tax documents')).toBe(true);
+        });
+
+        it('what is written in the composer survives a look at the list', async () => {
+            const upload = openUploadPage();
+            await upload.switchToNote();
+            await upload.writeNote('still here');
+
+            await upload.chooseView('drop_list');
+            await upload.chooseView('new_drop');
+
+            expect(screen.getByLabelText('Your note')).toHaveValue('still here');
+        });
+
+        it('switching adds a history entry, and Back returns to the view before', async () => {
+            const upload = openUploadPage();
+            const before = upload.historyLength();
+
+            await upload.chooseView('drop_list');
+            expect(upload.historyLength()).toBe(before + 1);
+            await upload.goBack();
+
+            expect(upload.selectedView()).toBe('new_drop');
+            expect(new URL(upload.url()).pathname).toBe('/drops/new');
+        });
+
+        it('each half comes back on the view it last showed', async () => {
+            const upload = openUploadPage();
+            await upload.chooseView('drop_list');
+
+            await upload.chooseMode('collect');
+            await upload.chooseMode('send');
+
+            expect(upload.selectedView()).toBe('drop_list');
+        });
+
+        it('arrow keys move between creating and the list', async () => {
+            const upload = openUploadPage();
+            await upload.chooseView('new_drop');
+
+            await upload.press('ArrowRight');
+
+            expect(dropListTab()).toHaveFocus();
+            expect(upload.selectedView()).toBe('drop_list');
+        });
+
+        it('an empty drop list says so and leads back to the composer', async () => {
+            const upload = openUploadPage({ account: 'no-shares', path: '/drops' });
+
+            expect(screen.getByText('You have no drops yet.')).toBeVisible();
+            expect(upload.countOn('drop_list')).toBe('0');
+            await upload.followLink('New drop');
+
+            expect(upload.selectedView()).toBe('new_drop');
+            expect(fileField()).toBeVisible();
+        });
+
+        it('a new dropzone counts at once, and its link leads to the dropzone list', async () => {
+            const upload = openUploadPage();
+            await upload.chooseMode('collect');
+
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.createDropzone();
+            expect(upload.countOn('dropzone_list')).toBe('2');
+            await upload.followLink('See it in your dropzones');
+
+            expect(upload.selectedView()).toBe('dropzone_list');
+            expect(new URL(upload.url()).pathname).toBe('/dropzones');
+        });
+
+        it('deleting a dropzone takes it off the count', async () => {
+            const upload = openUploadPage({ path: '/dropzones' });
+
+            await upload.deleteDropzone('Tax documents', { confirm: true });
+
+            expect(upload.countOn('dropzone_list')).toBe('0');
+            expect(screen.getByText('No dropzones yet.')).toBeVisible();
+            expect(screen.getByRole('link', { name: 'New dropzone' })).toBeVisible();
         });
     });
 
@@ -445,7 +548,7 @@ describe('index page', () => {
 
     describe('copying a share link', () => {
         it('copies the link and announces it', async () => {
-            const upload = openUploadPage();
+            const upload = openUploadPage({ path: '/drops' });
             vi.useFakeTimers();
 
             await upload.copyShareLink('report.pdf');
@@ -465,7 +568,7 @@ describe('index page', () => {
             ['blocks the clipboard', /** @type {const} */ ('blocked')],
             ['has no Clipboard API', /** @type {const} */ ('unavailable')],
         ])('says so when the browser %s', async (_, clipboard) => {
-            const upload = openUploadPage({ clipboard });
+            const upload = openUploadPage({ path: '/drops', clipboard });
 
             await upload.copyShareLink('report.pdf');
 
@@ -475,7 +578,7 @@ describe('index page', () => {
         });
 
         it('offers the link only while the drop can still be opened', () => {
-            openUploadPage({ sharesPerPage: 10 });
+            openUploadPage({ path: '/drops', sharesPerPage: 10 });
 
             expect(copyLinkButton('report.pdf')).toBeVisible();
             expect(copyLinkButton('Note · 15:35')).toBeVisible();
@@ -487,22 +590,21 @@ describe('index page', () => {
 
     describe('delete confirmation', () => {
         it('cancelling the confirmation stops the delete', async () => {
-            const upload = openUploadPage();
+            const upload = openUploadPage({ path: '/drops' });
 
             expect(await upload.deleteShare('report.pdf', { confirm: false }))
                 .toEqual({ question: 'Delete this drop?', deleted: false });
         });
 
         it('accepting the confirmation lets the delete through', async () => {
-            const upload = openUploadPage();
+            const upload = openUploadPage({ path: '/drops' });
 
             expect(await upload.deleteShare('report.pdf', { confirm: true }))
                 .toEqual({ question: 'Delete this drop?', deleted: true });
         });
 
         it('cancelling stops a dropzone\'s delete', async () => {
-            const upload = openUploadPage();
-            await upload.chooseMode('collect');
+            const upload = openUploadPage({ path: '/dropzones' });
 
             expect(await upload.deleteDropzone('Tax documents', { confirm: false }))
                 .toEqual({ question: 'Delete this dropzone?', deleted: false });
@@ -510,8 +612,7 @@ describe('index page', () => {
         });
 
         it('accepting deletes the dropzone and takes it off the list', async () => {
-            const upload = openUploadPage();
-            await upload.chooseMode('collect');
+            const upload = openUploadPage({ path: '/dropzones' });
 
             expect(await upload.deleteDropzone('Tax documents', { confirm: true }))
                 .toEqual({ question: 'Delete this dropzone?', deleted: true });
@@ -519,8 +620,7 @@ describe('index page', () => {
         });
 
         it('an expired session keeps the dropzone on the list and says to log in again', async () => {
-            const upload = openUploadPage();
-            await upload.chooseMode('collect');
+            const upload = openUploadPage({ path: '/dropzones' });
 
             await upload.deleteDropzone('Tax documents', { confirm: true, server: 'signed-out' });
 
@@ -660,7 +760,7 @@ describe('index page', () => {
 
     describe('shared files list', () => {
         it('names each status for what happened to the drop', () => {
-            openUploadPage({ sharesPerPage: 10 });
+            openUploadPage({ path: '/drops', sharesPerPage: 10 });
 
             expect(shareRow('report.pdf').getByText('Active')).toBeVisible();
             expect(shareRow('photo.png').getByText('Decrypted')).toBeVisible();
@@ -669,7 +769,7 @@ describe('index page', () => {
         });
 
         it('titles a text note by its memo, or else by its time', () => {
-            const upload = openUploadPage({ sharesPerPage: 10 });
+            const upload = openUploadPage({ path: '/drops', sharesPerPage: 10 });
 
             expect(upload.sharesShown()).toContain('For the auditor');
             expect(upload.sharesShown()).toContain('Note · 15:35');
@@ -681,7 +781,7 @@ describe('index page', () => {
         });
 
         it('says plainly when there is no expiry, opening or address yet', () => {
-            openUploadPage();
+            openUploadPage({ path: '/drops' });
 
             expect(shareRow('Note · 15:35').getByText('No expiry')).toBeVisible();
             expect(shareRow('report.pdf').getByText('Not yet')).toBeVisible();
@@ -692,7 +792,7 @@ describe('index page', () => {
             // The viewer is in New York (vitest.config.js), where it is
             // 06:00 on Jan 7: the note from 15:35 the day before is
             // "yesterday", though only 14 hours ago.
-            openUploadPage();
+            openUploadPage({ path: '/drops' });
 
             expect(shareRow('Note · 15:35').getByText('yesterday'))
                 .toHaveAttribute('title', 'Jan 6, 2025, 15:35 EST');
@@ -705,7 +805,7 @@ describe('index page', () => {
         });
 
         it('does not search by time, which the Sort menu orders by (#266)', async () => {
-            const upload = openUploadPage();
+            const upload = openUploadPage({ path: '/drops' });
 
             await upload.searchShares('jan 6');
             expect(upload.sharesShown()).toEqual([]);
@@ -715,7 +815,7 @@ describe('index page', () => {
         });
 
         it('search filters the rows and is kept in the URL', async () => {
-            const upload = openUploadPage();
+            const upload = openUploadPage({ path: '/drops' });
 
             await upload.searchShares('photo');
 
@@ -725,7 +825,7 @@ describe('index page', () => {
         });
 
         it('a search with no match shows the empty state', async () => {
-            const upload = openUploadPage();
+            const upload = openUploadPage({ path: '/drops' });
 
             await upload.searchShares('nothing like this');
 
@@ -736,7 +836,7 @@ describe('index page', () => {
         });
 
         it('lists the newest upload first, and sorting reorders the rows', async () => {
-            const upload = openUploadPage({ sharesPerPage: 10 });
+            const upload = openUploadPage({ path: '/drops', sharesPerPage: 10 });
 
             expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveDisplayValue('Sent (newest)');
             expect(upload.sharesShown()).toEqual(
@@ -752,7 +852,7 @@ describe('index page', () => {
         });
 
         it('hides the page controls when everything fits on one page', async () => {
-            const upload = openUploadPage();
+            const upload = openUploadPage({ path: '/drops' });
 
             expect(screen.getByText('Page 1 of 2')).toBeVisible();
 
@@ -764,7 +864,7 @@ describe('index page', () => {
         });
 
         it('pages through the rows and keeps the page in the URL', async () => {
-            const upload = openUploadPage({ sharesPerPage: 2 });
+            const upload = openUploadPage({ path: '/drops', sharesPerPage: 2 });
 
             expect(upload.sharesShown()).toEqual(['Note · 15:35', 'report.pdf']);
             expect(screen.getByText('Page 1 of 3')).toBeVisible();
@@ -788,7 +888,7 @@ describe('index page', () => {
 
         it('starts from the search and page in the URL', () => {
             // Every row's name has an "o".
-            const upload = openUploadPage({ path: '/?shared_search=o&shared_page=2', sharesPerPage: 2 });
+            const upload = openUploadPage({ path: '/drops?shared_search=o&shared_page=2', sharesPerPage: 2 });
 
             expect(screen.getByRole('searchbox', { name: 'Quick search' })).toHaveValue('o');
             expect(screen.getByText('Page 2 of 3')).toBeVisible();
@@ -796,7 +896,7 @@ describe('index page', () => {
         });
 
         it('a page change refreshes its rows\' status and re-renders', async () => {
-            const upload = openUploadPage({
+            const upload = openUploadPage({ path: '/drops',
                 sharesPerPage: 2,
                 openedMeanwhile: [{ name: 'For the auditor', openedAt: '2025-01-07T10:00:00+01:00', openedFrom: '198.51.100.9' }],
             });

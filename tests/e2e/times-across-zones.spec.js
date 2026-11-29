@@ -25,7 +25,7 @@ function tokyoWallClock(ms) {
  * @param {string} name
  */
 async function listedRow(page, name) {
-    await page.goto('/');
+    await page.goto('/drops');
     await page.getByRole('searchbox', { name: 'Quick search' }).fill(name);
     return page.getByRole('article', { name });
 }

@@ -1100,10 +1100,6 @@ msgid "Secure handoff"
 msgstr "Bezpieczne przekazanie"
 
 #: templates/index.html
-msgid "Make it <span class=\"honey-text\">buzz</span>, then vanish."
-msgstr "Wyślij <span class=\"honey-text\">przesyłkę</span>, która potem zniknie."
-
-#: templates/index.html
 msgid "What do you want to do?"
 msgstr "Co chcesz zrobić?"
 
@@ -1120,14 +1116,20 @@ msgid "Ask someone for one"
 msgstr "Poproś kogoś o plik lub notatkę"
 
 #: templates/index.html
+msgid "New drop"
+msgstr "Nowa przesyłka"
+
+#: templates/index.html
+msgid "Your drops"
+msgstr "Twoje przesyłki"
+
+#: templates/index.html
 msgid ""
-"<strong>Encrypt a file or a note in your browser</strong>, send one link,"
-" and let the drop delete itself the moment it is downloaded. The contents"
-" and the filename are ciphertext to the server; your memo is not."
+"The contents and the filename are encrypted in your browser; your memo is"
+" not."
 msgstr ""
-"<strong>Zaszyfruj plik albo notatkę w przeglądarce</strong>, wyślij jeden"
-" link, a przesyłka usunie się sama, gdy tylko zostanie pobrana. Dla "
-"serwera treść i nazwa pliku to szyfrogram; twój dopisek – już nie."
+"Treść i nazwa pliku są szyfrowane w twojej przeglądarce; twój dopisek – "
+"nie."
 
 #: templates/index.html
 msgid "What are you sending?"
@@ -1213,10 +1215,6 @@ msgid "Sending progress"
 msgstr "Postęp wysyłania"
 
 #: templates/index.html
-msgid "Your drops"
-msgstr "Twoje przesyłki"
-
-#: templates/index.html
 msgid "Track every buzz and copy links without exposing your memos."
 msgstr "Śledź każdą przesyłkę i kopiuj linki, nie odsłaniając dopisków."
 
@@ -1282,18 +1280,24 @@ msgid "Next"
 msgstr "Następna"
 
 #: templates/index.html
-msgid ""
-"<strong>Ask for a file or a note</strong> with a one-time request link. "
-"Whoever has the link encrypts one submission in their browser; you "
-"collect it with the dropzone password, and then it is gone."
-msgstr ""
-"<strong>Poproś o plik lub notatkę</strong> jednorazowym linkiem do "
-"skrytki. Kto ma link, szyfruje jedno zgłoszenie w swojej przeglądarce; ty"
-" odbierasz je hasłem do skrytki i wtedy znika."
+msgid "You have no drops yet."
+msgstr "Nie masz jeszcze przesyłek."
 
 #: templates/index.html
 msgid "New dropzone"
 msgstr "Nowa skrytka"
+
+#: templates/index.html
+msgid "Your dropzones"
+msgstr "Twoje skrytki"
+
+#: templates/index.html
+msgid ""
+"Ask for a file or a note with a one-time request link; you collect the "
+"submission with the dropzone password."
+msgstr ""
+"Poproś o plik lub notatkę jednorazowym linkiem do skrytki; zgłoszenie "
+"odbierzesz hasłem do skrytki."
 
 #: templates/index.html
 msgid ""
@@ -1316,8 +1320,8 @@ msgid "Email me when a submission lands"
 msgstr "Powiadom mnie e-mailem o nowym zgłoszeniu"
 
 #: templates/index.html
-msgid "Your dropzones"
-msgstr "Twoje skrytki"
+msgid "See it in your dropzones"
+msgstr "Zobacz w swoich skrytkach"
 
 #: templates/index.html
 msgid "No dropzones yet."
@@ -1456,8 +1460,12 @@ msgid "Copy one-click link"
 msgstr "Skopiuj link z hasłem"
 
 #: templates/success.html
-msgid "Create another drop"
+msgid "Send another drop"
 msgstr "Wyślij kolejną przesyłkę"
+
+#: templates/success.html
+msgid "See it in your drops"
+msgstr "Zobacz w swoich przesyłkach"
 
 #: templates/users.html
 msgid "Admin area"

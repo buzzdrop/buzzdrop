@@ -432,6 +432,29 @@
     @apply text-honey-300;
   }
 
+  /* Each half's second switch (#491): creating, or its list. An underlined
+     tab bar, so it reads apart from the Send / Collect rail above it and the
+     composer's File / Note rail below it. */
+  .view-rail {
+    @apply flex gap-6 border-b border-white/[0.07];
+  }
+
+  .view-tab {
+    @apply -mb-px flex items-center gap-2 border-b-2 border-transparent px-1 pt-1 pb-3 text-sm font-semibold text-slate-400 transition duration-200 hover:text-slate-100;
+  }
+
+  .view-tab-active {
+    @apply border-honey-400 text-white hover:text-white;
+  }
+
+  .view-tab-count {
+    @apply rounded-full bg-white/[0.06] px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-400;
+  }
+
+  .view-tab-active .view-tab-count {
+    @apply bg-honey-400/15 text-honey-200;
+  }
+
   /* --------------------------------------------------------------- Status */
 
   .status-badge {

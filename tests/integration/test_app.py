@@ -42,7 +42,7 @@ def upload_file_for_user(client, app, files_store, filename, content, username_f
     return (file_info['id'], receipt.hex()) if file_info else (None, None)
 
 def test_index_anonymous_user_is_sent_to_login(client):
-    response = client.get(url_for('index'))
+    response = client.get(url_for('new_drop'))
     assert response.status_code == 302
     assert urlparse(response.headers['Location']).path == url_for('login')
 
@@ -64,15 +64,15 @@ def test_local_stylesheet_is_served(client):
 
 def test_index_logged_in_user_no_files(client, app, db_instance):
     login_user(client, 'testuser', 'password')
-    response = client.get(url_for('index'))
+    response = client.get(url_for('new_drop'))
     assert response.status_code == 200
     assert b'testuser' in response.data # Username badge in the header
     assert b'What are you sending?' in response.data # Composer, only on the upload form
     assert b'id="shared-password"' in response.data
     assert b'id="note-password"' not in response.data
     assert b'id="note-expiry"' not in response.data
-    # No drops means no drop list...
-    assert b'Your drops' not in response.data
+    # No drops: the drop list is still a tab away (#491), and says it is empty.
+    assert b'You have no drops yet.' in response.data
     # ...but the Collect half is there all the same (#410).
     assert b'id="dz-create-btn"' in response.data
     # And no shared files section means no "No files shared with you" text either.
@@ -94,7 +94,7 @@ def _mode_panels(html):
 
 def test_index_opens_on_send_by_default(client, app, db_instance):
     login_user(client, 'testuser', 'password')
-    html = client.get(url_for('index')).data.decode('utf-8')
+    html = client.get(url_for('new_drop')).data.decode('utf-8')
 
     assert _mode_panels(html) == {
         'send': {'selected': True, 'hidden': False},
@@ -102,37 +102,97 @@ def test_index_opens_on_send_by_default(client, app, db_instance):
     }
 
 
-def test_index_mode_collect_opens_on_collect(client, app, db_instance):
-    login_user(client, 'testuser', 'password')
-    html = client.get(url_for('index', mode='collect')).data.decode('utf-8')
-
-    assert _mode_panels(html) == {
-        'send': {'selected': False, 'hidden': True},
-        'collect': {'selected': True, 'hidden': False},
+def _view_panels(html):
+    """Which of the four views (#491) the page opens on: tab selected, panel shown."""
+    def opening_tag(element_id):
+        start = html.index(f'id="{element_id}"')
+        return html[html.rindex('<', 0, start):html.index('>', start)]
+    return {
+        view: {
+            'selected': 'aria-selected="true"' in opening_tag(f'{view}-tab'),
+            'hidden': ' hidden' in opening_tag(f'{view}-panel'),
+        }
+        for view in ('new-drop', 'drop-list', 'new-dropzone', 'dropzone-list')
     }
 
 
-def test_index_unknown_mode_falls_back_to_send(client, app, db_instance):
+@pytest.mark.parametrize('endpoint, mode, view', [
+    ('new_drop', 'send', 'new-drop'),
+    ('drop_list', 'send', 'drop-list'),
+    ('new_dropzone', 'collect', 'new-dropzone'),
+    ('dropzone_list', 'collect', 'dropzone-list'),
+])
+def test_each_view_opens_at_its_own_address(client, app, db_instance, endpoint, mode, view):
     login_user(client, 'testuser', 'password')
-    html = client.get(url_for('index', mode='nonsense')).data.decode('utf-8')
+    response = client.get(url_for(endpoint))
+    assert response.status_code == 200
+    html = response.data.decode('utf-8')
 
-    assert _mode_panels(html)['send'] == {'selected': True, 'hidden': False}
+    assert _mode_panels(html)[mode] == {'selected': True, 'hidden': False}
+    panels = _view_panels(html)
+    assert panels[view] == {'selected': True, 'hidden': False}
+    # The other view of the same half is there, out of sight.
+    sibling = {'new-drop': 'drop-list', 'drop-list': 'new-drop',
+               'new-dropzone': 'dropzone-list', 'dropzone-list': 'new-dropzone'}[view]
+    assert panels[sibling] == {'selected': False, 'hidden': True}
+
+
+def test_the_view_paths_name_what_they_hold(app):
+    assert [url_for(e) for e in ('new_drop', 'drop_list', 'new_dropzone', 'dropzone_list')] == [
+        '/drops/new', '/drops', '/dropzones/new', '/dropzones']
+
+
+def test_the_front_door_is_the_new_drop_view(client, app, db_instance):
+    login_user(client, 'testuser', 'password')
+    response = client.get('/')
+    assert response.status_code == 302
+    assert response.headers['Location'] == '/drops/new'
+
+
+@pytest.mark.parametrize('query, location', [
+    # #410's links land on the new-dropzone view; the rest of the query rides along.
+    ('mode=collect', '/dropzones/new'),
+    ('mode=collect&shared_search=cet', '/dropzones/new?shared_search=cet'),
+    ('mode=nonsense', '/drops/new'),
+])
+def test_an_old_mode_link_lands_on_its_view(client, app, db_instance, query, location):
+    login_user(client, 'testuser', 'password')
+    response = client.get(f'/?{query}')
+    assert response.status_code == 302
+    assert response.headers['Location'] == location
+
+
+def test_a_plain_front_door_sends_a_visitor_to_login(client):
+    # No anonymous landing page (#359), and nothing to come back to.
+    response = client.get('/')
+    assert response.status_code == 302
+    assert response.headers['Location'] == url_for('login')
+
+
+def test_the_list_counts_every_drop_even_when_empty(client, app, db_instance):
+    login_user(client, 'testuser', 'password')
+    html = client.get(url_for('drop_list')).data.decode('utf-8')
+
+    assert 'id="drop-list-count" class="view-tab-count" data-view-count>0<' in html
+    assert 'You have no drops yet.' in html
 
 
 def test_a_collect_link_survives_the_login_hop(client):
     # A logged-out visitor opening /?mode=collect signs in and lands on
-    # Collect, not on the default Send half (#410).
+    # the new-dropzone view, not on the default new-drop one (#410, #491).
     response = client.get('/?mode=collect')
     assert response.status_code == 302
+    assert response.headers['Location'] == '/dropzones/new'
+    response = client.get('/dropzones/new')
     login_url = response.headers['Location']
     assert urlparse(login_url).path == url_for('login')
 
     response = client.post(login_url, data={'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'password'})
     assert response.status_code == 302
-    assert response.headers['Location'] == '/?mode=collect'
+    assert response.headers['Location'] == '/dropzones/new'
 
     html = client.get(response.headers['Location']).data.decode('utf-8')
-    assert _mode_panels(html)['collect'] == {'selected': True, 'hidden': False}
+    assert _view_panels(html)['new-dropzone'] == {'selected': True, 'hidden': False}
 
 
 def test_login_ignores_a_next_that_leaves_the_site(client):
@@ -144,7 +204,7 @@ def test_login_ignores_a_next_that_leaves_the_site(client):
 
 def test_index_logged_in_user_uses_shared_controls_for_both_tabs(client, app, db_instance):
     login_user(client, 'testuser', 'password')
-    response = client.get(url_for('index'))
+    response = client.get(url_for('new_drop'))
     assert response.status_code == 200
 
     html = response.data.decode('utf-8')
@@ -162,7 +222,7 @@ def test_index_logged_in_user_with_own_files(client, app, files_store):
     file_id, _rc = upload_file_for_user(client, app, files_store, "my_document.txt", "Hello world", "testuser")
     assert file_id is not None
 
-    response = client.get(url_for('index'))
+    response = client.get(url_for('new_drop'))
     assert response.status_code == 200
     assert b'Your drops' in response.data # This section title should now appear
     # The stored name is a neutral label (#246): the list titles the drop
@@ -253,7 +313,7 @@ def test_index_logged_in_user_sees_own_private_note(client, app, files_store):
     )
     assert response.status_code == 200
 
-    response = client.get(url_for('index'))
+    response = client.get(url_for('new_drop'))
     assert response.status_code == 200
     # The memo is the drop's title now; the filename never appears (#246).
     assert b'noted_document.txt' not in response.data
@@ -275,13 +335,13 @@ def test_index_logged_in_user_with_shared_files(client, app, files_store):
 
     login_user(client, 'testuser', 'password')
 
-    response = client.get(url_for('index'))
+    response = client.get(url_for('new_drop'))
     assert response.status_code == 200
     # Assert that the shared file is NOT visible due to template limitation
     assert b'shared_document.pdf' not in response.data
     assert b'(by adminuser)' not in response.data
     # Check that user's own files section (if they had any) would still be there or absent if none.
-    assert b'Your drops' not in response.data # Assuming testuser has no files of their own here
+    assert b'You have no drops yet.' in response.data # testuser has no files of their own here
 
 def test_manage_users_page_for_admin(client, app, db_instance):
     login_user(client, 'adminuser', 'adminpass')
@@ -365,7 +425,7 @@ def test_index_lists_own_files_newest_upload_first(client, app, files_store):
             'status': 'active',
         })
 
-    html = client.get(url_for('index')).data.decode()
+    html = client.get(url_for('new_drop')).data.decode()
 
     assert html.index('a-newer.txt') < html.index('c-middle.txt') < html.index('b-older.txt')
     assert re.search(r'<div id="shared-files-pagination"[^>]*\bhidden\b', html)
