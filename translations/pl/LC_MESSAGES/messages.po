@@ -1293,11 +1293,11 @@ msgstr "Twoje skrytki"
 
 #: templates/index.html
 msgid ""
-"Ask for a file or a note with a one-time request link; you collect the "
-"submission with the dropzone password."
+"Ask for a file or a note with a one-time request link; the submission is "
+"encrypted in the responder’s browser, your memo is not."
 msgstr ""
 "Poproś o plik lub notatkę jednorazowym linkiem do skrytki; zgłoszenie "
-"odbierzesz hasłem do skrytki."
+"jest szyfrowane w przeglądarce odpowiadającego, twój dopisek – nie."
 
 #: templates/index.html
 msgid ""

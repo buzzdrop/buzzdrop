@@ -80,7 +80,7 @@ export function initPageMode(root) {
         collect: required(root, '#collect-mode-panel', 'div'),
     };
     /** @param {PageView} view */
-    const slug = (view) => view.replace('_', '-');
+    const slug = (view) => view.replaceAll('_', '-');
     const viewTabs = perView((view) => required(root, `#${slug(view)}-tab`, 'button'));
     const viewPanels = perView((view) => required(root, `#${slug(view)}-panel`, 'div'));
     const viewPaths = perView((view) => requiredData(viewTabs[view], 'href'));

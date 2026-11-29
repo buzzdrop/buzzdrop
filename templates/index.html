@@ -300,7 +300,7 @@
     {{ view_rail(_('Collect'), 'new_dropzone', _('New dropzone'), 'dropzone_list', _('Your dropzones'), user_dropzones|length) }}
 
 <div id="new-dropzone-panel" role="tabpanel" aria-labelledby="new-dropzone-tab" class="space-y-6"{% if page_view != 'new_dropzone' %} hidden{% endif %}>
-    <p class="max-w-2xl text-sm leading-relaxed text-slate-400">{{ _('Ask for a file or a note with a one-time request link; you collect the submission with the dropzone password.') }}</p>
+    <p class="max-w-2xl text-sm leading-relaxed text-slate-400">{{ _('Ask for a file or a note with a one-time request link; the submission is encrypted in the responder’s browser, your memo is not.') }}</p>
 
     <section class="surface-card p-6 sm:p-8" aria-labelledby="dz-create-heading">
         <div class="max-w-xl space-y-2">
