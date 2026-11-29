@@ -141,7 +141,8 @@ export async function logIn(page, account = USER, text = EN) {
     await page.getByLabel(text.username).fill(account.username);
     await page.getByLabel(text.password).fill(account.password);
     await page.getByRole('button', { name: text.login }).click();
-    await waitForPage(page, '/');
+    // Signing in lands on the new-drop view (#491).
+    await waitForPage(page, '/drops/new');
     await expect(page.getByRole('button', { name: text.sendFile })).toBeVisible();
 }
 
