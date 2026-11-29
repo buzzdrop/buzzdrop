@@ -12,6 +12,7 @@ None.
 
 ### Changed
 
+- **The signed-in page splits creating from the lists** (#491). Send and Collect each switch between making something and its list, which counts every item and has its own address: `/drops/new`, `/drops`, `/dropzones/new` and `/dropzones`. On a phone the lists are no longer below a long form. `/` opens the new-drop view and old `/?mode=collect` links open the new-dropzone view. After a send, the success page offers to send another drop or to see it in the drop list.
 - **The `buzz` CLI is released with the server, one version for both** (#486). Each version's GitHub Release carries the `buzz` binary and `buzz.sha256`, and `releases/latest/download/buzz` gives the newest version's CLI. Separate `cli-*` Releases are no longer made; the existing ones stay.
 
 ### Added

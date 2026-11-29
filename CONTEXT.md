@@ -30,6 +30,10 @@ _Avoid_: self-destructing
 The optional moment after which a drop that hasn't been opened is deleted. A drop _expires_.
 _Avoid_: expiration, TTL, deadline
 
+**Drop list**:
+All of a sender's drops, each with its state. Only the sender sees it.
+_Avoid_: dashboard, history, inbox
+
 ### Dropzones
 
 **Dropzone**:
@@ -63,6 +67,10 @@ _Avoid_: download, open, claim
 **Dropzone password**:
 A kind of _password_, for the reversed flow — the requester sets it at creation and it gates collection. Same role as a drop's password, set by the receiving side rather than the sending one.
 _Avoid_: passphrase (as a synonym), zone key
+
+**Dropzone list**:
+All of a requester's dropzones, each with its state. Only the requester sees it.
+_Avoid_: dashboard, history, inbox
 
 ### Actions
 

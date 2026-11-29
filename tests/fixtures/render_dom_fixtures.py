@@ -165,7 +165,7 @@ def _requester_client():
     """testuser, past the page that shows the login flash: the collect page
     is reached from the drop list, not straight from the login form."""
     client = _client('testuser')
-    client.get('/')
+    client.get('/drops/new')
     return client
 
 
@@ -186,18 +186,18 @@ def render_all():
     fixtures = []
 
     _reset([])
-    fixtures.append(_render('index--empty', _client('testuser'), 'GET', '/'))
-    fixtures.append(_render('index--admin', _client('adminuser'), 'GET', '/'))
-    fixtures.append(_render('index--notification-email', _client('notifyuser'), 'GET', '/'))
+    fixtures.append(_render('index--empty', _client('testuser'), 'GET', '/drops/new'))
+    fixtures.append(_render('index--admin', _client('adminuser'), 'GET', '/drops/new'))
+    fixtures.append(_render('index--notification-email', _client('notifyuser'), 'GET', '/drops/new'))
     # Polish (#268): one fixture per translated page, chosen the way a
     # browser does, by Accept-Language.
-    fixtures.append(_render('index--empty.pl', _client('testuser', language='pl'), 'GET', '/', language='pl'))
+    fixtures.append(_render('index--empty.pl', _client('testuser', language='pl'), 'GET', '/drops/new', language='pl'))
 
     _reset(LISTED_FILES)
     with flask_app.app_context():
         get_backend().files.create_dropzone(dict(LISTED_DROPZONE))
-    fixtures.append(_render('index--files', _client('testuser'), 'GET', '/'))
-    fixtures.append(_render('index--files.pl', _client('testuser', language='pl'), 'GET', '/', language='pl'))
+    fixtures.append(_render('index--files', _client('testuser'), 'GET', '/drops/new'))
+    fixtures.append(_render('index--files.pl', _client('testuser', language='pl'), 'GET', '/drops/new', language='pl'))
 
     _reset([])
     with flask_app.app_context():

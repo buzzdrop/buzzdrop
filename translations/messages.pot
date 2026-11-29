@@ -1053,10 +1053,6 @@ msgid "Secure handoff"
 msgstr ""
 
 #: templates/index.html
-msgid "Make it <span class=\"honey-text\">buzz</span>, then vanish."
-msgstr ""
-
-#: templates/index.html
 msgid "What do you want to do?"
 msgstr ""
 
@@ -1073,10 +1069,17 @@ msgid "Ask someone for one"
 msgstr ""
 
 #: templates/index.html
+msgid "New drop"
+msgstr ""
+
+#: templates/index.html
+msgid "Your drops"
+msgstr ""
+
+#: templates/index.html
 msgid ""
-"<strong>Encrypt a file or a note in your browser</strong>, send one link,"
-" and let the drop delete itself the moment it is downloaded. The contents"
-" and the filename are ciphertext to the server; your memo is not."
+"The contents and the filename are encrypted in your browser; your memo is"
+" not."
 msgstr ""
 
 #: templates/index.html
@@ -1157,10 +1160,6 @@ msgid "Sending progress"
 msgstr ""
 
 #: templates/index.html
-msgid "Your drops"
-msgstr ""
-
-#: templates/index.html
 msgid "Track every buzz and copy links without exposing your memos."
 msgstr ""
 
@@ -1225,14 +1224,21 @@ msgid "Next"
 msgstr ""
 
 #: templates/index.html
-msgid ""
-"<strong>Ask for a file or a note</strong> with a one-time request link. "
-"Whoever has the link encrypts one submission in their browser; you "
-"collect it with the dropzone password, and then it is gone."
+msgid "You have no drops yet."
 msgstr ""
 
 #: templates/index.html
 msgid "New dropzone"
+msgstr ""
+
+#: templates/index.html
+msgid "Your dropzones"
+msgstr ""
+
+#: templates/index.html
+msgid ""
+"Ask for a file or a note with a one-time request link; the submission is "
+"encrypted in the responder’s browser, your memo is not."
 msgstr ""
 
 #: templates/index.html
@@ -1254,7 +1260,7 @@ msgid "Email me when a submission lands"
 msgstr ""
 
 #: templates/index.html
-msgid "Your dropzones"
+msgid "See it in your dropzones"
 msgstr ""
 
 #: templates/index.html
@@ -1378,7 +1384,11 @@ msgid "Copy one-click link"
 msgstr ""
 
 #: templates/success.html
-msgid "Create another drop"
+msgid "Send another drop"
+msgstr ""
+
+#: templates/success.html
+msgid "See it in your drops"
 msgstr ""
 
 #: templates/users.html

@@ -20,7 +20,7 @@ def test_index_page_has_sri_for_its_entry(client):
         'csrf_token': 'test-csrf-token'
     }, follow_redirects=True)
 
-    response = client.get('/')
+    response = client.get('/drops/new')
     assert response.status_code == 200
 
     html = response.data.decode('utf-8')
@@ -124,7 +124,7 @@ def test_sri_hashes_are_valid_base64(client):
         'csrf_token': 'test-csrf-token'
     }, follow_redirects=True)
 
-    response = client.get('/')
+    response = client.get('/drops/new')
     html = response.data.decode('utf-8')
 
     # Extract all integrity values
@@ -160,7 +160,7 @@ def test_module_scripts_maintain_type_attribute(client):
         'csrf_token': 'test-csrf-token'
     }, follow_redirects=True)
 
-    response = client.get('/')
+    response = client.get('/drops/new')
     html = response.data.decode('utf-8')
 
     # Check that pages/index/entry.js has both type="module" and integrity

@@ -383,7 +383,7 @@ def test_success_route_unknown_id_is_no_such_drop(client, app):
 
     response = client.get(url_for('upload_success', file_id='no-such-id'), follow_redirects=True)
 
-    assert response.request.path == url_for('index')
+    assert response.request.path == url_for('new_drop')
     assert str(escape("There's no such drop")) in response.get_data(as_text=True)
     assert b'is in the hive' not in response.data
 
@@ -394,7 +394,7 @@ def test_success_route_says_no_such_drop_in_the_page_language(client):
     response = client.get(url_for('upload_success', file_id='nonexistentid'),
                           headers={'Accept-Language': 'pl'}, follow_redirects=True)
 
-    assert response.request.path == url_for('index')
+    assert response.request.path == url_for('new_drop')
     assert 'Nie ma takiej przesyłki' in response.get_data(as_text=True)
 
 
@@ -408,7 +408,7 @@ def test_success_route_hides_other_users_share(client, app, files_store):
 
     response = other.get(url_for('upload_success', file_id=file_id), follow_redirects=True)
 
-    assert response.request.path == url_for('index')
+    assert response.request.path == url_for('new_drop')
     assert str(escape("There's no such drop")) in response.get_data(as_text=True)
     assert b'is in the hive' not in response.data
 
@@ -425,7 +425,7 @@ def test_success_route_says_no_such_drop_for_other_users_share_in_the_page_langu
     response = other.get(url_for('upload_success', file_id=file_id),
                          headers={'Accept-Language': 'pl'}, follow_redirects=True)
 
-    assert response.request.path == url_for('index')
+    assert response.request.path == url_for('new_drop')
     assert 'Nie ma takiej przesyłki' in response.get_data(as_text=True)
 
 
@@ -442,6 +442,6 @@ def test_success_route_says_the_drop_was_opened(client, app, files_store, claim_
 
     opened = client.get(url_for('upload_success', file_id=file_id), follow_redirects=True)
 
-    assert opened.request.path == url_for('index')
+    assert opened.request.path == url_for('new_drop')
     assert 'This drop has already been opened.' in opened.get_data(as_text=True)
     assert b'is in the hive' not in opened.data

@@ -93,7 +93,7 @@ export function initIndex(root, deps) {
     takeFragmentPassword(window);
 
     // --- Send / Collect ---
-    initPageMode(root);
+    const views = initPageMode(root);
 
     /**
      * Parse allowed file extensions from a hidden JSON element injected by the server
@@ -322,7 +322,8 @@ export function initIndex(root, deps) {
     });
 
     // --- Dropzones (ADR-0001) ---
-    initDropzones(root, deps, pageStrings.section('dropzones'), pageStrings.section('password-gate'), ask);
+    initDropzones(root, deps, pageStrings.section('dropzones'), pageStrings.section('password-gate'), ask,
+        (count) => views?.setCount('dropzone_list', count));
 
     // --- Shared Files Search & Pagination ---
     initSharedFilesList(root, { fetch: deps.fetch, now: deps.now, strings: pageStrings.section('shared-files') });
@@ -338,8 +339,9 @@ export function initIndex(root, deps) {
  * @param {import('../../lib/strings.js').Strings} strings
  * @param {import('../../lib/strings.js').Strings} passwordGateStrings
  * @param {import('../../features/confirm-dialog/index.js').Ask} ask - asks before a delete
+ * @param {(count: number) => void} onCount - the list's length, each time it changes
  */
-function initDropzones(root, deps, strings, passwordGateStrings, ask) {
+function initDropzones(root, deps, strings, passwordGateStrings, ask, onCount) {
     const lang = root.documentElement.lang || 'en';
     const island = required(root, '#dropzones-json', 'script');
     const createBtn = /** @type {HTMLButtonElement | null} */ (root.getElementById('dz-create-btn'));
@@ -363,6 +365,7 @@ function initDropzones(root, deps, strings, passwordGateStrings, ask) {
     const copyBtn = /** @type {HTMLButtonElement} */ (root.getElementById('dz-copy-btn'));
     const listEl = /** @type {HTMLElement} */ (root.getElementById('dz-list'));
     const emptyEl = /** @type {HTMLElement} */ (root.getElementById('dz-empty'));
+    const listErrorEl = required(root, '#dz-list-error', 'p');
 
     /** @param {HTMLElement} el @param {string} code */
     const refuse = (el, code) => {
@@ -382,6 +385,7 @@ function initDropzones(root, deps, strings, passwordGateStrings, ask) {
     function renderZones(list) {
         listEl.replaceChildren();
         emptyEl.hidden = list.length > 0;
+        onCount(list.length);
         for (const z of list) {
             const li = root.createElement('li');
             li.className = 'flex flex-wrap items-center gap-3 py-3';
@@ -451,6 +455,7 @@ function initDropzones(root, deps, strings, passwordGateStrings, ask) {
             del.textContent = strings.text('deleteZone');
             del.addEventListener('click', async () => {
                 if (!await ask({ question: strings.text('confirmDelete'), action: strings.text('deleteZone') })) return;
+                listErrorEl.textContent = '';
                 const resp = await deps.fetch(endpoints.actionBase + z.id + '/delete', {
                     method: 'POST', headers: { 'X-CSRF-Token': csrf() },
                 });
@@ -460,7 +465,7 @@ function initDropzones(root, deps, strings, passwordGateStrings, ask) {
                     zones.splice(zones.indexOf(z), 1);
                     renderZones(zones);
                 } else if ((await resp.json().catch(() => ({}))).code === 'login_required') {
-                    refuse(errorEl, 'login_required');
+                    refuse(listErrorEl, 'login_required');
                 }
             });
             li.append(del);

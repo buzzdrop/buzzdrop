@@ -87,7 +87,7 @@ def _assert_no_inline_handlers(html):
 
 
 def test_index_redirect_has_all_security_headers(client):
-    response = client.get('/')
+    response = client.get('/drops/new')
     assert response.status_code == 302
     for header in EXPECTED_HEADERS:
         assert header in response.headers, f"{header} missing from /"
@@ -123,7 +123,7 @@ def test_security_headers_on_json_endpoint(client, key_release_upload):
 
 
 def test_csp_policy_directives(client):
-    response = client.get('/')
+    response = client.get('/drops/new')
     csp = response.headers['Content-Security-Policy']
 
     # All markup ships scripts as SRI'd static files — no inline escape
@@ -151,12 +151,12 @@ def test_frame_deny_headers(client):
 
 def test_referrer_policy(client):
     """Share links must not leak via the Referer header."""
-    response = client.get('/')
+    response = client.get('/drops/new')
     assert response.headers['Referrer-Policy'] == 'no-referrer'
 
 
 def test_hsts_header(client):
-    response = client.get('/')
+    response = client.get('/drops/new')
     hsts = response.headers['Strict-Transport-Security']
     assert 'max-age=' in hsts
     max_age = int(re.search(r'max-age=(\d+)', hsts).group(1))
@@ -164,12 +164,12 @@ def test_hsts_header(client):
 
 
 def test_nosniff_header(client):
-    response = client.get('/')
+    response = client.get('/drops/new')
     assert response.headers['X-Content-Type-Options'] == 'nosniff'
 
 
 def test_permissions_policy_is_restrictive(client):
-    response = client.get('/')
+    response = client.get('/drops/new')
     policy = response.headers['Permissions-Policy']
     for feature in ('camera', 'microphone', 'geolocation', 'payment'):
         assert f'{feature}=()' in policy
@@ -184,7 +184,7 @@ def test_no_inline_scripts_in_templates(client, key_release_upload):
 
     _login(client)
 
-    response = client.get('/')
+    response = client.get('/drops/new')
     _assert_no_inline_script(response)
     _assert_no_inline_handlers(response.data.decode('utf-8'))
 
@@ -211,7 +211,7 @@ def test_no_inline_scripts_in_templates(client, key_release_upload):
 def test_upload_endpoints_json_islands_render(client):
     """index.html must inject upload endpoints as a JSON data island."""
     _login(client)
-    html = client.get('/').data.decode('utf-8')
+    html = client.get('/drops/new').data.decode('utf-8')
 
     match = re.search(
         r'<script[^>]*id="upload-endpoints-json"[^>]*type="application/json"[^>]*>'

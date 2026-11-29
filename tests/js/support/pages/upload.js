@@ -47,11 +47,13 @@ const COMPOSER_WORDS = {
         password: 'Password', fileField: 'Drop a file here, or browse', noteTab: 'Note', fileTab: 'File',
         noteField: 'Your note', generate: 'Generate', send: /^Send (file|note)$/,
         modes: { send: 'Send', collect: 'Collect' },
+        views: { new_drop: 'New drop', drop_list: 'Your drops', new_dropzone: 'New dropzone', dropzone_list: 'Your dropzones' },
     },
     pl: {
         password: 'Hasło', fileField: 'Upuść tu plik albo wybierz go', noteTab: 'Notatka', fileTab: 'Plik',
         noteField: 'Treść notatki', generate: 'Wygeneruj', send: /^Wyślij (plik|notatkę)$/,
         modes: { send: 'Wyślij', collect: 'Odbierz' },
+        views: { new_drop: 'Nowa przesyłka', drop_list: 'Twoje przesyłki', new_dropzone: 'Nowa skrytka', dropzone_list: 'Twoje skrytki' },
     },
 };
 
@@ -136,7 +138,7 @@ const DROPZONE_SITUATIONS = {
 /**
  * @typedef {object} UploadOptions
  * @property {keyof typeof ACCOUNTS} [account]
- * @property {string} [path] - the address, e.g. '/?shared_search=cet'
+ * @property {string} [path] - the address, e.g. '/drops?shared_search=cet'
  * @property {number} [sharesPerPage] - the list's page size (5 as rendered)
  * @property {Array<{ name: ShareName, openedAt: string, openedFrom: string }>} [openedMeanwhile] -
  *   shares opened since the page was rendered, at an ISO time with an offset
@@ -198,7 +200,7 @@ function indexDeps(fetch, crypto, xhr, zoneCrypto) {
  */
 export function openUploadPage({
     account = 'with-shares',
-    path = '/',
+    path = '/drops/new',
     sharesPerPage,
     openedMeanwhile = [],
     clipboard = 'ok',
@@ -292,6 +294,27 @@ export function openUploadPage({
         /** The half the top switch has selected. */
         selectedMode: () => /** @type {const} */ (['send', 'collect']).find((mode) =>
             screen.getByRole('tab', { name: words.modes[mode] }).getAttribute('aria-selected') === 'true'),
+        /**
+         * Pick a view in the selected half's second switch.
+         * @param {'new_drop' | 'drop_list' | 'new_dropzone' | 'dropzone_list'} view
+         */
+        chooseView: (view) => user.click(screen.getByRole('tab', { name: words.views[view] })),
+        /** The view on screen. */
+        selectedView: () => /** @type {const} */ (['new_drop', 'drop_list', 'new_dropzone', 'dropzone_list'])
+            .find((view) => screen.queryByRole('tab', { name: words.views[view] })?.getAttribute('aria-selected') === 'true'),
+        /**
+         * The count a list tab shows.
+         * @param {'drop_list' | 'dropzone_list'} view
+         */
+        countOn: (view) => screen.getByRole('tab', { name: words.views[view] }).querySelector('[data-view-count]')?.textContent,
+        /** @param {string} name - a link on the page, by its text */
+        followLink: (name) => user.click(screen.getByRole('link', { name })),
+        /** Go back a step in the tab's history, as the Back button does. */
+        async goBack() {
+            const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+            window.history.back();
+            await popped;
+        },
         switchToNote: () => user.click(screen.getByRole('tab', { name: words.noteTab })),
         switchToFile: () => user.click(screen.getByRole('tab', { name: words.fileTab })),
         /** @param {string} text */

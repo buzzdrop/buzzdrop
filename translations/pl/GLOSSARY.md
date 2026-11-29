@@ -17,6 +17,7 @@ When a string needs a concept listed here, use this word, even where a synonym w
 | One-time | **jednorazowy / jednorazowa** | „jednorazowy link", „przesyłka jednorazowa" | samozniszczalny, ulotny |
 | One-click link | **link z hasłem** | The drop link with the password in its fragment. | link jednym kliknięciem |
 | Expiry | **termin ważności**; verb **wygasa**; state **wygasła** | Field label: „Termin ważności (opcjonalnie)" | data wygaśnięcia, ważność do |
+| Drop list | **lista przesyłek** | Its tab reads „Twoje przesyłki". | historia, panel, skrzynka |
 
 ### Actions
 
@@ -50,6 +51,7 @@ When a string needs a concept listed here, use this word, even where a synonym w
 | Submit | **Złóż**; done: **Złożono** | | wyślij, prześlij |
 | Collect | **Odbierz**; done: **Odebrano** | | pobierz, otwórz |
 | Dropzone password | **hasło do skrytki** | | hasło skrytki, klucz |
+| Dropzone list | **lista skrytek** | Its tab reads „Twoje skrytki". | historia, panel, skrzynka |
 
 ### Passwords
 

@@ -297,7 +297,7 @@ def _unknown_url(client):
 
 def _composer(client):
     client.post(url_for('login'), data={'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'password'})
-    return client.get(url_for('index'))
+    return client.get(url_for('new_drop'))
 
 
 def _drop_list(client):
@@ -315,7 +315,7 @@ def _drop_list(client):
     store.insert({**base, 'id': str(uuid.uuid4()), 'original_name': 'expired.txt', 'status': 'expired',
                   'expiry_at': now_iso()})
     client.post(url_for('login'), data={'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'password'})
-    return client.get(url_for('index'))
+    return client.get(url_for('new_drop'))
 
 
 def _live_drop(file_type):

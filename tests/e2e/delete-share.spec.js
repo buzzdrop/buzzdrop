@@ -12,8 +12,9 @@ test('the uploader deletes a file and the link is dead', async ({ page, recipien
     // The list no longer names files (#246): the memo is the row's title.
     const link = await shareFile(page, file, sharePassword(), { memo: file.name });
 
-    // Other tests' files share the list, so search for this one's own row.
-    await page.goto('/');
+    // Other tests' files share the drop list (its own view, #491), so search
+    // for this one's own row.
+    await page.goto('/drops');
     await page.getByRole('searchbox', { name: 'Quick search' }).fill(file.name);
     const row = page.getByRole('article', { name: file.name });
     await expect(row).toHaveCount(1);

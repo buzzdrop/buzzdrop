@@ -54,7 +54,7 @@ def test_import_map_pins_every_static_module(client):
 def test_every_relative_import_is_pinned(client):
     """No module can be imported from a path the integrity map misses."""
     _login(client)
-    integrity = json.loads(_import_map(client.get('/').data.decode('utf-8')))['integrity']
+    integrity = json.loads(_import_map(client.get('/drops/new').data.decode('utf-8')))['integrity']
 
     for module in JS_DIR.rglob('*.js'):
         for specifier in STATIC_IMPORT.findall(module.read_text()):
@@ -67,7 +67,7 @@ def test_every_relative_import_is_pinned(client):
 
 def test_import_map_precedes_every_module_script(client):
     _login(client)
-    html = client.get('/').data.decode('utf-8')
+    html = client.get('/drops/new').data.decode('utf-8')
 
     map_at = html.index('<script type="importmap">')
     first_module_at = html.index('<script type="module"')

@@ -188,8 +188,18 @@ describe('in Polish', () => {
         expect(upload.sendError()).toBe('Sesja wygasła. Zaloguj się ponownie, aby wysłać przesyłkę.');
     });
 
+    it('names the views in Polish, per the glossary', async () => {
+        const upload = openUploadPage({ account: 'with-shares', language: 'pl' });
+
+        expect(screen.getByRole('tab', { name: 'Nowa przesyłka' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('tab', { name: 'Twoje przesyłki' })).toBeVisible();
+        await upload.chooseMode('collect');
+        expect(screen.getByRole('tab', { name: 'Nowa skrytka' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('tab', { name: 'Twoje skrytki' })).toBeVisible();
+    });
+
     it('serves the drop list', async () => {
-        const upload = openUploadPage({ account: 'with-shares', language: 'pl', sharesPerPage: 10 });
+        const upload = openUploadPage({ account: 'with-shares', path: '/drops', language: 'pl', sharesPerPage: 10 });
 
         expect(screen.getByRole('heading', { name: 'Twoje przesyłki' })).toBeVisible();
         expect(screen.getByText('6 przesyłek')).toBeVisible();
@@ -206,15 +216,14 @@ describe('in Polish', () => {
     });
 
     it('asks in Polish before deleting a dropzone', async () => {
-        const upload = openUploadPage({ account: 'with-shares', language: 'pl' });
-        await upload.chooseMode('collect');
+        const upload = openUploadPage({ account: 'with-shares', path: '/dropzones', language: 'pl' });
 
         expect(await upload.deleteDropzone('Tax documents', { confirm: false }))
             .toEqual({ question: 'Usunąć tę skrytkę?', deleted: false });
     });
 
     it('writes the drop list\'s times in Polish', () => {
-        openUploadPage({ account: 'with-shares', language: 'pl' });
+        openUploadPage({ account: 'with-shares', path: '/drops', language: 'pl' });
 
         // The viewer is in New York (vitest.config.js), where it is 06:00 on Jan 7.
         expect(row('Notatka · 15:35').getByText('wczoraj')).toHaveAttribute('title', '6 sty 2025, 15:35 GMT-5');
@@ -224,7 +233,7 @@ describe('in Polish', () => {
     });
 
     it('counts the drop list\'s pages and drops in Polish', async () => {
-        const upload = openUploadPage({ account: 'with-shares', language: 'pl' });
+        const upload = openUploadPage({ account: 'with-shares', path: '/drops', language: 'pl' });
 
         // Six is a "many" count; four (the names with a dot) a "few" one.
         expect(screen.getByText('Pokazano 1–5, łącznie 6 przesyłek')).toBeVisible();
@@ -246,6 +255,7 @@ describe('in Polish', () => {
     it('names a refreshed status in Polish', async () => {
         const upload = openUploadPage({
             account: 'with-shares',
+            path: '/drops',
             language: 'pl',
             sharesPerPage: 2,
             openedMeanwhile: [{ name: 'For the auditor', openedAt: '2025-01-07T10:00:00+01:00', openedFrom: '198.51.100.9' }],

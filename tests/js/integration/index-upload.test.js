@@ -289,6 +289,7 @@ describe('index page uploads', { timeout: TEST_TIMEOUT }, () => {
 
             await upload.enterDropzonePassword({ strength: 'strong' });
             await upload.createDropzone();
+            await upload.chooseView('dropzone_list');
             await upload.deleteDropzone('Tax documents', { confirm: true });
 
             const sent = upload.requestsSent();
