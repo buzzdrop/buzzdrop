@@ -10,6 +10,14 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 None.
 
+## 0.3.0 — 2026-11-30
+
+The image is ghcr.io/buzzdrop/buzzdrop:0.3.0 (amd64, arm64).
+
+### Breaking changes
+
+None.
+
 ### Changed
 
 - **The signed-in page splits creating from the lists** (#491). Send and Collect each switch between making something and its list, which counts every item and has its own address: `/drops/new`, `/drops`, `/dropzones/new` and `/dropzones`. On a phone the lists are no longer below a long form. `/` opens the new-drop view and old `/?mode=collect` links open the new-dropzone view. After a send, the success page offers to send another drop or to see it in the drop list.
