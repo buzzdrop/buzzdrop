@@ -4,7 +4,7 @@
 - Date: 2026-10-29
 - Decided in [How is the Buzzdrop image published and versioned?](https://github.com/buzzdrop/buzzdrop/issues/376), part of [Wayfinder: 1-click trial deploys and a compose path for self-hosters](https://github.com/buzzdrop/buzzdrop/issues/373).
 
-Self-hosters run a published image, `ghcr.io/buzzdrop/buzzdrop` (public, GHCR only), for amd64 and arm64. Versions are SemVer and stay on `0.x` until Buzzdrop calls itself production. While on `0.x`, a minor bump may break things and a patch never does. A version is cut by hand: the maintainer pushes a `vX.Y.Z` tag and publishes a GitHub Release whose notes always have a "Breaking changes" section. The image's tags are a public contract that deploy buttons and compose files depend on, so they are recorded here.
+Self-hosters run a published image, `ghcr.io/buzzdrop/buzzdrop` (public, GHCR only), for amd64 and arm64. Versions are SemVer and stay on `0.x` until Buzzdrop calls itself production. While on `0.x`, a minor bump may break things and a patch never does. A patch holds only fixes; a new feature is a minor too (amended in [#494](https://github.com/buzzdrop/buzzdrop/issues/494)). A version is cut by hand: the maintainer pushes a `vX.Y.Z` tag and publishes a GitHub Release whose notes always have a "Breaking changes" section. The image's tags are a public contract that deploy buttons and compose files depend on, so they are recorded here.
 
 ## Tags
 
