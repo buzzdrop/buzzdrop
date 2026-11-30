@@ -28,12 +28,24 @@ The CI job `changelog` fails a PR that touches the shipped code (`app.py` and th
 - Use the glossary's words (`CONTEXT.md`): *drop*, *dropzone*, *version* (never "release" for what a self-hoster runs).
 - Nothing private: no SaaS hosts, no Clerk, no secrets.
 
-A change is **breaking** when an instance or a client that works on the previous version can stop working without a change on its side: a refused start, a removed or renamed variable, a changed default, a route that answers differently, a refused client version, a format no longer read. On `0.x` a breaking change needs a minor version (`0.3.0`); anything else is a patch (`0.2.1`).
+A change is **breaking** when an instance or a client that works on the previous version can stop working without a change on its side: a refused start, a removed or renamed variable, a changed default, a route that answers differently, a refused client version, a format no longer read.
+
+## Which number
+
+SemVer, with an exception while Buzzdrop is on `0.x` (#494):
+
+| The version holds | From 1.0.0 | On `0.x` |
+|---|---|---|
+| a breaking change | major | minor (`0.3.0`) |
+| anything under **Changed** or **Added**, nothing breaking | minor | minor (`0.3.0`) |
+| only **Fixed**, **Security** and dependency updates | patch | patch (`0.2.1`) |
+
+A patch never breaks and never adds: a self-hoster can take it without reading further. On `0.x` a minor may break, and its **Breaking changes** section says whether it does.
 
 ## Cutting a version
 
 1. **Check `Unreleased`** against what was merged since the last tag: `git log --first-parent --oneline v<last>..origin/main`. Every PR without `no-changelog`/`dependencies` should have its line; add any that are missing.
-2. **Pick the number**: minor if `Breaking changes` lists anything, patch otherwise.
+2. **Pick the number** (§Which number): on `0.x`, minor if `Breaking changes`, `Changed` or `Added` lists anything, patch otherwise.
 3. **Open a PR** that renames `## Unreleased` to `## X.Y.Z — YYYY-MM-DD`, puts the line `The image is ghcr.io/buzzdrop/buzzdrop:X.Y.Z (amd64, arm64).` first in it, adds a last line `Dependency updates: …` from the `dependencies` PRs, and starts a new empty `## Unreleased` with `### Breaking changes` / `None.` above it.
 4. **After it merges**, on an up-to-date `main` whose CI is green, tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. CI publishes `X.Y.Z`, `X.Y` and `latest` (`docs/dev/configuration.md` §Cutting a version).
 5. **CI does the rest** once the tag's checks pass (ADR-0004): it publishes the image, builds `buzz` stamped with the version, and creates the GitHub Release "Buzzdrop X.Y.Z" with the version's section as its notes and `buzz` and `buzz.sha256` attached. Nothing is published by hand. If the tag's CI fails, fix `main`, delete the tag (`git push origin :vX.Y.Z`) and tag again.

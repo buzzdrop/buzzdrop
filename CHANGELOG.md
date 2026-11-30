@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each Buzzdrop version, newest first. A version is the image a self-hoster runs, `ghcr.io/buzzdrop/buzzdrop:<version>` ([ADR-0002](docs/adr/0002-published-image-versioning.md)). On `0.x` a minor version may break things and a patch never does: read **Breaking changes** before crossing a minor.
+What changed in each Buzzdrop version, newest first. A version is the image a self-hoster runs, `ghcr.io/buzzdrop/buzzdrop:<version>` ([ADR-0002](docs/adr/0002-published-image-versioning.md)). On `0.x` a minor version brings features and may break things, and a patch only fixes: read **Breaking changes** before crossing a minor.
 
 Every pull request that changes what a user, a self-hoster, an API client or the `buzz` CLI sees adds its line under **Unreleased**. The rules, and how a version is cut from this file, are in [`docs/dev/changelog.md`](docs/dev/changelog.md).
 
