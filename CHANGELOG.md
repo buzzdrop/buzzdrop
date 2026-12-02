@@ -10,6 +10,10 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 None.
 
+### Fixed
+
+- **The Polish hint under each dropzone no longer assumes the reader is a man** (#498). It now reads „Nie masz już linku? Ta skrytka się nie przyda – usuń ją i utwórz nową." The Polish error for a submission that can't be decrypted uses an en dash, like the rest of the Polish text.
+
 ## 0.3.0 — 2026-11-30
 
 The image is ghcr.io/buzzdrop/buzzdrop:0.3.0 (amd64, arm64).
