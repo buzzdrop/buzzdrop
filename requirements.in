@@ -7,4 +7,4 @@ Flask-Limiter==4.1.1
 zipp>=4.1.2
 tzdata==2026.6
 Flask-Babel==4.0.0
-Babel==2.18.0
+Babel==2.19.0
