@@ -470,7 +470,7 @@ msgstr "Serwer odmówił wydania tego zgłoszenia."
 
 #: templates/_collect_strings.html
 msgid "The submission could not be decrypted — it may be corrupted."
-msgstr "Nie udało się odszyfrować zgłoszenia — może być uszkodzone."
+msgstr "Nie udało się odszyfrować zgłoszenia – może być uszkodzone."
 
 #: templates/_composer.html
 msgid ""
@@ -574,7 +574,7 @@ msgstr ""
 
 #: templates/_dropzones_strings.html
 msgid "Link lost? This dropzone is dead weight — delete it and create a new one."
-msgstr "Zgubiłeś link? Ta skrytka to martwy ciężar — usuń ją i utwórz nową."
+msgstr "Nie masz już linku? Ta skrytka się nie przyda – usuń ją i utwórz nową."
 
 #: templates/_dropzones_strings.html templates/index.html
 msgid "Copy request link"
