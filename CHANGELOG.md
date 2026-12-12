@@ -10,6 +10,14 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 None.
 
+## 0.4.0 — 2026-12-12
+
+The image is ghcr.io/buzzdrop/buzzdrop:0.4.0 (amd64, arm64).
+
+### Breaking changes
+
+None.
+
 ### Changed
 
 - **The drop list and the dropzone list are tables made for managing them** (#506). One line per item with its status, times and address in columns, 25 to a page instead of 5. Click a column header to sort by it, and filter by status. Deleting a drop, and Back and Forward, keep to the search, filter, order and page in the address. The dropzone list now has search, sort, filter and pages too, and lists the newest dropzone first. On a phone each item shows its name on up to two lines, the latest thing that happened to it, and its status next to the actions. The signed-in page drops its decorative background, and the Send / Collect switch is smaller.
