@@ -207,6 +207,10 @@
             ('expiry:desc', _('Expiry (latest)')),
             ('name:asc', _('Name (A–Z)')),
             ('name:desc', _('Name (Z–A)')),
+            ('status:asc', _('Status (A–Z)')),
+            ('status:desc', _('Status (Z–A)')),
+            ('from:asc', _('From (0–9)')),
+            ('from:desc', _('From (9–0)')),
         ], 'uploaded:desc') }}
 
         <div class="list-panel">
@@ -214,11 +218,11 @@
             <thead role="rowgroup">
                 <tr role="row">
                     {{ sort_header('shared-files', 'name', _('Name'), 'asc') }}
-                    <th role="columnheader" scope="col">{{ _('Status') }}</th>
+                    {{ sort_header('shared-files', 'status', _('Status'), 'asc') }}
                     {{ sort_header('shared-files', 'uploaded', sent_label, 'desc', 'descending') }}
                     {{ sort_header('shared-files', 'expiry', _('Expiry'), 'asc') }}
                     {{ sort_header('shared-files', 'downloaded', _('Opened')) }}
-                    <th role="columnheader" scope="col">{{ _('From') }}</th>
+                    {{ sort_header('shared-files', 'from', _('From'), 'asc') }}
                     <th role="columnheader" scope="col"><span class="sr-only">{{ _('Actions') }}</span></th>
                 </tr>
             </thead>
@@ -233,7 +237,7 @@
             {% macro timestamp(shown, iso) %}<time datetime="{{ iso or '' }}" title="{{ shown }}" translate="no">{{ shown }}</time>{% endmacro %}
             <tbody id="shared-files-list" role="rowgroup" data-page-size="25" data-status-url="{{ url_for('user_file_statuses') }}">
             {% for file in user_files %}
-            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-{{ file.id }}" data-file-id="{{ file.id }}" data-name="{{ file.display_name }}" data-status="{{ file.status_key }}" data-search-base="{{ (file.display_name ~ ' ' ~ (file.private_note or ''))|lower }}" data-uploaded-at="{{ file.created_at_iso or '' }}" data-expiry-at="{{ file.expiry_at_iso or '' }}" data-downloaded-at="{{ file.downloaded_at_iso or '' }}" data-search-text="{{ (file.display_name ~ ' ' ~ (file.private_note or '') ~ ' ' ~ file.status ~ ' ' ~ file.status_display ~ ' ' ~ (file.downloaded_by_ip or ''))|lower }}">
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-{{ file.id }}" data-file-id="{{ file.id }}" data-name="{{ file.display_name }}" data-status="{{ file.status_key }}" data-status-label="{{ file.status_display }}" data-from="{{ file.downloaded_by_ip or '' }}" data-search-base="{{ (file.display_name ~ ' ' ~ (file.private_note or ''))|lower }}" data-uploaded-at="{{ file.created_at_iso or '' }}" data-expiry-at="{{ file.expiry_at_iso or '' }}" data-downloaded-at="{{ file.downloaded_at_iso or '' }}" data-search-text="{{ (file.display_name ~ ' ' ~ (file.private_note or '') ~ ' ' ~ file.status ~ ' ' ~ file.status_display ~ ' ' ~ (file.downloaded_by_ip or ''))|lower }}">
                 <th role="rowheader" scope="row"><span id="shared-file-name-{{ file.id }}" class="list-name" title="{{ file.display_name }}"{% if file.display_time_iso %} data-timed-title="{{ file.display_time_iso }}" data-title-kind="{{ 'note' if file.type == 'text' else 'file' }}"{% elif (file.private_note or '')|trim %} translate="no"{% endif %}>{{ file.display_name }}</span></th>
                 <td role="cell" class="list-status"><span data-file-status data-status="{{ file.status_key }}" class="status-badge">{{ file.status_display }}</span></td>
                 <td role="cell" class="list-made" data-label="{{ sent_label }}">{{ timestamp(file.created_at, file.created_at_iso) }}</td>
@@ -363,20 +367,24 @@
             ('expiry:desc', _('Expiry (latest)')),
             ('name:asc', _('Name (A–Z)')),
             ('name:desc', _('Name (Z–A)')),
-        ], 'created:desc') }}
+            ('status:asc', _('Status (A–Z)')),
+            ('status:desc', _('Status (Z–A)')),
+            ('from:asc', _('From (0–9)')),
+            ('from:desc', _('From (9–0)')),
+        ], 'created:desc', wide_only=true) }}
 
         <div class="list-panel">
         <table role="table" class="list-table" aria-labelledby="dz-list-heading">
             <thead role="rowgroup">
                 <tr role="row">
                     {{ sort_header('dropzones', 'name', _('Name'), 'asc') }}
-                    <th role="columnheader" scope="col">{{ _('Status') }}</th>
+                    {{ sort_header('dropzones', 'status', _('Status'), 'asc') }}
                     {# Between lg and xl there is no room for Collected; the status says it. #}
                     {{ sort_header('dropzones', 'created', _('Created'), 'desc', 'descending') }}
                     {{ sort_header('dropzones', 'expiry', _('Expiry'), 'asc') }}
                     {{ sort_header('dropzones', 'submitted', _('Submitted')) }}
                     {{ sort_header('dropzones', 'collected', _('Collected'), class='list-wide') }}
-                    <th role="columnheader" scope="col">{{ _('From') }}</th>
+                    {{ sort_header('dropzones', 'from', _('From'), 'asc') }}
                     <th role="columnheader" scope="col"><span class="sr-only">{{ _('Actions') }}</span></th>
                 </tr>
             </thead>

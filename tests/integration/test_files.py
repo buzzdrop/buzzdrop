@@ -335,6 +335,17 @@ def test_delete_file_before_download(client, app, files_store, csrf_form_data):
     assert response.request.path == url_for('drop_list')
 
 
+def test_delete_file_comes_back_to_the_list_as_it_was(client, app, files_store, csrf_form_data):
+    login_user(client, 'testuser', 'password')
+    file_id, _rc = upload_file_for_user(client, app, files_store, 'del.txt', 'hi', 'testuser')
+    view = 'shared_search=a%26b+%C5%BC&shared_status=active&shared_page=2'
+
+    response = client.post(f"{url_for('delete_file', file_id=file_id)}?{view}", data=csrf_form_data())
+
+    assert response.status_code == 302
+    assert response.location == f"{url_for('drop_list')}?{view}"
+
+
 def test_delete_file_says_so_in_the_page_language(client, app, files_store, csrf_form_data):
     login_user(client, 'testuser', 'password')
     file_id, _rc = upload_file_for_user(client, app, files_store, 'del.txt', 'hi', 'testuser')

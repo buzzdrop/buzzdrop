@@ -107,6 +107,8 @@ export function initDropzoneList(root, { now, strings, table, onCollect, onDelet
         Object.assign(row.dataset, {
             name,
             status: state,
+            statusLabel: label,
+            from: zone.submitted_by_ip ?? '',
             createdAt: zone.created_at ?? '',
             expiryAt: zone.expiry_at ?? '',
             submittedAt: zone.link_consumed_at ?? '',

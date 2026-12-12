@@ -1267,6 +1267,22 @@ msgid "Name (Z–A)"
 msgstr "Nazwa (Z–A)"
 
 #: templates/index.html
+msgid "Status (A–Z)"
+msgstr "Status (A–Z)"
+
+#: templates/index.html
+msgid "Status (Z–A)"
+msgstr "Status (Z–A)"
+
+#: templates/index.html
+msgid "From (0–9)"
+msgstr "Adres IP (0–9)"
+
+#: templates/index.html
+msgid "From (9–0)"
+msgstr "Adres IP (9–0)"
+
+#: templates/index.html
 msgid "Name"
 msgstr "Nazwa"
 

@@ -322,6 +322,13 @@ export function initIndex(root, deps) {
             question: requiredData(form, 'confirmMessage'), action: requiredData(form, 'confirmAction'),
             subject: rowSubject(requiredClosest(form, 'tr', 'tr')),
         }));
+        // The address holds the list's search, filter and page; the server
+        // comes back to them.
+        form.addEventListener('submit', () => {
+            const url = new URL(form.action);
+            url.search = requiredWindow(root).location.search;
+            form.action = url.href;
+        });
     });
 
     // --- Dropzones (ADR-0001) ---

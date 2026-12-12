@@ -14,7 +14,7 @@ import { rowSearchText } from './shared-files.js';
 
 /**
  * A shared-files row; the template sets all of these data attributes.
- * @typedef {HTMLElement & {dataset: DOMStringMap & {fileId: string, name: string, status: string, searchBase: string, searchText: string, uploadedAt: string, expiryAt: string, downloadedAt: string}}} SharedFileRow
+ * @typedef {HTMLElement & {dataset: DOMStringMap & {fileId: string, name: string, status: string, statusLabel: string, from: string, searchBase: string, searchText: string, uploadedAt: string, expiryAt: string, downloadedAt: string}}} SharedFileRow
  */
 
 /**
@@ -134,6 +134,8 @@ export function initSharedFilesList(root, deps) {
                 row.dataset.status = file.status_key;
                 const label = statuses.text(file.status_key);
                 statusBadge.textContent = label;
+                row.dataset.statusLabel = label;
+                row.dataset.from = file.downloaded_by_ip || '';
                 statusBadge.dataset.status = file.status_key;
                 copyButton.hidden = file.status_key !== 'active';
                 row.dataset.searchText = rowSearchText(row.dataset.searchBase, file, label);

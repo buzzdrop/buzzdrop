@@ -4,7 +4,8 @@
    below lg the CSS lays the rows out as blocks, and a browser drops a
    table's own roles once it isn't displayed as one. #}
 
-{% macro toolbar(prefix, search_hint, statuses, sorts, default_sort) %}
+{# `wide_only`: a column shows only from xl up, so the Sort menu stays until then. #}
+{% macro toolbar(prefix, search_hint, statuses, sorts, default_sort, wide_only=false) %}
 <div class="list-toolbar">
     <div class="list-search">
         <svg class="list-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
@@ -17,7 +18,7 @@
         {% endfor %}
     </select>
     {# From lg up the column headers sort; the menu is for the narrow layout, which has none. #}
-    <select id="{{ prefix }}-sort" class="field-compact lg:hidden" aria-label="{{ _('Sort by') }}">
+    <select id="{{ prefix }}-sort" class="field-compact {{ 'xl:hidden' if wide_only else 'lg:hidden' }}" aria-label="{{ _('Sort by') }}">
         {% for value, label in sorts %}
         <option value="{{ value }}"{% if value == default_sort %} selected{% endif %}>{{ label }}</option>
         {% endfor %}

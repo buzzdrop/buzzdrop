@@ -489,7 +489,7 @@
         
     </select>
     
-    <select id="dropzones-sort" class="field-compact lg:hidden" aria-label="Sort by">
+    <select id="dropzones-sort" class="field-compact xl:hidden" aria-label="Sort by">
         
         <option value="created:desc" selected>Created (newest)</option>
         
@@ -511,6 +511,14 @@
         
         <option value="name:desc">Name (Z–A)</option>
         
+        <option value="status:asc">Status (A–Z)</option>
+        
+        <option value="status:desc">Status (Z–A)</option>
+        
+        <option value="from:asc">From (0–9)</option>
+        
+        <option value="from:desc">From (9–0)</option>
+        
     </select>
     <p id="dropzones-summary" class="list-summary" aria-live="polite"></p>
 </div>
@@ -523,7 +531,9 @@
                     
 <th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="name" data-sort-first="asc">Name</button></th>
 
-                    <th role="columnheader" scope="col">Status</th>
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="status" data-sort-first="asc">Status</button></th>
+
                     
                     
 <th role="columnheader" scope="col" aria-sort="descending"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="created" data-sort-first="desc">Created</button></th>
@@ -537,7 +547,9 @@
                     
 <th role="columnheader" scope="col" class="list-wide"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="collected" data-sort-first="desc">Collected</button></th>
 
-                    <th role="columnheader" scope="col">From</th>
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="from" data-sort-first="asc">From</button></th>
+
                     <th role="columnheader" scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
             </thead>

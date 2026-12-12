@@ -37,6 +37,21 @@ test('sorts by name as a reader would, digits by their value', () => {
     assert.deepEqual(names('name:desc'), ['Żaba', 'Zebra', 'Scan 10', 'scan 2']);
 });
 
+test('sorts by status label and by address, rows without one last', () => {
+    const list = [
+        { statusLabel: 'Opened', from: '203.0.113.10' },
+        { statusLabel: 'Active', from: '' },
+        { statusLabel: 'Locked', from: '203.0.113.9' },
+    ].map((dataset) => ({ dataset }));
+    /** @param {string} sort */
+    const labels = (sort) => [...list].sort(compareRows(sort, 'en')).map((row) => row.dataset.statusLabel);
+
+    assert.deepEqual(labels('status:asc'), ['Active', 'Locked', 'Opened']);
+    assert.deepEqual(labels('status:desc'), ['Opened', 'Locked', 'Active']);
+    assert.deepEqual(labels('from:asc'), ['Locked', 'Opened', 'Active']);
+    assert.deepEqual(labels('from:desc'), ['Opened', 'Locked', 'Active']);
+});
+
 /**
  * Rows carrying the timestamps the template sets, named by `id`.
  * @param {Array<{ id: string, uploadedAt?: string, expiryAt?: string, downloadedAt?: string }>} specs

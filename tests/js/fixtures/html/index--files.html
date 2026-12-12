@@ -401,6 +401,14 @@
         
         <option value="name:desc">Name (Z–A)</option>
         
+        <option value="status:asc">Status (A–Z)</option>
+        
+        <option value="status:desc">Status (Z–A)</option>
+        
+        <option value="from:asc">From (0–9)</option>
+        
+        <option value="from:desc">From (9–0)</option>
+        
     </select>
     <p id="shared-files-summary" class="list-summary" aria-live="polite"></p>
 </div>
@@ -413,7 +421,9 @@
                     
 <th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="name" data-sort-first="asc">Name</button></th>
 
-                    <th role="columnheader" scope="col">Status</th>
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="status" data-sort-first="asc">Status</button></th>
+
                     
 <th role="columnheader" scope="col" aria-sort="descending"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="uploaded" data-sort-first="desc">Sent</button></th>
 
@@ -423,7 +433,9 @@
                     
 <th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="downloaded" data-sort-first="desc">Opened</button></th>
 
-                    <th role="columnheader" scope="col">From</th>
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="from" data-sort-first="asc">From</button></th>
+
                     <th role="columnheader" scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
             </thead>
@@ -431,7 +443,7 @@
             
             <tbody id="shared-files-list" role="rowgroup" data-page-size="25" data-status-url="/api/user/files/status">
             
-            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000006" data-file-id="00000000-0000-4000-8000-000000000006" data-name="Note · 20:35" data-status="active" data-search-base="note · 20:35 " data-uploaded-at="2025-01-06T20:35:00+00:00" data-expiry-at="" data-downloaded-at="" data-search-text="note · 20:35  active active ">
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000006" data-file-id="00000000-0000-4000-8000-000000000006" data-name="Note · 20:35" data-status="active" data-status-label="Active" data-from="" data-search-base="note · 20:35 " data-uploaded-at="2025-01-06T20:35:00+00:00" data-expiry-at="" data-downloaded-at="" data-search-text="note · 20:35  active active ">
                 <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000006" class="list-name" title="Note · 20:35" data-timed-title="2025-01-06T20:35:00+00:00" data-title-kind="note">Note · 20:35</span></th>
                 <td role="cell" class="list-status"><span data-file-status data-status="active" class="status-badge">Active</span></td>
                 <td role="cell" class="list-made" data-label="Sent"><time datetime="2025-01-06T20:35:00+00:00" title="2025-01-06 20:35:00 UTC" translate="no">2025-01-06 20:35:00 UTC</time></td>
@@ -455,7 +467,7 @@
                 </div></td>
             </tr>
             
-            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000001" data-file-id="00000000-0000-4000-8000-000000000001" data-name="report.pdf" data-status="active" data-search-base="report.pdf report.pdf" data-uploaded-at="2025-01-05T11:00:00+00:00" data-expiry-at="2099-01-01T00:00:00+00:00" data-downloaded-at="" data-search-text="report.pdf report.pdf active active ">
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000001" data-file-id="00000000-0000-4000-8000-000000000001" data-name="report.pdf" data-status="active" data-status-label="Active" data-from="" data-search-base="report.pdf report.pdf" data-uploaded-at="2025-01-05T11:00:00+00:00" data-expiry-at="2099-01-01T00:00:00+00:00" data-downloaded-at="" data-search-text="report.pdf report.pdf active active ">
                 <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000001" class="list-name" title="report.pdf" translate="no">report.pdf</span></th>
                 <td role="cell" class="list-status"><span data-file-status data-status="active" class="status-badge">Active</span></td>
                 <td role="cell" class="list-made" data-label="Sent"><time datetime="2025-01-05T11:00:00+00:00" title="2025-01-05 11:00:00 UTC" translate="no">2025-01-05 11:00:00 UTC</time></td>
@@ -479,7 +491,7 @@
                 </div></td>
             </tr>
             
-            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000002" data-file-id="00000000-0000-4000-8000-000000000002" data-name="For the auditor" data-status="active" data-search-base="for the auditor for the auditor" data-uploaded-at="2025-01-04T11:00:00+00:00" data-expiry-at="" data-downloaded-at="" data-search-text="for the auditor for the auditor active active ">
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000002" data-file-id="00000000-0000-4000-8000-000000000002" data-name="For the auditor" data-status="active" data-status-label="Active" data-from="" data-search-base="for the auditor for the auditor" data-uploaded-at="2025-01-04T11:00:00+00:00" data-expiry-at="" data-downloaded-at="" data-search-text="for the auditor for the auditor active active ">
                 <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000002" class="list-name" title="For the auditor" translate="no">For the auditor</span></th>
                 <td role="cell" class="list-status"><span data-file-status data-status="active" class="status-badge">Active</span></td>
                 <td role="cell" class="list-made" data-label="Sent"><time datetime="2025-01-04T11:00:00+00:00" title="2025-01-04 11:00:00 UTC" translate="no">2025-01-04 11:00:00 UTC</time></td>
@@ -503,7 +515,7 @@
                 </div></td>
             </tr>
             
-            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000003" data-file-id="00000000-0000-4000-8000-000000000003" data-name="photo.png" data-status="decrypted" data-search-base="photo.png photo.png" data-uploaded-at="2025-01-03T11:00:00+00:00" data-expiry-at="" data-downloaded-at="2025-01-06T08:30:00+00:00" data-search-text="photo.png photo.png active decrypted 203.0.113.7">
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000003" data-file-id="00000000-0000-4000-8000-000000000003" data-name="photo.png" data-status="decrypted" data-status-label="Decrypted" data-from="203.0.113.7" data-search-base="photo.png photo.png" data-uploaded-at="2025-01-03T11:00:00+00:00" data-expiry-at="" data-downloaded-at="2025-01-06T08:30:00+00:00" data-search-text="photo.png photo.png active decrypted 203.0.113.7">
                 <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000003" class="list-name" title="photo.png" translate="no">photo.png</span></th>
                 <td role="cell" class="list-status"><span data-file-status data-status="decrypted" class="status-badge">Decrypted</span></td>
                 <td role="cell" class="list-made" data-label="Sent"><time datetime="2025-01-03T11:00:00+00:00" title="2025-01-03 11:00:00 UTC" translate="no">2025-01-03 11:00:00 UTC</time></td>
@@ -527,7 +539,7 @@
                 </div></td>
             </tr>
             
-            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000004" data-file-id="00000000-0000-4000-8000-000000000004" data-name="old.txt" data-status="expired" data-search-base="old.txt old.txt" data-uploaded-at="2025-01-02T11:00:00+00:00" data-expiry-at="2000-01-01T00:00:00+00:00" data-downloaded-at="" data-search-text="old.txt old.txt expired expired ">
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000004" data-file-id="00000000-0000-4000-8000-000000000004" data-name="old.txt" data-status="expired" data-status-label="Expired" data-from="" data-search-base="old.txt old.txt" data-uploaded-at="2025-01-02T11:00:00+00:00" data-expiry-at="2000-01-01T00:00:00+00:00" data-downloaded-at="" data-search-text="old.txt old.txt expired expired ">
                 <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000004" class="list-name" title="old.txt" translate="no">old.txt</span></th>
                 <td role="cell" class="list-status"><span data-file-status data-status="expired" class="status-badge">Expired</span></td>
                 <td role="cell" class="list-made" data-label="Sent"><time datetime="2025-01-02T11:00:00+00:00" title="2025-01-02 11:00:00 UTC" translate="no">2025-01-02 11:00:00 UTC</time></td>
@@ -551,7 +563,7 @@
                 </div></td>
             </tr>
             
-            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000007" data-file-id="00000000-0000-4000-8000-000000000007" data-name="File · 11:00" data-status="locked-out" data-search-base="file · 11:00 " data-uploaded-at="2025-01-01T11:00:00+00:00" data-expiry-at="" data-downloaded-at="2025-01-05T07:00:00+00:00" data-search-text="file · 11:00  active locked 203.0.113.9">
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000007" data-file-id="00000000-0000-4000-8000-000000000007" data-name="File · 11:00" data-status="locked-out" data-status-label="Locked" data-from="203.0.113.9" data-search-base="file · 11:00 " data-uploaded-at="2025-01-01T11:00:00+00:00" data-expiry-at="" data-downloaded-at="2025-01-05T07:00:00+00:00" data-search-text="file · 11:00  active locked 203.0.113.9">
                 <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000007" class="list-name" title="File · 11:00" data-timed-title="2025-01-01T11:00:00+00:00" data-title-kind="file">File · 11:00</span></th>
                 <td role="cell" class="list-status"><span data-file-status data-status="locked-out" class="status-badge">Locked</span></td>
                 <td role="cell" class="list-made" data-label="Sent"><time datetime="2025-01-01T11:00:00+00:00" title="2025-01-01 11:00:00 UTC" translate="no">2025-01-01 11:00:00 UTC</time></td>
@@ -716,7 +728,7 @@
         
     </select>
     
-    <select id="dropzones-sort" class="field-compact lg:hidden" aria-label="Sort by">
+    <select id="dropzones-sort" class="field-compact xl:hidden" aria-label="Sort by">
         
         <option value="created:desc" selected>Created (newest)</option>
         
@@ -738,6 +750,14 @@
         
         <option value="name:desc">Name (Z–A)</option>
         
+        <option value="status:asc">Status (A–Z)</option>
+        
+        <option value="status:desc">Status (Z–A)</option>
+        
+        <option value="from:asc">From (0–9)</option>
+        
+        <option value="from:desc">From (9–0)</option>
+        
     </select>
     <p id="dropzones-summary" class="list-summary" aria-live="polite"></p>
 </div>
@@ -750,7 +770,9 @@
                     
 <th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="name" data-sort-first="asc">Name</button></th>
 
-                    <th role="columnheader" scope="col">Status</th>
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="status" data-sort-first="asc">Status</button></th>
+
                     
                     
 <th role="columnheader" scope="col" aria-sort="descending"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="created" data-sort-first="desc">Created</button></th>
@@ -764,7 +786,9 @@
                     
 <th role="columnheader" scope="col" class="list-wide"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="collected" data-sort-first="desc">Collected</button></th>
 
-                    <th role="columnheader" scope="col">From</th>
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="from" data-sort-first="asc">From</button></th>
+
                     <th role="columnheader" scope="col"><span class="sr-only">Actions</span></th>
                 </tr>
             </thead>

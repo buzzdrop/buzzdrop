@@ -477,6 +477,11 @@ export function openUploadPage({
                 { confirm, action: listWords.delete, language });
             return { question, subject, deleted: sent };
         },
+        /** The path and query the last confirmed delete went to. */
+        deleteSentTo() {
+            const { pathname, search } = new URL(/** @type {{ action: string }} */ (page.formsSubmitted().at(-1)).action);
+            return pathname + search;
+        },
         /**
          * Press Delete on a dropzone and answer the dialog: its Delete or its
          * Cancel. Confirmed on a server that accepts it, it waits until the

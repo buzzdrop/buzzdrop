@@ -1756,7 +1756,9 @@ def delete_file(file_id):
 
     file_repo.delete(file_id)
     flash(_('Drop deleted'), 'success')
-    return redirect(url_for('drop_list'))
+    # Back to the list as it was: its search, filter and page come in the query.
+    query = request.query_string.decode('ascii', 'ignore')
+    return redirect(url_for('drop_list') + (f'?{query}' if query else ''))
 
 
 @app.route('/success/<file_id>')

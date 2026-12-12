@@ -1211,6 +1211,22 @@ msgid "Name (Z–A)"
 msgstr ""
 
 #: templates/index.html
+msgid "Status (A–Z)"
+msgstr ""
+
+#: templates/index.html
+msgid "Status (Z–A)"
+msgstr ""
+
+#: templates/index.html
+msgid "From (0–9)"
+msgstr ""
+
+#: templates/index.html
+msgid "From (9–0)"
+msgstr ""
+
+#: templates/index.html
 msgid "Name"
 msgstr ""
 

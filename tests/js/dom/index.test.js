@@ -606,6 +606,16 @@ describe('index page', () => {
                 .toEqual({ question: 'Delete this drop?', subject: 'report.pdf Active · Sent Jan 5, 2025, 06:00 EST', deleted: true });
         });
 
+        it('sends the list\'s search, filter and page along, to come back to them', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+            await upload.filterByStatus('Active');
+            await upload.searchShares('report');
+
+            await upload.deleteShare('report.pdf', { confirm: true });
+
+            expect(upload.deleteSentTo()).toMatch(/^\/delete\/[^/]+\?shared_status=active&shared_search=report$/);
+        });
+
         it('names a drop without a memo as the list does, in the viewer\'s zone', async () => {
             const upload = openUploadPage({ path: '/drops' });
 
@@ -941,6 +951,36 @@ describe('index page', () => {
 
             expect(upload.sortedColumn()).toEqual(['Name', 'descending']);
             expect(upload.sharesShown()[0]).toBe('report.pdf');
+        });
+
+        it('sorts by status and by the address it was opened from', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+
+            await upload.sortByColumn('Status');
+            expect(upload.sortedColumn()).toEqual(['Status', 'ascending']);
+            expect(upload.sharesShown()).toEqual(
+                ['Note · 15:35', 'report.pdf', 'For the auditor', 'photo.png', 'old.txt', 'File · 06:00']);
+
+            await upload.sortByColumn('From');
+            expect(upload.sortedColumn()).toEqual(['From', 'ascending']);
+            expect(upload.sharesShown().slice(0, 2)).toEqual(['photo.png', 'File · 06:00']);
+        });
+
+        it('Back shows what its address says: the search, the filter and the page', async () => {
+            const upload = openUploadPage({ path: '/drops?shared_page=2', sharesPerPage: 2 });
+            await upload.chooseMode('collect');
+            await upload.chooseMode('send');
+            await upload.filterByStatus('Active');
+            await upload.searchShares('report');
+            expect(upload.sharesShown()).toEqual(['report.pdf']);
+
+            await upload.goBack();
+            await upload.goBack();
+
+            expect(new URL(upload.url()).search).toBe('?shared_page=2');
+            expect(screen.getByRole('searchbox', { name: 'Quick search' })).toHaveValue('');
+            expect(screen.getByRole('combobox', { name: 'Status' })).toHaveDisplayValue('All statuses');
+            expect(upload.sharesShown()).toEqual(['For the auditor', 'photo.png']);
         });
 
         it('a header and the Sort menu say the same order', async () => {

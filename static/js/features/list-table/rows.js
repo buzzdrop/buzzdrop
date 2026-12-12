@@ -40,26 +40,41 @@ export function getTablePage(rows, { search, status }, pageSize, requestedPage) 
 }
 
 /**
- * A row as the sort reads it: `data-name`, and for each time column
- * `data-<field>-at`, an ISO timestamp with its offset, empty when there is none.
+ * The sort fields that are text, and the data attribute each is read from;
+ * any other field is a time.
+ * @type {Record<string, string>}
+ */
+const TEXT_FIELDS = { name: 'name', status: 'statusLabel', from: 'from' };
+
+/**
+ * A row as the sort reads it: `data-name`, `data-status-label` (the status in
+ * the page's language) and `data-from` (an IP address), and for each time
+ * column `data-<field>-at`, an ISO timestamp with its offset. Empty when there
+ * is none.
  * @typedef {{ dataset: Record<string, string | undefined> }} SortableRow
  */
 
 /**
  * The comparator for a sort such as 'uploaded:desc' or 'name:asc'. Times are
  * compared as instants, since CET and CEST strings don't sort lexically;
- * rows without the time go last in either direction, and rows it can't tell
+ * rows without the value go last in either direction, and rows it can't tell
  * apart keep their order.
  * @param {string} sort - '<field>:<asc|desc>'
- * @param {string} [lang] - the language names are ordered in
+ * @param {string} [lang] - the language text is ordered in
  * @returns {(a: SortableRow, b: SortableRow) => number}
  */
 export function compareRows(sort, lang) {
     const [field, direction] = sort.split(':');
     const sign = direction === 'desc' ? -1 : 1;
-    if (field === 'name') {
-        const names = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
-        return (a, b) => names.compare(a.dataset.name ?? '', b.dataset.name ?? '') * sign;
+    const textKey = TEXT_FIELDS[field];
+    if (textKey) {
+        const texts = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
+        return (a, b) => {
+            const at = a.dataset[textKey] ?? '';
+            const bt = b.dataset[textKey] ?? '';
+            if (!at || !bt) return at ? -1 : bt ? 1 : 0;
+            return texts.compare(at, bt) * sign;
+        };
     }
     /** @param {SortableRow} row */
     const instant = (row) => parseTimestamp(row.dataset[`${field}At`] || '');

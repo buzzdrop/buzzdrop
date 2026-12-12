@@ -487,7 +487,7 @@
         
     </select>
     
-    <select id="dropzones-sort" class="field-compact lg:hidden" aria-label="Sortuj według">
+    <select id="dropzones-sort" class="field-compact xl:hidden" aria-label="Sortuj według">
         
         <option value="created:desc" selected>Najnowsze utworzone</option>
         
@@ -509,6 +509,14 @@
         
         <option value="name:desc">Nazwa (Z–A)</option>
         
+        <option value="status:asc">Status (A–Z)</option>
+        
+        <option value="status:desc">Status (Z–A)</option>
+        
+        <option value="from:asc">Adres IP (0–9)</option>
+        
+        <option value="from:desc">Adres IP (9–0)</option>
+        
     </select>
     <p id="dropzones-summary" class="list-summary" aria-live="polite"></p>
 </div>
@@ -521,7 +529,9 @@
                     
 <th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="name" data-sort-first="asc">Nazwa</button></th>
 
-                    <th role="columnheader" scope="col">Status</th>
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="status" data-sort-first="asc">Status</button></th>
+
                     
                     
 <th role="columnheader" scope="col" aria-sort="descending"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="created" data-sort-first="desc">Utworzono</button></th>
@@ -535,7 +545,9 @@
                     
 <th role="columnheader" scope="col" class="list-wide"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="collected" data-sort-first="desc">Odebrano</button></th>
 
-                    <th role="columnheader" scope="col">Adres IP</th>
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="from" data-sort-first="asc">Adres IP</button></th>
+
                     <th role="columnheader" scope="col"><span class="sr-only">Akcje</span></th>
                 </tr>
             </thead>

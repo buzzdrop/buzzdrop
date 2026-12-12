@@ -21,7 +21,7 @@ import { buildTableUrl, compareRows, getTablePage } from './rows.js';
  * @property {import('../../lib/strings.js').Strings} strings - the words for
  *   'noMatches', 'page' and the plural 'summary'
  * @property {(rows: HTMLElement[]) => void} [onPage] - told the rows on
- *   screen after the user turned the page
+ *   screen after the user turned the page, Back and Forward included
  */
 
 /**
@@ -49,12 +49,17 @@ export function initListTable(root, { idPrefix, param, strings, onPage }) {
     const sortButtons = Array.from(root.querySelectorAll(`button[data-sort-for="${idPrefix}"]`));
 
     const pageSize = Math.max(parseInt(requiredData(body, 'pageSize'), 10) || 1, 1);
-    const params = new URLSearchParams(window.location.search);
-    searchInput.value = params.get(`${param}_search`) || '';
-    const status = params.get(`${param}_status`) || '';
-    // An address may name a status that isn't one: then it filters nothing.
-    if (Array.from(statusInput.options).some((option) => option.value === status)) statusInput.value = status;
-    let currentPage = Math.max(parseInt(params.get(`${param}_page`) || '', 10) || 1, 1);
+    let currentPage = 1;
+    /** Take the search, the filter and the page from the address. */
+    const readAddress = () => {
+        const params = new URLSearchParams(window.location.search);
+        searchInput.value = params.get(`${param}_search`) || '';
+        const status = params.get(`${param}_status`) || '';
+        // An address may name a status that isn't one: then it filters nothing.
+        statusInput.value = Array.from(statusInput.options).some((option) => option.value === status) ? status : '';
+        currentPage = Math.max(parseInt(params.get(`${param}_page`) || '', 10) || 1, 1);
+    };
+    readAddress();
 
     /** @type {HTMLElement[]} */
     let rows = [];
@@ -122,6 +127,14 @@ export function initListTable(root, { idPrefix, param, strings, onPage }) {
     };
     prevButton.addEventListener('click', () => turn(-1));
     nextButton.addEventListener('click', () => turn(1));
+
+    // Back and Forward bring back an address with its own search, filter and page.
+    window.addEventListener('popstate', () => {
+        const before = currentPage;
+        readAddress();
+        const page = render();
+        if (currentPage !== before) onPage?.(page.visibleRows);
+    });
 
     return {
         setRows(next) {
