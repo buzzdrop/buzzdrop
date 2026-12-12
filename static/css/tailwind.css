@@ -681,15 +681,19 @@
   }
 
   .row-icon {
-    @apply h-5 w-5 lg:hidden;
+    @apply h-5 w-5 shrink-0 lg:h-3.5 lg:w-3.5;
   }
 
   .btn-row-icon {
-    @apply max-lg:h-10 max-lg:w-10 max-lg:border-transparent max-lg:px-0;
+    @apply gap-1.5 max-lg:h-10 max-lg:w-10 max-lg:border-transparent max-lg:px-0;
   }
 
   .btn-row-icon .btn-label {
     @apply max-lg:sr-only;
+  }
+
+  .row-icon-delete {
+    @apply text-rose-400;
   }
 
   .row-icon-copied,
@@ -699,11 +703,11 @@
   }
 
   [data-outcome='copied'] > .row-icon-copied {
-    @apply block text-emerald-300 lg:hidden;
+    @apply block text-emerald-300;
   }
 
   [data-outcome='failed'] > .row-icon-failed {
-    @apply block text-rose-300 lg:hidden;
+    @apply block text-rose-300;
   }
 
   .alert-banner {

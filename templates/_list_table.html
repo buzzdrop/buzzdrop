@@ -31,7 +31,7 @@
 <th role="columnheader" scope="col"{% if class %} class="{{ class }}"{% endif %}{% if current %} aria-sort="{{ current }}"{% endif %}><button type="button" class="list-sort" data-sort-for="{{ prefix }}" data-sort-field="{{ field }}" data-sort-first="{{ first }}">{{ label }}</button></th>
 {% endmacro %}
 
-{# A row's action: below lg an icon alone, from lg up its word alone. The
+{# A row's action: below lg an icon alone, from lg up with its word. The
    button is named by its aria-label or by the word, which stays readable to
    assistive tech. Copy's icon gives way to a tick or a cross while the
    button carries data-outcome (features/clipboard-feedback). #}
