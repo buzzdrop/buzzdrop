@@ -255,6 +255,10 @@
     @apply rounded-2xl border border-white/[0.06] bg-white/[0.02] shadow-hairline;
   }
 
+  .dashboard-item {
+    @apply rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 shadow-hairline transition duration-300 hover:border-honey-400/30 hover:bg-white/[0.04];
+  }
+
   .metric-card {
     @apply rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4;
   }
@@ -603,8 +607,10 @@
   }
 
   /* What matters now: when it was made while it waits, its expiry until it
-     is used, then only the last thing that happened. The table has it all. */
-  .list-table tr:not([data-status='active'], [data-status='awaiting']) .list-made,
+     is used, then only the last thing that happened. A drop locked by wrong
+     passwords was never opened, so when it was sent is the last time it has.
+     The table has it all. */
+  .list-table tr:not([data-status='active'], [data-status='awaiting'], [data-status='locked-out']:has([data-file-downloaded-at][data-empty])) .list-made,
   .list-table tr:not([data-status='active'], [data-status='awaiting'], [data-status='ready'], [data-status='expired']) .list-expiry,
   .list-table tr[data-status='collected'] .list-submitted {
     @apply max-lg:hidden;
