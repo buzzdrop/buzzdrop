@@ -522,7 +522,16 @@
   }
 
   .list-search {
-    @apply col-span-2 sm:w-72;
+    @apply relative col-span-2 sm:w-72;
+  }
+
+  .list-search .field-compact {
+    @apply w-full pl-9;
+  }
+
+  /* Over the field, and out of the way of a click on it. */
+  .list-search-icon {
+    @apply pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500;
   }
 
   .list-summary {
