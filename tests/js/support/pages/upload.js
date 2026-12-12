@@ -66,11 +66,11 @@ const DROPZONE_WORDS = {
 /** The drop list's controls, as each language names them. */
 const LIST_WORDS = {
     en: {
-        search: 'Quick search', sort: 'Sort by', next: 'Next', previous: 'Previous', delete: 'Delete',
+        list: 'Your drops', zones: 'Your dropzones', search: 'Quick search', status: 'Status', sort: 'Sort by', next: 'Next', previous: 'Previous', delete: 'Delete',
         copyLinkFor: (/** @type {string} */ name) => `Copy link for ${name}`,
     },
     pl: {
-        search: 'Szybkie wyszukiwanie', sort: 'Sortuj według', next: 'Następna', previous: 'Poprzednia', delete: 'Usuń',
+        list: 'Twoje przesyłki', zones: 'Twoje skrytki', search: 'Szybkie wyszukiwanie', status: 'Status', sort: 'Sortuj według', next: 'Następna', previous: 'Poprzednia', delete: 'Usuń',
         copyLinkFor: (/** @type {string} */ name) => `Skopiuj link: ${name}`,
     },
 };
@@ -139,7 +139,7 @@ const DROPZONE_SITUATIONS = {
  * @typedef {object} UploadOptions
  * @property {keyof typeof ACCOUNTS} [account]
  * @property {string} [path] - the address, e.g. '/drops?shared_search=cet'
- * @property {number} [sharesPerPage] - the list's page size (5 as rendered)
+ * @property {number} [sharesPerPage] - the list's page size (25 as rendered)
  * @property {Array<{ name: ShareName, openedAt: string, openedFrom: string }>} [openedMeanwhile] -
  *   shares opened since the page was rendered, at an ISO time with an offset
  *   (Warsaw's, as the server sends): the status refresh reports them
@@ -220,7 +220,8 @@ export function openUploadPage({
         path,
         clipboard,
         edit: (html) => (sharesPerPage
-            ? replaceInFixture(html, 'data-page-size="5"', `data-page-size="${sharesPerPage}"`) : html),
+            ? replaceInFixture(html, 'id="shared-files-list" role="rowgroup" data-page-size="25"',
+                `id="shared-files-list" role="rowgroup" data-page-size="${sharesPerPage}"`) : html),
     });
     const { window, screen, user } = page;
     const { service: cryptoService, timeout } = cryptoFor(crypto);
@@ -267,12 +268,21 @@ export function openUploadPage({
     const passwordField = () => screen.getByLabelText(words.password);
     const fileField = () => screen.getByLabelText(words.fileField);
     /** @param {ShareName} name */
-    const shareRow = (name) => screen.getByRole('article', { name });
+    const shareRow = (name) => screen.getByRole('row', { name });
+    /**
+     * A table's rows but its header, which names no row.
+     * @param {string} table
+     * @returns {HTMLElement[]}
+     */
+    const bodyRows = (table) => screen.queryAllByRole('table', { name: table })
+        .flatMap((element) => within(element).getAllByRole('row'))
+        .filter((row) => within(row).queryByRole('rowheader') !== null);
+    const zoneRows = () => bodyRows(listWords.zones);
     /**
      * A dropzone's row, by its memo; undefined once it is gone.
      * @param {string} memo
      */
-    const zoneRow = (memo) => screen.queryAllByRole('listitem').find((item) => within(item).queryByText(memo));
+    const zoneRow = (memo) => zoneRows().find((row) => computeAccessibleName(row) === memo);
     const zoneDeletes = () => server.log
         .filter((r) => r.method === 'POST' && /^\/dropzones\/[^/]+\/delete$/.test(new URL(r.url).pathname)).length;
     /** @param {string} name */
@@ -435,7 +445,21 @@ export function openUploadPage({
         nextSharesPage: () => user.click(screen.getByRole('button', { name: listWords.next })),
         previousSharesPage: () => user.click(screen.getByRole('button', { name: listWords.previous })),
         /** The names of the shares on screen, in order. */
-        sharesShown: () => screen.queryAllByRole('article').map((/** @type {HTMLElement} */ row) => computeAccessibleName(row)),
+        sharesShown: () => bodyRows(listWords.list).map((row) => computeAccessibleName(row)),
+        /** The memos of the dropzones on screen, in order. */
+        dropzonesShown: () => zoneRows().map((row) => computeAccessibleName(row)),
+        /**
+         * Press a column's header, which sorts by it.
+         * @param {string} column
+         */
+        sortByColumn: (column) => user.click(screen.getByRole('button', { name: column })),
+        /** The column the list on screen is sorted by, and which way. */
+        sortedColumn() {
+            const header = screen.getAllByRole('columnheader').find((cell) => cell.hasAttribute('aria-sort'));
+            return header && [header.textContent?.trim(), header.getAttribute('aria-sort')];
+        },
+        /** @param {string} status - the option as the menu shows it */
+        filterByStatus: (status) => user.selectOptions(screen.getByRole('combobox', { name: listWords.status }), status),
         /** @param {ShareName} name */
         copyShareLink: (name) => user.click(
             within(shareRow(name)).getByRole('button', { name: listWords.copyLinkFor(name) })),
@@ -445,13 +469,18 @@ export function openUploadPage({
          * Cancel.
          * @param {ShareName} name
          * @param {{ confirm: boolean }} answer
-         * @returns {Promise<{ question: string, deleted: boolean }>}
+         * @returns {Promise<{ question: string, subject: string, deleted: boolean }>}
          */
         async deleteShare(name, { confirm }) {
-            const { question, sent } = await answerConfirmation(page,
+            const { question, subject, sent } = await answerConfirmation(page,
                 () => user.click(within(shareRow(name)).getByRole('button', { name: listWords.delete })),
                 { confirm, action: listWords.delete, language });
-            return { question, deleted: sent };
+            return { question, subject, deleted: sent };
+        },
+        /** The path and query the last confirmed delete went to. */
+        deleteSentTo() {
+            const { pathname, search } = new URL(/** @type {{ action: string }} */ (page.formsSubmitted().at(-1)).action);
+            return pathname + search;
         },
         /**
          * Press Delete on a dropzone and answer the dialog: its Delete or its
@@ -459,18 +488,18 @@ export function openUploadPage({
          * row is gone.
          * @param {string} memo
          * @param {{ confirm: boolean, server?: 'ok' | 'signed-out' }} answer
-         * @returns {Promise<{ question: string, deleted: boolean }>}
+         * @returns {Promise<{ question: string, subject: string, deleted: boolean }>}
          */
         async deleteDropzone(memo, { confirm, server: situation = 'ok' }) {
             DROPZONE_SITUATIONS[situation]?.(server);
             const row = zoneRow(memo);
             if (!row) throw new Error(`no dropzone ${memo} on the page`);
             const before = zoneDeletes();
-            const { question } = await answerConfirmation(page,
+            const { question, subject } = await answerConfirmation(page,
                 () => user.click(within(row).getByRole('button', { name: listWords.delete })),
                 { confirm, action: listWords.delete, language });
             if (confirm && situation === 'ok') await waitUntil(() => expect(zoneRow(memo)).toBeUndefined());
-            return { question, deleted: zoneDeletes() > before };
+            return { question, subject, deleted: zoneDeletes() > before };
         },
         /**
          * Type into the Collect half's password field. The composer's

@@ -17,7 +17,7 @@ const passwordCopyStatus = () => screen.getByRole('status', { name: 'Password cl
 const progressBar = () => screen.getByRole('progressbar', { name: 'Sending progress' });
 const queryProgressBar = () => screen.queryByRole('progressbar', { name: 'Sending progress' });
 /** @param {string} name */
-const shareRow = (name) => within(screen.getByRole('article', { name }));
+const shareRow = (name) => within(screen.getByRole('row', { name }));
 /** @param {string} name */
 const copyLinkButton = (name) => shareRow(name).getByRole('button', { name: `Copy link for ${name}` });
 /** @param {string} name */
@@ -103,7 +103,7 @@ describe('index page', () => {
         it('each list tab counts every item on its list', async () => {
             const upload = openUploadPage();
 
-            expect(upload.countOn('drop_list')).toBe(String(screen.getAllByRole('article', { hidden: true }).length));
+            expect(upload.countOn('drop_list')).toBe('6');
             expect(dropListTab()).toHaveAccessibleDescription(upload.countOn('drop_list'));
             await upload.chooseMode('collect');
             expect(upload.countOn('dropzone_list')).toBe('1');
@@ -556,10 +556,13 @@ describe('index page', () => {
             await vi.waitFor(() => expect(clipboardStatus()).toHaveTextContent('Drop link copied to clipboard.'));
             expect(await upload.clipboardText()).toBe('http://localhost/view/00000000-0000-4000-8000-000000000001');
             expect(shareRow('report.pdf').getByText('Copied!')).toBeVisible();
+            // Where the button is an icon, this is what swaps it.
+            expect(copyLinkButton('report.pdf')).toHaveAttribute('data-outcome', 'copied');
 
             vi.advanceTimersByTime(2000);
 
             expect(shareRow('report.pdf').queryByText('Copied!')).toBeNull();
+            expect(copyLinkButton('report.pdf')).not.toHaveAttribute('data-outcome');
             expect(shareRow('report.pdf').getByText('Copy link')).toBeVisible();
             expect(clipboardStatus()).toBeEmptyDOMElement();
         });
@@ -593,21 +596,38 @@ describe('index page', () => {
             const upload = openUploadPage({ path: '/drops' });
 
             expect(await upload.deleteShare('report.pdf', { confirm: false }))
-                .toEqual({ question: 'Delete this drop?', deleted: false });
+                .toEqual({ question: 'Delete this drop?', subject: 'report.pdf Active · Sent Jan 5, 2025, 06:00 EST', deleted: false });
         });
 
         it('accepting the confirmation lets the delete through', async () => {
             const upload = openUploadPage({ path: '/drops' });
 
             expect(await upload.deleteShare('report.pdf', { confirm: true }))
-                .toEqual({ question: 'Delete this drop?', deleted: true });
+                .toEqual({ question: 'Delete this drop?', subject: 'report.pdf Active · Sent Jan 5, 2025, 06:00 EST', deleted: true });
+        });
+
+        it('sends the list\'s search, filter and page along, to come back to them', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+            await upload.filterByStatus('Active');
+            await upload.searchShares('report');
+
+            await upload.deleteShare('report.pdf', { confirm: true });
+
+            expect(upload.deleteSentTo()).toMatch(/^\/delete\/[^/]+\?shared_status=active&shared_search=report$/);
+        });
+
+        it('names a drop without a memo as the list does, in the viewer\'s zone', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+
+            expect((await upload.deleteShare('Note · 15:35', { confirm: false })).subject)
+                .toBe('Note · 15:35 Active · Sent Jan 6, 2025, 15:35 EST');
         });
 
         it('cancelling stops a dropzone\'s delete', async () => {
             const upload = openUploadPage({ path: '/dropzones' });
 
             expect(await upload.deleteDropzone('Tax documents', { confirm: false }))
-                .toEqual({ question: 'Delete this dropzone?', deleted: false });
+                .toEqual({ question: 'Delete this dropzone?', subject: 'Tax documents Awaiting submission · Created Jan 5, 2025, 06:00 EST', deleted: false });
             expect(upload.dropzoneShown('Tax documents')).toBe(true);
         });
 
@@ -615,7 +635,7 @@ describe('index page', () => {
             const upload = openUploadPage({ path: '/dropzones' });
 
             expect(await upload.deleteDropzone('Tax documents', { confirm: true }))
-                .toEqual({ question: 'Delete this dropzone?', deleted: true });
+                .toEqual({ question: 'Delete this dropzone?', subject: 'Tax documents Awaiting submission · Created Jan 5, 2025, 06:00 EST', deleted: true });
             expect(upload.dropzoneShown('Tax documents')).toBe(false);
         });
 
@@ -776,7 +796,7 @@ describe('index page', () => {
             // The note is the title, so it isn't repeated under it.
             expect(shareRow('For the auditor').getAllByText('For the auditor')).toHaveLength(1);
             // A long note is truncated in the heading, so its title holds it whole.
-            expect(screen.getByRole('heading', { name: 'For the auditor' }))
+            expect(shareRow('For the auditor').getByText('For the auditor'))
                 .toHaveAttribute('title', 'For the auditor');
         });
 
@@ -852,13 +872,13 @@ describe('index page', () => {
         });
 
         it('hides the page controls when everything fits on one page', async () => {
-            const upload = openUploadPage({ path: '/drops' });
+            const upload = openUploadPage({ path: '/drops', sharesPerPage: 5 });
 
             expect(screen.getByText('Page 1 of 2')).toBeVisible();
 
             await upload.searchShares('photo');
 
-            expect(screen.getByText(/^Page \d/)).not.toBeVisible();
+            expect(within(screen.getByRole('tabpanel', { name: /^Your drops/ })).getByText(/^Page \d/)).not.toBeVisible();
             expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
             expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
         });
@@ -903,8 +923,7 @@ describe('index page', () => {
 
             await upload.nextSharesPage();
 
-            // The badge now says Opened, as the label of the time does.
-            await vi.waitFor(() => expect(shareRow('For the auditor').getAllByText('Opened')).toHaveLength(2));
+            await vi.waitFor(() => expect(shareRow('For the auditor').getByText('Opened')).toBeVisible());
             expect(shareRow('For the auditor').queryByText('Active')).toBeNull();
             expect(upload.statusChecks()).toEqual([['For the auditor', 'photo.png']]);
             expect(shareRow('For the auditor').getByText('2 hours ago'))
@@ -916,6 +935,147 @@ describe('index page', () => {
             await upload.searchShares('198.51.100.9');
 
             expect(upload.sharesShown()).toEqual(['For the auditor']);
+        });
+
+        it('a column header sorts by it, and again the other way', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+            expect(upload.sortedColumn()).toEqual(['Sent', 'descending']);
+
+            await upload.sortByColumn('Name');
+
+            expect(upload.sortedColumn()).toEqual(['Name', 'ascending']);
+            expect(upload.sharesShown()).toEqual(
+                ['File · 06:00', 'For the auditor', 'Note · 15:35', 'old.txt', 'photo.png', 'report.pdf']);
+
+            await upload.sortByColumn('Name');
+
+            expect(upload.sortedColumn()).toEqual(['Name', 'descending']);
+            expect(upload.sharesShown()[0]).toBe('report.pdf');
+        });
+
+        it('sorts by status and by the address it was opened from', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+
+            await upload.sortByColumn('Status');
+            expect(upload.sortedColumn()).toEqual(['Status', 'ascending']);
+            expect(upload.sharesShown()).toEqual(
+                ['Note · 15:35', 'report.pdf', 'For the auditor', 'photo.png', 'old.txt', 'File · 06:00']);
+
+            await upload.sortByColumn('From');
+            expect(upload.sortedColumn()).toEqual(['From', 'ascending']);
+            expect(upload.sharesShown().slice(0, 2)).toEqual(['photo.png', 'File · 06:00']);
+        });
+
+        it('Back shows what its address says: the search, the filter and the page', async () => {
+            const upload = openUploadPage({ path: '/drops?shared_page=2', sharesPerPage: 2 });
+            await upload.chooseMode('collect');
+            await upload.chooseMode('send');
+            await upload.filterByStatus('Active');
+            await upload.searchShares('report');
+            expect(upload.sharesShown()).toEqual(['report.pdf']);
+
+            await upload.goBack();
+            await upload.goBack();
+
+            expect(new URL(upload.url()).search).toBe('?shared_page=2');
+            expect(screen.getByRole('searchbox', { name: 'Quick search' })).toHaveValue('');
+            expect(screen.getByRole('combobox', { name: 'Status' })).toHaveDisplayValue('All statuses');
+            expect(upload.sharesShown()).toEqual(['For the auditor', 'photo.png']);
+        });
+
+        it('keeps the order in the URL, unless it is the usual one, and starts from it', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+            await upload.sortByColumn('Name');
+            expect(new URL(upload.url()).searchParams.get('shared_sort')).toBe('name:asc');
+            await upload.sortSharesBy('Sent (newest)');
+            expect(new URL(upload.url()).searchParams.has('shared_sort')).toBe(false);
+
+            expect(openUploadPage({ path: '/drops?shared_sort=name:desc' }).sortedColumn()).toEqual(['Name', 'descending']);
+            expect(openUploadPage({ path: '/drops?shared_sort=nonsense' }).sortedColumn()).toEqual(['Sent', 'descending']);
+        });
+
+        it('a page past the last shows the last, and the URL says so', () => {
+            const upload = openUploadPage({ path: '/drops?shared_page=99', sharesPerPage: 2 });
+
+            expect(screen.getByText('Page 3 of 3')).toBeVisible();
+            expect(new URL(upload.url()).searchParams.get('shared_page')).toBe('3');
+        });
+
+        it('a header and the Sort menu say the same order', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+
+            await upload.sortByColumn('Expiry');
+            expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveDisplayValue('Expiry (soonest)');
+
+            await upload.sortSharesBy('Opened (newest)');
+            expect(upload.sortedColumn()).toEqual(['Opened', 'descending']);
+        });
+
+        it('filters by status, together with the search, and keeps it in the URL', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+
+            await upload.filterByStatus('Active');
+
+            expect(upload.sharesShown()).toEqual(['Note · 15:35', 'report.pdf', 'For the auditor']);
+            expect(new URL(upload.url()).searchParams.get('shared_status')).toBe('active');
+
+            await upload.searchShares('report');
+            expect(upload.sharesShown()).toEqual(['report.pdf']);
+
+            await upload.filterByStatus('Expired');
+            expect(upload.sharesShown()).toEqual([]);
+            expect(screen.getByText('No drops match this search.')).toBeVisible();
+        });
+
+        it('starts from the status in the URL, and ignores one that isn\'t a status', () => {
+            expect(openUploadPage({ path: '/drops?shared_status=expired' }).sharesShown()).toEqual(['old.txt']);
+            expect(openUploadPage({ path: '/drops?shared_status=nonsense' }).sharesShown()).toHaveLength(6);
+        });
+    });
+
+    describe('dropzone list', () => {
+        it('shows each dropzone\'s state and times in a row', () => {
+            openUploadPage({ path: '/dropzones' });
+
+            const zone = within(screen.getByRole('row', { name: 'Tax documents' }));
+            expect(zone.getByText('Awaiting submission')).toBeVisible();
+            expect(zone.getByText('2 days ago')).toHaveAttribute('title', 'Jan 5, 2025, 06:00 EST');
+            expect(zone.getByText('No expiry')).toBeVisible();
+            expect(zone.queryByRole('button', { name: 'Collect' })).toBeNull();
+            expect(screen.getByText(/^A request link is shown only once/)).toBeVisible();
+        });
+
+        it('lists a new dropzone first, without a reload', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.createDropzone();
+
+            await upload.chooseView('dropzone_list');
+
+            expect(upload.dropzonesShown()).toHaveLength(2);
+            expect(upload.dropzonesShown()[1]).toBe('Tax documents');
+        });
+
+        it('searches and filters, kept in the URL apart from the drop list\'s', async () => {
+            const upload = openUploadPage({ path: '/dropzones' });
+
+            await upload.searchShares('tax');
+            expect(upload.dropzonesShown()).toEqual(['Tax documents']);
+            expect(new URL(upload.url()).search).toBe('?zone_search=tax');
+
+            await upload.filterByStatus('Collected');
+            expect(upload.dropzonesShown()).toEqual([]);
+            expect(screen.getByText('No dropzones match this search.')).toBeVisible();
+        });
+
+        it('deleting the last dropzone leaves the empty list\'s way to a new one', async () => {
+            const upload = openUploadPage({ path: '/dropzones' });
+
+            await upload.deleteDropzone('Tax documents', { confirm: true });
+
+            expect(screen.getByText('No dropzones yet.')).toBeVisible();
+            expect(screen.queryByRole('table')).toBeNull();
+            expect(upload.countOn('dropzone_list')).toBe('0');
         });
     });
 });

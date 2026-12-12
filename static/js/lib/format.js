@@ -4,7 +4,7 @@
 // "1.234") needs no code change. The server formats its own numbers with
 // Babel; both use CLDR data, so they agree. Times are written in the
 // viewer's zone: the drop list's relative and full times (relativeTime,
-// fullTime, clockTime), and the composer names the zone with timeZoneName.
+// fullTime, clockTime; showTime writes both into a <time>), and the composer names the zone with timeZoneName.
 
 /**
  * @param {number} value
@@ -120,6 +120,25 @@ export function fullTime(then, { locale, timeZone }) {
         timeZone, year: 'numeric', month: 'short', day: 'numeric',
         hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
     }).format(then);
+}
+
+/**
+ * Write a time into its <time> element: relative to now, with the full one in
+ * the title.
+ * @param {HTMLTimeElement} element
+ * @param {string} iso
+ * @param {number} now - epoch milliseconds
+ * @param {TimeFormat} format
+ * @returns {boolean} false, the element left as it was, when `iso` is not a valid time
+ */
+export function showTime(element, iso, now, format) {
+    const then = parseTimestamp(iso);
+    const relative = relativeTime(then, now, format);
+    if (relative === null) return false;
+    element.dateTime = iso;
+    element.textContent = relative;
+    element.title = fullTime(then, format) ?? '';
+    return true;
 }
 
 /**

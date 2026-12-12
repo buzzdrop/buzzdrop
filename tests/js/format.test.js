@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clockTime, formatNumber, formatPercent, fullTime, parseTimestamp, relativeTime, timeZoneName } from '../../static/js/lib/format.js';
+import { clockTime, formatNumber, formatPercent, fullTime, parseTimestamp, relativeTime, showTime, timeZoneName } from '../../static/js/lib/format.js';
 
 test('numbers follow the language', () => {
     assert.equal(formatNumber(12345, 'en'), '12,345');
@@ -109,4 +109,17 @@ test('a stored timestamp parses to the millisecond, whatever its fraction', () =
     assert.equal(parseTimestamp('2025-01-06T20:35:00+01:00'), Date.UTC(2025, 0, 6, 19, 35));
     assert.ok(Number.isNaN(parseTimestamp('')));
     assert.ok(Number.isNaN(parseTimestamp('not a time')));
+});
+
+test('writes a time relative to now with the full one in the title, and leaves the element without one', () => {
+    const now = Date.parse('2025-01-06T22:35:00Z');
+    const element = /** @type {HTMLTimeElement} */ ({ dateTime: '', textContent: 'Not yet', title: '' });
+
+    assert.equal(showTime(element, '', now, WARSAW), false);
+    assert.deepEqual(element, { dateTime: '', textContent: 'Not yet', title: '' });
+
+    assert.equal(showTime(element, '2025-01-06T20:35:00.000000+00:00', now, WARSAW), true);
+    assert.deepEqual(element, {
+        dateTime: '2025-01-06T20:35:00.000000+00:00', textContent: '2 hours ago', title: 'Jan 6, 2025, 21:35 GMT+1',
+    });
 });

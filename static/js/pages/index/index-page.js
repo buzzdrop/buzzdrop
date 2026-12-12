@@ -1,7 +1,7 @@
 // --- Index page logic ---
-// The composer (file/note tabs, dropzone, upload) and the shared-files list.
-// The password gate, the upload protocol, the Copy buttons and the list come
-// from their features; this page composes them. The page loads for anonymous
+// The composer (file/note tabs, dropzone, upload), the new-dropzone form, and
+// the drop and dropzone lists, each in a list table. The password gate, the
+// upload protocol, the Copy buttons and the lists come from their features; this page composes them. The page loads for anonymous
 // visitors too, who get neither part, so lookups into those parts keep their
 // null checks.
 
@@ -14,12 +14,14 @@ import { createProgressBar } from '../../features/progress-bar/index.js';
 import { createShare } from '../../features/share-protocol/index.js';
 import { initSharedFilesList } from '../../features/shared-files/index.js';
 import { createDropzone } from '../../features/dropzone/index.js';
+import { initDropzoneList } from '../../features/dropzone-list/index.js';
+import { initListTable } from '../../features/list-table/index.js';
 import * as shareCrypto from '../../lib/crypto.js';
 import * as dropzoneCrypto from '../../lib/dropzone-crypto.js';
-import { formatNumber, fullTime, parseTimestamp, relativeTime, timeZoneName } from '../../lib/format.js';
+import { timeZoneName } from '../../lib/format.js';
 import { bytesToHex } from '../../lib/hex.js';
 import { buildOneClickLink, takeFragmentPassword } from '../../lib/one-click-link.js';
-import { required, requiredData, requiredWindow } from '../../lib/required.js';
+import { required, requiredClosest, requiredData, requiredWindow } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
 import { initPageMode } from './page-mode.js';
 
@@ -316,8 +318,16 @@ export function initIndex(root, deps) {
     // confirm button's label in data-confirm-action.
     const ask = confirmDialog(root);
     /** @type {NodeListOf<HTMLFormElement>} */ (root.querySelectorAll('form[data-confirm-message]')).forEach((form) => {
-        confirmBeforeSubmit(form, ask, {
+        confirmBeforeSubmit(form, ask, () => ({
             question: requiredData(form, 'confirmMessage'), action: requiredData(form, 'confirmAction'),
+            subject: rowSubject(requiredClosest(form, 'tr', 'tr')),
+        }));
+        // The address holds the list's search, filter and page; the server
+        // comes back to them.
+        form.addEventListener('submit', () => {
+            const url = new URL(form.action);
+            url.search = requiredWindow(root).location.search;
+            form.action = url.href;
         });
     });
 
@@ -325,10 +335,31 @@ export function initIndex(root, deps) {
     initDropzones(root, deps, pageStrings.section('dropzones'), pageStrings.section('password-gate'), ask,
         (count) => views?.setCount('dropzone_list', count));
 
-    // --- Shared Files Search & Pagination ---
-    initSharedFilesList(root, { fetch: deps.fetch, now: deps.now, strings: pageStrings.section('shared-files') });
+    // --- Drop list ---
+    const sharedFilesStrings = pageStrings.section('shared-files');
+    initSharedFilesList(root, {
+        fetch: deps.fetch,
+        now: deps.now,
+        strings: sharedFilesStrings,
+        createTable: (onPage) => initListTable(root, {
+            idPrefix: 'shared-files', param: 'shared', strings: sharedFilesStrings, onPage,
+        }),
+    });
 }
 
+
+/**
+ * A list row as the delete dialog names it: its title, then its status and
+ * when it was sent or created, in full, since titles repeat.
+ * @param {HTMLTableRowElement} row
+ * @returns {import('../../features/confirm-dialog/index.js').Subject}
+ */
+function rowSubject(row) {
+    const status = required(row, '.status-badge', 'span').textContent;
+    const made = /** @type {HTMLTimeElement | null} */ (row.querySelector('.list-made time'));
+    const when = made && `${requiredClosest(made, 'td', 'td').dataset.label} ${made.title}`;
+    return { name: requiredData(row, 'name'), detail: [status, when].filter(Boolean).join(' · ') };
+}
 
 /**
  * The dropzones section: create (secrets client-side, link shown once),
@@ -351,6 +382,7 @@ function initDropzones(root, deps, strings, passwordGateStrings, ask, onCount) {
         strings: passwordGateStrings, lang, idPrefix: 'dz-',
     });
     if (!createBtn || !passwordGate) return;
+    /** @type {{ zones: import('../../features/dropzone-list/index.js').Zone[], endpoints: Record<string, string> }} */
     const { zones, endpoints } = JSON.parse(island.text);
     const refusals = strings.section('refusals');
     const csrf = () => csrfToken(root);
@@ -363,8 +395,6 @@ function initDropzones(root, deps, strings, passwordGateStrings, ask, onCount) {
     const linkInput = /** @type {HTMLInputElement} */ (root.getElementById('dz-link'));
     const linkStatus = /** @type {HTMLElement} */ (root.getElementById('dz-link-status'));
     const copyBtn = /** @type {HTMLButtonElement} */ (root.getElementById('dz-copy-btn'));
-    const listEl = /** @type {HTMLElement} */ (root.getElementById('dz-list'));
-    const emptyEl = /** @type {HTMLElement} */ (root.getElementById('dz-empty'));
     const listErrorEl = required(root, '#dz-list-error', 'p');
 
     /** @param {HTMLElement} el @param {string} code */
@@ -372,107 +402,34 @@ function initDropzones(root, deps, strings, passwordGateStrings, ask, onCount) {
         try { el.textContent = refusals.text(code); }
         catch { el.textContent = refusals.text('create_failed'); }
     };
-    /** @param {Record<string, any>} z */
-    const zoneState = (z) => {
-        if (z.status === 'expired') return 'expired';
-        if (z.collected_at) return 'collected';
-        if (z.attempts_remaining === 0) return 'locked';
-        if (z.link_consumed_at) return 'ready';
-        return 'awaiting';
-    };
-
-    /** @param {Array<Record<string, any>>} list */
-    function renderZones(list) {
-        listEl.replaceChildren();
-        emptyEl.hidden = list.length > 0;
-        onCount(list.length);
-        for (const z of list) {
-            const li = root.createElement('li');
-            li.className = 'flex flex-wrap items-center gap-3 py-3';
-            const state = zoneState(z);
-            const kind = z.submission_type === 'text' ? strings.text('noteKind') : strings.text('fileKind');
-            const meta = root.createElement('div');
-            meta.className = 'min-w-0 flex-1';
-            const title = root.createElement('p');
-            title.className = 'truncate text-sm font-medium text-white';
-            title.textContent = z.memo || z.id;
-            const sub = root.createElement('p');
-            sub.className = 'text-xs text-slate-500';
-            sub.textContent = strings.text(state) + (z.submission_type ? ' · ' + kind : '');
-            if (state === 'awaiting') {
-                const hint = root.createElement('p');
-                hint.className = 'mt-0.5 text-xs text-slate-600';
-                hint.textContent = strings.text('linkLost');
-                meta.append(hint);
-            }
-            meta.append(title, sub);
-
-            // Same meta grid the drops list renders: when it happened,
-            // the deadline, the events, who from.
-            const dl = root.createElement('dl');
-            dl.className = 'mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400';
-            /** @param {string} label @param {string} value @param {string} [title] */
-            const metaCell = (label, value, title) => {
-                const wrap = root.createElement('div');
-                wrap.className = 'flex gap-1.5 break-all';
-                const dt = root.createElement('dt');
-                dt.className = 'font-semibold uppercase tracking-wider text-slate-500';
-                dt.textContent = strings.text(label);
-                const dd = root.createElement('dd');
-                dd.className = 'tabular-nums';
-                dd.textContent = value;
-                if (title) dd.title = title;
-                wrap.append(dt, dd);
-                dl.append(wrap);
-            };
-            /** @param {string} label @param {string | null | undefined} iso @param {string} fallback */
-            const timeCell = (label, iso, fallback) => {
-                const then = iso && parseTimestamp(iso);
-                metaCell(label,
-                    then ? (relativeTime(then, deps.now(), { locale: lang }) ?? fallback) : fallback,
-                    then ? (fullTime(then, { locale: lang }) ?? undefined) : undefined);
-            };
-            timeCell('metaCreated', z.created_at, '—');
-            timeCell('metaExpiry', z.expiry_at, strings.text('noExpiry'));
-            timeCell('metaSubmitted', z.link_consumed_at, strings.text('notYet'));
-            timeCell('metaCollected', z.collected_at, strings.text('notYet'));
-            metaCell('metaFrom', z.submitted_by_ip || '—');
-            meta.append(dl);
-            li.append(meta);
-            if (state === 'ready') {
-                const btn = root.createElement('button');
-                btn.type = 'button';
-                btn.className = 'btn-secondary px-4 py-2';
-                btn.textContent = strings.text('collect');
-                btn.addEventListener('click', () => {
-                    deps.navigate(endpoints.actionBase + z.id + '/collect');
-                });
-                li.append(btn);
-            }
-            const del = root.createElement('button');
-            del.type = 'button';
-            del.className = 'btn-danger';
-            del.textContent = strings.text('deleteZone');
-            del.addEventListener('click', async () => {
-                if (!await ask({ question: strings.text('confirmDelete'), action: strings.text('deleteZone') })) return;
-                listErrorEl.textContent = '';
-                const resp = await deps.fetch(endpoints.actionBase + z.id + '/delete', {
-                    method: 'POST', headers: { 'X-CSRF-Token': csrf() },
-                });
-                if (resp.ok) {
-                    // Drop it from the source array too, or the next
-                    // renderZones resurrects the row.
-                    zones.splice(zones.indexOf(z), 1);
-                    renderZones(zones);
-                } else if ((await resp.json().catch(() => ({}))).code === 'login_required') {
-                    refuse(listErrorEl, 'login_required');
-                }
+    const list = initDropzoneList(root, {
+        now: deps.now,
+        strings,
+        table: initListTable(root, { idPrefix: 'dropzones', param: 'zone', strings }),
+        onCollect: (zone) => deps.navigate(endpoints.actionBase + zone.id + '/collect'),
+        onDelete: async (zone, row) => {
+            if (!await ask({
+                question: strings.text('confirmDelete'), action: strings.text('deleteZone'), subject: rowSubject(row),
+            })) return;
+            listErrorEl.textContent = '';
+            const resp = await deps.fetch(endpoints.actionBase + zone.id + '/delete', {
+                method: 'POST', headers: { 'X-CSRF-Token': csrf() },
             });
-            li.append(del);
-            listEl.append(li);
-        }
+            if (resp.ok) {
+                // Drop it from the source array too, or the next render
+                // resurrects the row.
+                zones.splice(zones.indexOf(zone), 1);
+                showZones();
+            } else if ((await resp.json().catch(() => ({}))).code === 'login_required') {
+                refuse(listErrorEl, 'login_required');
+            }
+        },
+    });
+    function showZones() {
+        list.show(zones);
+        onCount(zones.length);
     }
-    renderZones(zones);
+    showZones();
 
     copyBtn.addEventListener('click', async () => {
         await navigator.clipboard.writeText(linkInput.value);
@@ -494,8 +451,11 @@ function initDropzones(root, deps, strings, passwordGateStrings, ask, onCount) {
             linkInput.value = endpoints.respondBase + dropzoneId + '#s=' + bytesToHex(s);
             linkStatus.textContent = strings.text('created');
             linkOut.hidden = false;
-            zones.push({ id: dropzoneId, salt: null, status: 'active', memo: memoInput.value || null });
-            renderZones(zones);
+            zones.push({
+                id: dropzoneId, status: 'active', memo: memoInput.value || null,
+                created_at: new Date(deps.now()).toISOString(), expiry_at: expiry,
+            });
+            showZones();
         } catch (err) {
             refuse(errorEl, /** @type {any} */ (err) && /** @type {any} */ (err).code || 'create_failed');
         } finally {

@@ -19,7 +19,7 @@ import { DEFAULT_MESSAGE, DEFAULT_PASSWORD, openShare } from '../support/pages/v
 const keepingNonBreakingSpaces = { normalizer: getDefaultNormalizer({ collapseWhitespace: false }) };
 
 /** A drop list row, by its drop's title. @param {string} name */
-const row = (name) => within(screen.getByRole('article', { name }));
+const row = (name) => within(screen.getByRole('row', { name }));
 /** The composer's half of the index page; the Collect half has its own Expiry and Memo. */
 const sendPanel = () => within(screen.getByRole('tabpanel', { name: 'Wyślij' }));
 
@@ -202,7 +202,7 @@ describe('in Polish', () => {
         const upload = openUploadPage({ account: 'with-shares', path: '/drops', language: 'pl', sharesPerPage: 10 });
 
         expect(screen.getByRole('heading', { name: 'Twoje przesyłki' })).toBeVisible();
-        expect(screen.getByText('6 przesyłek')).toBeVisible();
+        expect(screen.getByText('Pokazano 1–6, łącznie 6 przesyłek')).toBeVisible();
         expect(row('report.pdf').getByText('Aktywna')).toBeVisible();
         expect(row('photo.png').getByText('Odszyfrowana')).toBeVisible();
         expect(row('old.txt').getByText('Wygasła')).toBeVisible();
@@ -212,14 +212,14 @@ describe('in Polish', () => {
         expect(screen.getByRole('combobox', { name: 'Sortuj według' })).toHaveDisplayValue('Najnowsze wysłane');
 
         expect(await upload.deleteShare('report.pdf', { confirm: false }))
-            .toEqual({ question: 'Usunąć tę przesyłkę?', deleted: false });
+            .toEqual({ question: 'Usunąć tę przesyłkę?', subject: 'report.pdf Aktywna · Wysłana 5 sty 2025, 06:00 GMT-5', deleted: false });
     });
 
     it('asks in Polish before deleting a dropzone', async () => {
         const upload = openUploadPage({ account: 'with-shares', path: '/dropzones', language: 'pl' });
 
         expect(await upload.deleteDropzone('Tax documents', { confirm: false }))
-            .toEqual({ question: 'Usunąć tę skrytkę?', deleted: false });
+            .toEqual({ question: 'Usunąć tę skrytkę?', subject: 'Tax documents Oczekuje na zgłoszenie · Utworzono 5 sty 2025, 06:00 GMT-5', deleted: false });
     });
 
     it('writes the drop list\'s times in Polish', () => {
@@ -233,7 +233,7 @@ describe('in Polish', () => {
     });
 
     it('counts the drop list\'s pages and drops in Polish', async () => {
-        const upload = openUploadPage({ account: 'with-shares', path: '/drops', language: 'pl' });
+        const upload = openUploadPage({ account: 'with-shares', path: '/drops', language: 'pl', sharesPerPage: 5 });
 
         // Six is a "many" count; four (the names with a dot) a "few" one.
         expect(screen.getByText('Pokazano 1–5, łącznie 6 przesyłek')).toBeVisible();
@@ -263,8 +263,7 @@ describe('in Polish', () => {
 
         await upload.nextSharesPage();
 
-        // The badge, and the label of the time it was opened.
-        await vi.waitFor(() => expect(row('For the auditor').getAllByText('Otwarta')).toHaveLength(2));
+        await vi.waitFor(() => expect(row('For the auditor').getByText('Otwarta')).toBeVisible());
         expect(row('For the auditor').getByText('2 godziny temu')).toBeVisible();
     });
 

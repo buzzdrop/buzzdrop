@@ -10,9 +10,14 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 None.
 
+### Changed
+
+- **The drop list and the dropzone list are tables made for managing them** (#506). One line per item with its status, times and address in columns, 25 to a page instead of 5. Click a column header to sort by it, and filter by status. Deleting a drop, and Back and Forward, keep to the search, filter, order and page in the address. The dropzone list now has search, sort, filter and pages too, and lists the newest dropzone first. On a phone each item shows its name on up to two lines, the latest thing that happened to it, and its status next to the actions. The signed-in page drops its decorative background, and the Send / Collect switch is smaller.
+- **The delete dialog says what it deletes** (#506): the drop's or dropzone's name, status and time, in full.
+
 ### Fixed
 
-- **The Polish hint under each dropzone no longer assumes the reader is a man** (#498). It now reads „Nie masz już linku? Ta skrytka się nie przyda – usuń ją i utwórz nową." The Polish error for a submission that can't be decrypted uses an en dash, like the rest of the Polish text.
+- **The Polish hint about a lost request link no longer assumes the reader is a man** (#498). It is now said once under the dropzone list, not on every dropzone. The Polish error for a submission that can't be decrypted uses an en dash, like the rest of the Polish text.
 
 ## 0.3.0 — 2026-11-30
 

@@ -18,8 +18,10 @@
 </head>
 <body class="min-h-full">
     <!-- Ambient layers: warm light pooling at the top, drifting honeycomb lattice. -->
+    {% block backdrop %}
     <div class="glow-field" aria-hidden="true"></div>
     <div class="hex-veil" aria-hidden="true"></div>
+    {% endblock %}
 
     <div class="relative z-10 flex min-h-screen flex-col">
         <div class="topline" aria-hidden="true"></div>
@@ -92,7 +94,7 @@
 
         {% include "_flash_toasts.html" %}
 
-        <main class="container-shell flex-1 py-10 sm:py-14">
+        <main class="container-shell flex-1 {% block content_spacing %}py-10 sm:py-14{% endblock %}">
             {% block content %}{% endblock %}
         </main>
 
