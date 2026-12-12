@@ -983,6 +983,24 @@ describe('index page', () => {
             expect(upload.sharesShown()).toEqual(['For the auditor', 'photo.png']);
         });
 
+        it('keeps the order in the URL, unless it is the usual one, and starts from it', async () => {
+            const upload = openUploadPage({ path: '/drops' });
+            await upload.sortByColumn('Name');
+            expect(new URL(upload.url()).searchParams.get('shared_sort')).toBe('name:asc');
+            await upload.sortSharesBy('Sent (newest)');
+            expect(new URL(upload.url()).searchParams.has('shared_sort')).toBe(false);
+
+            expect(openUploadPage({ path: '/drops?shared_sort=name:desc' }).sortedColumn()).toEqual(['Name', 'descending']);
+            expect(openUploadPage({ path: '/drops?shared_sort=nonsense' }).sortedColumn()).toEqual(['Sent', 'descending']);
+        });
+
+        it('a page past the last shows the last, and the URL says so', () => {
+            const upload = openUploadPage({ path: '/drops?shared_page=99', sharesPerPage: 2 });
+
+            expect(screen.getByText('Page 3 of 3')).toBeVisible();
+            expect(new URL(upload.url()).searchParams.get('shared_page')).toBe('3');
+        });
+
         it('a header and the Sort menu say the same order', async () => {
             const upload = openUploadPage({ path: '/drops' });
 

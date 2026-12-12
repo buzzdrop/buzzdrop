@@ -1,7 +1,7 @@
 // --- Index page logic ---
-// The composer (file/note tabs, dropzone, upload) and the shared-files list.
-// The password gate, the upload protocol, the Copy buttons and the list come
-// from their features; this page composes them. The page loads for anonymous
+// The composer (file/note tabs, dropzone, upload), the new-dropzone form, and
+// the drop and dropzone lists, each in a list table. The password gate, the
+// upload protocol, the Copy buttons and the lists come from their features; this page composes them. The page loads for anonymous
 // visitors too, who get neither part, so lookups into those parts keep their
 // null checks.
 
@@ -356,8 +356,7 @@ export function initIndex(root, deps) {
  */
 function rowSubject(row) {
     const status = required(row, '.status-badge', 'span').textContent;
-    // The first time in a row is when the item was made.
-    const made = /** @type {HTMLTimeElement | null} */ (row.querySelector('td[data-label] time'));
+    const made = /** @type {HTMLTimeElement | null} */ (row.querySelector('.list-made time'));
     const when = made && `${requiredClosest(made, 'td', 'td').dataset.label} ${made.title}`;
     return { name: requiredData(row, 'name'), detail: [status, when].filter(Boolean).join(' · ') };
 }

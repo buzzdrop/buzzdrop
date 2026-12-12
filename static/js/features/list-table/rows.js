@@ -40,6 +40,21 @@ export function getTablePage(rows, { search, status }, pageSize, requestedPage) 
 }
 
 /**
+ * The order a table is in.
+ * @typedef {{ field: string, direction: 'asc' | 'desc' }} Sort
+ */
+
+/**
+ * Read a Sort menu's value.
+ * @param {string} value - '<field>:<asc|desc>'
+ * @returns {Sort}
+ */
+export function parseSort(value) {
+    const [field, direction] = value.split(':');
+    return { field, direction: direction === 'desc' ? 'desc' : 'asc' };
+}
+
+/**
  * The sort fields that are text, and the data attribute each is read from;
  * any other field is a time.
  * @type {Record<string, string>}
@@ -64,7 +79,7 @@ const TEXT_FIELDS = { name: 'name', status: 'statusLabel', from: 'from' };
  * @returns {(a: SortableRow, b: SortableRow) => number}
  */
 export function compareRows(sort, lang) {
-    const [field, direction] = sort.split(':');
+    const { field, direction } = parseSort(sort);
     const sign = direction === 'desc' ? -1 : 1;
     const textKey = TEXT_FIELDS[field];
     if (textKey) {
@@ -90,15 +105,16 @@ export function compareRows(sort, lang) {
 }
 
 /**
- * The address with the table's page, search and status in it, the rest kept.
+ * The address with the table's page, search, status and sort in it, the rest
+ * kept. An empty sort is the table's own default.
  * @param {string} currentUrl
  * @param {string} param - the table's parameter prefix, e.g. 'shared'
- * @param {TableFilter & { page: number }} view
+ * @param {TableFilter & { page: number, sort: string }} view
  * @returns {URL}
  */
-export function buildTableUrl(currentUrl, param, { page, search, status }) {
+export function buildTableUrl(currentUrl, param, { page, search, status, sort }) {
     const url = new URL(currentUrl);
-    const values = { page: page > 1 ? String(page) : '', search: search.trim(), status };
+    const values = { page: page > 1 ? String(page) : '', search: search.trim(), status, sort };
     for (const [key, value] of Object.entries(values)) {
         if (value) url.searchParams.set(`${param}_${key}`, value);
         else url.searchParams.delete(`${param}_${key}`);

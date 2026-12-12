@@ -3,7 +3,7 @@
 // filter, sort and paging are the list table's (features/list-table), which
 // the page passes in.
 
-import { fullTime, parseTimestamp, relativeTime } from '../../lib/format.js';
+import { showTime } from '../../lib/format.js';
 import { required, requiredData } from '../../lib/required.js';
 
 /**
@@ -53,6 +53,7 @@ export function zoneState(zone) {
  */
 export function initDropzoneList(root, { now, strings, table, onCollect, onDelete }) {
     const locale = root.documentElement.lang || 'en';
+    const statuses = strings.section('statuses');
     const template = required(root, '#dropzone-row-template', 'template');
     const filled = required(root, '#dz-filled', 'div');
     const empty = required(root, '#dz-empty', 'div');
@@ -64,7 +65,7 @@ export function initDropzoneList(root, { now, strings, table, onCollect, onDelet
             required(/** @type {DocumentFragment} */ (template.content.cloneNode(true)), 'tr', 'tr'));
         const state = zoneState(zone);
         const name = zone.memo || zone.id;
-        const label = strings.text(state);
+        const label = statuses.text(state);
 
         const title = required(row, '[data-zone-name]', 'span');
         title.id = `dropzone-name-${zone.id}`;
@@ -81,14 +82,9 @@ export function initDropzoneList(root, { now, strings, table, onCollect, onDelet
 
         /** @type {NodeListOf<HTMLElement>} */ (row.querySelectorAll('[data-zone-time]')).forEach((cell) => {
             const iso = zone[/** @type {'created_at'} */ (requiredData(cell, 'zoneTime'))];
-            const then = iso ? parseTimestamp(iso) : NaN;
-            const relative = relativeTime(then, now(), { locale });
-            // Without a time, the template's own words stay ("Not yet").
-            if (relative === null) return;
             const time = root.createElement('time');
-            time.dateTime = iso ?? '';
-            time.textContent = relative;
-            time.title = fullTime(then, { locale }) ?? '';
+            // Without a time, the template's own words stay ("Not yet").
+            if (!showTime(time, iso ?? '', now(), { locale })) return;
             cell.replaceChildren(time);
             cell.removeAttribute('data-empty');
         });

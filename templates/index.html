@@ -350,13 +350,7 @@
         {# Why a delete from the list failed: the form's own error line sits in another view. #}
         <p id="dz-list-error" class="file-error mb-3" role="alert"></p>
         <div id="dz-filled" hidden>
-        {{ toolbar('dropzones', _('Memo or status'), [
-            ('awaiting', dropzones_strings.awaiting),
-            ('ready', dropzones_strings.ready),
-            ('collected', dropzones_strings.collected),
-            ('locked', dropzones_strings.locked),
-            ('expired', dropzones_strings.expired),
-        ], [
+        {{ toolbar('dropzones', _('Memo or status'), dropzones_strings.statuses.items(), [
             ('created:desc', _('Created (newest)')),
             ('created:asc', _('Created (oldest)')),
             ('submitted:desc', _('Submitted (newest)')),

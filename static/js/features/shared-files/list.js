@@ -4,7 +4,7 @@
 // passes in.
 
 import { required } from '../../lib/required.js';
-import { clockTime, fullTime, relativeTime } from '../../lib/format.js';
+import { clockTime, showTime } from '../../lib/format.js';
 import { rowSearchText } from './shared-files.js';
 
 /**
@@ -58,10 +58,7 @@ export function initSharedFilesList(root, deps) {
     const showRelativeTimes = (container) => {
         const now = deps.now();
         /** @type {NodeListOf<HTMLTimeElement>} */ (container.querySelectorAll('time[datetime]')).forEach((time) => {
-            const then = Date.parse(time.dateTime);
-            const relative = relativeTime(then, now, format);
-            if (relative) time.textContent = relative;
-            time.title = fullTime(then, format) ?? time.title;
+            showTime(time, time.dateTime, now, format);
         });
     };
     showRelativeTimes(list);

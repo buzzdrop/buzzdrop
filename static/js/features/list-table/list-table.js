@@ -6,7 +6,7 @@
 
 import { required, requiredClosest, requiredData, requiredWindow } from '../../lib/required.js';
 import { formatNumber } from '../../lib/format.js';
-import { buildTableUrl, compareRows, getTablePage } from './rows.js';
+import { buildTableUrl, compareRows, getTablePage, parseSort } from './rows.js';
 
 /**
  * @typedef {object} ListTable
@@ -49,14 +49,25 @@ export function initListTable(root, { idPrefix, param, strings, onPage }) {
     const sortButtons = Array.from(root.querySelectorAll(`button[data-sort-for="${idPrefix}"]`));
 
     const pageSize = Math.max(parseInt(requiredData(body, 'pageSize'), 10) || 1, 1);
+    // The order the template starts in, which the address leaves out. Read off
+    // the markup: on a reload a browser may restore the menu's last value.
+    const defaultSort = required(sortInput, 'option[selected]', 'option').value;
+    /**
+     * An address may name an option that isn't there: then it picks nothing.
+     * @param {HTMLSelectElement} select
+     * @param {string | null} value
+     * @param {string} otherwise
+     */
+    const pick = (select, value, otherwise) => {
+        select.value = Array.from(select.options).some((option) => option.value === value) ? value ?? '' : otherwise;
+    };
     let currentPage = 1;
-    /** Take the search, the filter and the page from the address. */
+    /** Take the search, the filter, the sort and the page from the address. */
     const readAddress = () => {
         const params = new URLSearchParams(window.location.search);
         searchInput.value = params.get(`${param}_search`) || '';
-        const status = params.get(`${param}_status`) || '';
-        // An address may name a status that isn't one: then it filters nothing.
-        statusInput.value = Array.from(statusInput.options).some((option) => option.value === status) ? status : '';
+        pick(statusInput, params.get(`${param}_status`), '');
+        pick(sortInput, params.get(`${param}_sort`), defaultSort);
         currentPage = Math.max(parseInt(params.get(`${param}_page`) || '', 10) || 1, 1);
     };
     readAddress();
@@ -84,24 +95,26 @@ export function initListTable(root, { idPrefix, param, strings, onPage }) {
         prevButton.disabled = currentPage <= 1;
         nextButton.disabled = currentPage >= page.totalPages;
 
-        const [field, direction] = sortInput.value.split(':');
+        const { field, direction } = parseSort(sortInput.value);
         for (const button of sortButtons) {
             const header = requiredClosest(button, 'th', 'th');
             if (button.dataset.sortField !== field) header.removeAttribute('aria-sort');
             else header.setAttribute('aria-sort', direction === 'desc' ? 'descending' : 'ascending');
         }
+
+        // What is on screen lives in the address, so a reload or a bookmark
+        // lands on the same view; replaced, so paging adds no history entries.
+        // Left alone when it already says so: Back and Forward pass here too.
+        const address = buildTableUrl(window.location.href, param, {
+            page: currentPage, ...filter(), sort: sortInput.value === defaultSort ? '' : sortInput.value,
+        }).href;
+        if (address !== window.location.href) window.history.replaceState(window.history.state, '', address);
         return page;
     };
-
-    // The page and the filter live in the address, so a reload or a bookmark
-    // lands on the same view; replaced, so paging adds no history entries.
-    const remember = () => window.history.replaceState(window.history.state, '',
-        buildTableUrl(window.location.href, param, { page: currentPage, ...filter() }));
 
     const fromTheStart = () => {
         currentPage = 1;
         render();
-        remember();
     };
     searchInput.addEventListener('input', fromTheStart);
     statusInput.addEventListener('change', fromTheStart);
@@ -110,7 +123,7 @@ export function initListTable(root, { idPrefix, param, strings, onPage }) {
     for (const button of sortButtons) {
         const field = requiredData(button, 'sortField');
         button.addEventListener('click', () => {
-            const [current, direction] = sortInput.value.split(':');
+            const { field: current, direction } = parseSort(sortInput.value);
             const next = current === field
                 ? (direction === 'desc' ? 'asc' : 'desc') : requiredData(button, 'sortFirst');
             sortInput.value = `${field}:${next}`;
@@ -122,13 +135,12 @@ export function initListTable(root, { idPrefix, param, strings, onPage }) {
     const turn = (step) => {
         currentPage += step;
         const page = render();
-        remember();
         onPage?.(page.visibleRows);
     };
     prevButton.addEventListener('click', () => turn(-1));
     nextButton.addEventListener('click', () => turn(1));
 
-    // Back and Forward bring back an address with its own search, filter and page.
+    // Back and Forward bring back an address with its own search, filter, sort and page.
     window.addEventListener('popstate', () => {
         const before = currentPage;
         readAddress();
@@ -143,7 +155,6 @@ export function initListTable(root, { idPrefix, param, strings, onPage }) {
         },
         refresh() {
             render();
-            remember();
         },
     };
 }

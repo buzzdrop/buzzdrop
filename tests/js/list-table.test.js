@@ -22,10 +22,10 @@ test('a status narrows what the search found', () => {
 
 test('preserves other URL parameters while changing the table\'s own', () => {
     const url = buildTableUrl('https://example.test/?tab=files&shared_page=3&zone_search=x', 'shared',
-        { page: 2, search: ' report ', status: 'active' });
+        { page: 2, search: ' report ', status: 'active', sort: 'name:asc' });
 
-    assert.equal(url.search, '?tab=files&shared_page=2&zone_search=x&shared_search=report&shared_status=active');
-    assert.equal(buildTableUrl(url.href, 'shared', { page: 1, search: '', status: '' }).search, '?tab=files&zone_search=x');
+    assert.equal(url.search, '?tab=files&shared_page=2&zone_search=x&shared_search=report&shared_status=active&shared_sort=name%3Aasc');
+    assert.equal(buildTableUrl(url.href, 'shared', { page: 1, search: '', status: '', sort: '' }).search, '?tab=files&zone_search=x');
 });
 
 test('sorts by name as a reader would, digits by their value', () => {

@@ -64,10 +64,10 @@ From [Which page-script logic is extracted into pure, unit-tested modules?](http
 |---|---|---|
 | `lib/one-click-link.js` | `readFragmentPassword(hash) → string \| null`, `takeFragmentPassword(window)`, `buildOneClickLink(shareUrl, password)` | `""`, `#`, `#abc`, `#%E2%9C%93`, `#a%20b`, malformed `#%ZZ` → `null`; encode↔decode round trip |
 | `lib/file-extensions.js` | `isAllowedFile(name, allowedExtensions)` | No dot, trailing dot, dotfile, double extension, uppercase. **Pins current behaviour** (`README` → `readme`). |
-| `features/list-table/rows.js` | `getTablePage`, `buildTableUrl`, `compareRows(sort, lang)` | Paging, search and status filter; sort by name, status or address, or by instant; rows without the value last |
+| `features/list-table/rows.js` | `getTablePage`, `buildTableUrl`, `parseSort`, `compareRows(sort, lang)` | Paging, search and status filter; sort by name, status or address, or by instant; rows without the value last |
 | `features/shared-files/shared-files.js` | `rowSearchText(searchBase, file, label)` | Null IP |
 | `features/dropzone-list/dropzone-list.js` | `zoneState(zone)` | One case per state |
-| `lib/format.js` | `relativeTime`, `fullTime`, `clockTime` (#289), with the number helpers | Relative-time rounding and calendar days in the viewer's zone, per language |
+| `lib/format.js` | `relativeTime`, `fullTime`, `clockTime` (#289), `showTime` (#506), with the number helpers | Relative-time rounding and calendar days in the viewer's zone, per language |
 
 The fragment scrub lives in `takeFragmentPassword(window)`, so every page that reads a one-click password scrubs it the same way (#251 reversed the earlier "an effect, so it stays in each page"). The strength-meter mapping stays in `features/password-gate/` and is DOM-tested through the index page, since `assessPassword` is already unit-tested. Tests live at `tests/js/<name>.test.js`.
 
