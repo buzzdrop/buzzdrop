@@ -27,7 +27,7 @@ function tokyoWallClock(ms) {
 async function listedRow(page, name) {
     await page.goto('/drops');
     await page.getByRole('searchbox', { name: 'Quick search' }).fill(name);
-    return page.getByRole('article', { name });
+    return page.getByRole('row', { name });
 }
 
 test('a drop uploaded now reads "now", and expires when the uploader said', async ({ page, recipient, sharePassword }) => {

@@ -45,8 +45,8 @@ export function copyWithFeedback(button, source, feedback) {
     // Read before the copy, so a page naming a subject the strings lack
     // fails on the click rather than after the clipboard answers.
     const announcements = strings.section('announcements').section(subject);
-    const copied = () => flash(button, feedback, strings.text('copied'), announcements.text('copied'), COPIED_FLASH_MS);
-    const failed = () => flash(button, feedback, strings.text('failed'), announcements.text('failed'), FAILED_FLASH_MS);
+    const copied = () => flash(button, feedback, 'copied', announcements.text('copied'), COPIED_FLASH_MS);
+    const failed = () => flash(button, feedback, 'failed', announcements.text('failed'), FAILED_FLASH_MS);
 
     if (typeof source !== 'string') {
         source.select();
@@ -63,11 +63,12 @@ export function copyWithFeedback(button, source, feedback) {
 /**
  * @param {HTMLButtonElement} button
  * @param {CopyFeedback} feedback
- * @param {string} outcome - what the label flashes
+ * @param {'copied' | 'failed'} outcome - whose word the label flashes; also the
+ *   button's data-outcome meanwhile, for a button that shows an icon instead
  * @param {string} message - what the status announces
  * @param {number} duration
  */
-function flash(button, { status, label = button.querySelector('.copy-label') ?? button, keepStatus = false }, outcome, message, duration) {
+function flash(button, { status, strings, label = button.querySelector('.copy-label') ?? button, keepStatus = false }, outcome, message, duration) {
     status.textContent = message;
     // A re-click mid-flash must not capture "Copied!" as the text to return
     // to, which would leave the label stuck on it.
@@ -75,9 +76,11 @@ function flash(button, { status, label = button.querySelector('.copy-label') ?? 
     if (pending) clearTimeout(pending.timer);
     const resting = pending ? pending.resting : label.textContent;
 
-    label.textContent = outcome;
+    label.textContent = strings.text(outcome);
+    button.dataset.outcome = outcome;
     const timer = setTimeout(() => {
         label.textContent = resting;
+        delete button.dataset.outcome;
         flashes.delete(button);
         if (!keepStatus) status.textContent = '';
     }, duration);

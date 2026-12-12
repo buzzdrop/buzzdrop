@@ -5,7 +5,7 @@ The browser code is its own codebase with three layers. `tests/js/architecture.t
 ## Layers
 
 - **`lib/`**: domain primitives and generic helpers (the BKV3 format in `crypto.js`, hex, passphrases, one-click links, `required`, the page-strings reader `strings.js`, number and time formatting `format.js`). Pure of the page: no template selectors (`#id`), no `window`/`document` globals. Use `globalThis.crypto`, or take what is needed as an argument (`takeFragmentPassword(window)`).
-- **`features/<name>/`**: a behavioural slice (share protocol, clipboard feedback, password gate, shared-files list, progress bar, flash toasts, language menu). Its public surface is `index.js`, which re-exports functions and `@typedef`s; every other file in the folder is internal.
+- **`features/<name>/`**: a behavioural slice (share protocol, clipboard feedback, password gate, list table, shared-files list, dropzone list, progress bar, flash toasts, language menu). Its public surface is `index.js`, which re-exports functions and `@typedef`s; every other file in the folder is internal.
 - **`pages/<name>/`**: one folder per template. `<name>-page.js` is the page's composition root (`init<Page>(root, deps)` + `browserDeps()`), and `entry.js` is the only file a template loads (`init<Page>(document, browserDeps())`). Nothing composes pages. `pages/base/` belongs to `base.html`: it composes what every page shares (the flash toasts, the language menu), and `base.html` loads its entry on every page.
 
 ## Import rules
@@ -16,7 +16,7 @@ The browser code is its own codebase with three layers. `tests/js/architecture.t
 | `features/<name>/`  | ✓ | ✓ | ✗ | ✗ |
 | `pages/<name>/`     | ✓ | – | ✓ (only `index.js`) | own folder only |
 
-Features are composed in a page: when one feature needs another's output, the page passes it in (the index page wires the password gate's field to `copyWithFeedback`). The rules bind `static/js` only: a unit test may import a feature's internal pure module directly (`tests/js/shared-files.test.js`). Every import is a relative specifier under `static/js`, which is what the import map's SRI covers (`tests/integration/test_module_integrity.py`).
+Features are composed in a page: when one feature needs another's output, the page passes it in (the index page wires the password gate's field to `copyWithFeedback`, and hands both lists their list table). The rules bind `static/js` only: a unit test may import a feature's internal pure module directly (`tests/js/shared-files.test.js`). Every import is a relative specifier under `static/js`, which is what the import map's SRI covers (`tests/integration/test_module_integrity.py`).
 
 ## Text
 

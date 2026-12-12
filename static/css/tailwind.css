@@ -255,10 +255,6 @@
     @apply rounded-2xl border border-white/[0.06] bg-white/[0.02] shadow-hairline;
   }
 
-  .dashboard-item {
-    @apply rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 shadow-hairline transition duration-300 hover:border-honey-400/30 hover:bg-white/[0.04];
-  }
-
   .metric-card {
     @apply rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4;
   }
@@ -385,6 +381,16 @@
   .confirm-dialog {
     @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-white/[0.07] bg-hive-900 p-6 shadow-buzz;
   }
+  .confirm-dialog-subject {
+    @apply mt-3 rounded-lg border border-white/10 bg-hive-850 px-4 py-3;
+  }
+  /* Whole, however long the memo: this is where it has to be recognized. */
+  .confirm-dialog-name {
+    @apply max-h-48 overflow-y-auto text-sm font-semibold wrap-anywhere text-white;
+  }
+  .confirm-dialog-detail {
+    @apply mt-1 text-xs text-slate-400;
+  }
   .confirm-dialog::backdrop {
     @apply bg-hive-950/70 backdrop-blur-sm;
   }
@@ -405,27 +411,18 @@
     @apply flex gap-1 rounded-xl border border-white/[0.07] bg-hive-850/70 p-1;
   }
 
-  /* The index page's Send / Collect switch (#410): two equal halves, larger
-     than the composer's File / Note rail it sits above. pages/index toggles
+  /* The index page's Send / Collect switch (#410). pages/index toggles
      -active on top of .mode-tab. */
   .mode-rail {
-    @apply grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.07] bg-hive-850/70 p-1.5;
+    @apply grid grid-cols-2 gap-1 rounded-lg border border-white/[0.07] bg-hive-850 p-1 sm:inline-grid;
   }
 
   .mode-tab {
-    @apply flex min-w-0 items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-base font-semibold text-slate-400 transition duration-200 hover:bg-white/[0.03] hover:text-slate-100 sm:px-5 sm:py-4;
+    @apply flex min-w-0 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-slate-400 transition-colors hover:text-slate-100 sm:py-1.5;
   }
 
   .mode-tab-active {
-    @apply border-honey-400/30 bg-linear-to-br from-honey-400/15 to-honey-400/[0.04] text-white shadow-honey hover:bg-transparent hover:text-white;
-  }
-
-  .mode-tab-hint {
-    @apply mt-0.5 block truncate text-xs font-normal text-slate-500;
-  }
-
-  .mode-tab-active .mode-tab-hint {
-    @apply text-honey-200/80;
+    @apply bg-hive-600 text-white hover:text-white;
   }
 
   .mode-tab-active svg {
@@ -440,7 +437,7 @@
   }
 
   .view-tab {
-    @apply -mb-px flex items-center gap-2 border-b-2 border-transparent px-1 pt-1 pb-3 text-sm font-semibold text-slate-400 transition duration-200 hover:text-slate-100;
+    @apply -mb-px flex items-center gap-2 border-b-2 border-transparent px-1 pt-1 pb-2.5 text-sm font-semibold text-slate-400 transition duration-200 hover:text-slate-100;
   }
 
   .view-tab-active {
@@ -479,20 +476,225 @@
 
   /* A drop's status (utils.STATUS_LABELS), coloured by what it means: still
      live, opened, went wrong, or simply ran out. */
-  .status-badge[data-status='active'] {
+  .status-badge:is([data-status='active'], [data-status='awaiting']) {
     @apply border-honey-400/25 bg-honey-400/10 text-honey-300;
   }
 
-  .status-badge:is([data-status='decrypted'], [data-status='downloaded']) {
+  .status-badge:is([data-status='decrypted'], [data-status='downloaded'], [data-status='ready']) {
     @apply border-emerald-400/25 bg-emerald-400/10 text-emerald-300;
   }
 
-  .status-badge[data-status='locked-out'] {
+  .status-badge:is([data-status='locked-out'], [data-status='locked'], [data-status='reported-failed']) {
     @apply border-rose-400/25 bg-rose-400/10 text-rose-300;
   }
 
-  .status-badge[data-status='expired'] {
+  .status-badge:is([data-status='expired'], [data-status='collected']) {
     @apply border-white/10 bg-white/5 text-slate-300;
+  }
+
+  /* ----------------------------------------------------------- Workspace */
+
+  /* The signed-in page: its cards are plain panels, without the marketing
+     pages' glass, glow and lit edge. */
+  .workspace .surface-card {
+    @apply rounded-xl bg-hive-900 shadow-none backdrop-blur-none;
+  }
+
+  .workspace .surface-card::before {
+    content: none;
+  }
+
+  /* ---------------------------------------------------------- List tables */
+
+  /* The drop list and the dropzone list (templates/_list_table.html): a
+     dense table from lg up. Below that each row is a block of a
+     few lines, and a cell names itself with its data-label. */
+  .field-compact {
+    @apply h-10 min-w-0 rounded-lg border border-white/10 bg-hive-850 px-3 text-sm text-slate-200 outline-hidden transition-colors placeholder:text-slate-500 hover:border-white/20 focus:border-honey-400/70 focus:ring-2 focus:ring-honey-400/25 lg:h-9;
+  }
+
+  select.field-compact {
+    @apply px-2 text-ellipsis;
+  }
+
+  .list-toolbar {
+    @apply mb-3 grid grid-cols-2 items-center gap-2 sm:flex;
+  }
+
+  .list-search {
+    @apply col-span-2 sm:w-72;
+  }
+
+  .list-summary {
+    @apply col-span-2 text-xs tabular-nums text-slate-400 sm:ml-auto;
+  }
+
+  .list-panel {
+    @apply overflow-hidden rounded-lg border border-white/10 bg-hive-900;
+  }
+
+  .list-table {
+    @apply block w-full text-left text-sm text-slate-300 lg:table;
+  }
+
+  .list-table thead {
+    @apply hidden border-b border-white/10 bg-hive-850 lg:table-header-group;
+  }
+
+  .list-table tbody {
+    @apply block divide-y divide-white/[0.07] lg:table-row-group;
+  }
+
+  .list-table thead th {
+    @apply px-2 py-2 text-xs font-medium whitespace-nowrap xl:px-3 text-slate-400;
+  }
+
+  .list-sort {
+    @apply -mx-1.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-white/5 hover:text-white;
+  }
+
+  /* The arrow keeps its place while hidden, so sorting moves no column. The
+     header's aria-sort says the order, so the arrow is silent (/ ''). */
+  .list-sort::after {
+    content: '\2193';
+    content: '\2193' / '';
+    @apply opacity-0;
+  }
+
+  .list-sort:is(:hover, :focus-visible)::after {
+    @apply opacity-50;
+  }
+
+  [aria-sort] > .list-sort {
+    @apply text-white;
+  }
+
+  [aria-sort] > .list-sort::after {
+    @apply text-honey-300 opacity-100;
+  }
+
+  [aria-sort='ascending'] > .list-sort::after {
+    content: '\2191';
+    content: '\2191' / '';
+  }
+
+  .list-table tbody tr {
+    @apply flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-4 transition-colors hover:bg-white/[0.03] lg:table-row;
+  }
+
+  /* Below lg a row reads in three steps: the name, what matters now, and
+     last the status with the actions. This empty line parts the last two. */
+  .list-table tbody tr::after {
+    content: '';
+    @apply order-1 h-1 w-full lg:content-none;
+  }
+
+  .list-table tbody :is(.list-status, .list-actions) {
+    @apply max-lg:order-2;
+  }
+
+  /* What matters now: when it was made while it waits, its expiry until it
+     is used, then only the last thing that happened. The table has it all. */
+  .list-table tr:not([data-status='active'], [data-status='awaiting']) .list-made,
+  .list-table tr:not([data-status='active'], [data-status='awaiting'], [data-status='ready'], [data-status='expired']) .list-expiry,
+  .list-table tr[data-status='collected'] .list-submitted {
+    @apply max-lg:hidden;
+  }
+
+  .list-table tbody :is(th, td) {
+    @apply text-xs whitespace-nowrap tabular-nums lg:px-2 lg:py-1.5 lg:text-sm xl:px-3;
+  }
+
+  /* The name has a line of its own below lg; in the table it takes what the
+     other columns leave, and is cut there. */
+  .list-table tbody th {
+    @apply w-full text-sm font-medium text-white lg:max-w-0;
+  }
+
+  /* Two lines below lg; the delete dialog has the whole. */
+  .list-name {
+    @apply max-lg:line-clamp-2 max-lg:leading-5 max-lg:wrap-anywhere max-lg:whitespace-normal lg:block lg:truncate;
+  }
+
+  .list-table td[data-label]::before {
+    content: attr(data-label) ' ';
+    @apply text-slate-500 lg:content-none;
+  }
+
+  .list-table td[data-empty] {
+    @apply hidden text-slate-500 lg:table-cell;
+  }
+
+  .list-table .list-ip {
+    @apply max-w-48 truncate lg:max-w-32;
+  }
+
+  /* A column the table has room for only from xl up. */
+  .list-table :is(th, td).list-wide {
+    @apply lg:hidden xl:table-cell;
+  }
+
+  .list-table .status-badge {
+    @apply rounded-md px-2 py-0.5;
+  }
+
+  .list-kind {
+    @apply text-xs text-slate-500;
+  }
+
+  /* Their touch target reaches into the row's padding. */
+  .list-table .list-actions {
+    @apply max-lg:-my-1.5 max-lg:-mr-2.5 max-lg:ml-auto;
+  }
+
+  .list-actions > div {
+    @apply flex items-center justify-end gap-0.5 lg:gap-1.5;
+  }
+
+  .list-no-match {
+    @apply border-t border-white/[0.07] px-4 py-8 text-center text-sm text-slate-400;
+  }
+
+  .list-pagination {
+    @apply mt-3 flex items-center justify-between gap-3 text-xs text-slate-400;
+  }
+
+  .btn-row {
+    @apply inline-flex h-9 items-center justify-center rounded-md border border-white/10 px-3 text-xs font-medium whitespace-nowrap text-slate-200 transition-colors not-disabled:hover:border-white/25 not-disabled:hover:bg-white/5 not-disabled:hover:text-white disabled:cursor-not-allowed disabled:opacity-40 lg:h-7 lg:px-2.5;
+  }
+
+  .btn-row-primary {
+    @apply border-honey-400 bg-honey-400 text-hive-950 not-disabled:hover:border-honey-300 not-disabled:hover:bg-honey-300 not-disabled:hover:text-hive-950;
+  }
+
+  .btn-row-danger {
+    @apply border-transparent text-rose-400 lg:text-slate-400 not-disabled:hover:border-rose-500/40 not-disabled:hover:bg-rose-500/10 not-disabled:hover:text-rose-300;
+  }
+
+  .row-icon {
+    @apply h-5 w-5 lg:hidden;
+  }
+
+  .btn-row-icon {
+    @apply max-lg:h-10 max-lg:w-10 max-lg:border-transparent max-lg:px-0;
+  }
+
+  .btn-row-icon .btn-label {
+    @apply max-lg:sr-only;
+  }
+
+  .row-icon-copied,
+  .row-icon-failed,
+  [data-outcome] > .row-icon-copy {
+    @apply hidden;
+  }
+
+  [data-outcome='copied'] > .row-icon-copied {
+    @apply block text-emerald-300 lg:hidden;
+  }
+
+  [data-outcome='failed'] > .row-icon-failed {
+    @apply block text-rose-300 lg:hidden;
   }
 
   .alert-banner {

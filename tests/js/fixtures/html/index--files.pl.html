@@ -14,8 +14,7 @@
 </head>
 <body class="min-h-full">
     <!-- Ambient layers: warm light pooling at the top, drifting honeycomb lattice. -->
-    <div class="glow-field" aria-hidden="true"></div>
-    <div class="hex-veil" aria-hidden="true"></div>
+    
 
     <div class="relative z-10 flex min-h-screen flex-col">
         <div class="topline" aria-hidden="true"></div>
@@ -138,39 +137,39 @@
 
 
 
-        <main class="container-shell flex-1 py-10 sm:py-14">
+        <main class="container-shell flex-1 py-5 sm:py-6">
             
 
-<div class="mx-auto max-w-5xl space-y-6">
-    <header class="animate-fade-up">
+<div class="workspace space-y-4">
+    <header>
         
         <h1 class="sr-only">Bezpieczne przekazanie</h1>
 
         
         <div id="page-mode-rail" class="mode-rail" role="tablist" aria-label="Co chcesz zrobić?">
             <button id="send-mode-tab" type="button" role="tab" aria-selected="true" aria-controls="send-mode-panel" aria-labelledby="send-mode-label" aria-describedby="send-mode-hint" data-mode="send" class="mode-tab mode-tab-active">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M10 17a1 1 0 0 1-1-1V6.414L5.707 9.707a1 1 0 0 1-1.414-1.414l5-5a1 1 0 0 1 1.414 0l5 5a1 1 0 0 1-1.414 1.414L11 6.414V16a1 1 0 0 1-1 1Z" clip-rule="evenodd"/>
                 </svg>
-                <span class="min-w-0 text-left">
+                <span>
                     <span id="send-mode-label" class="block">Wyślij</span>
-                    <span id="send-mode-hint" class="mode-tab-hint">Wyślij plik lub notatkę</span>
+                    <span id="send-mode-hint" class="sr-only">Wyślij plik lub notatkę</span>
                 </span>
             </button>
             <button id="collect-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="collect-mode-panel" aria-labelledby="collect-mode-label" aria-describedby="collect-mode-hint" tabindex="-1" data-mode="collect" class="mode-tab">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M10 3a1 1 0 0 1 1 1v9.586l3.293-3.293a1 1 0 0 1 1.414 1.414l-5 5a1 1 0 0 1-1.414 0l-5-5a1 1 0 1 1 1.414-1.414L9 13.586V4a1 1 0 0 1 1-1Z" clip-rule="evenodd"/>
                 </svg>
-                <span class="min-w-0 text-left">
+                <span>
                     <span id="collect-mode-label" class="block">Odbierz</span>
-                    <span id="collect-mode-hint" class="mode-tab-hint">Poproś kogoś o plik lub notatkę</span>
+                    <span id="collect-mode-hint" class="sr-only">Poproś kogoś o plik lub notatkę</span>
                 </span>
             </button>
         </div>
     </header>
 
 
-<div id="send-mode-panel" role="tabpanel" aria-labelledby="send-mode-label" class="space-y-6">
+<div id="send-mode-panel" role="tabpanel" aria-labelledby="send-mode-label" class="space-y-4">
     
 <div class="view-rail" role="tablist" aria-label="Wyślij">
     
@@ -188,10 +187,10 @@
 </div>
 
 
-<div id="new-drop-panel" role="tabpanel" aria-labelledby="new-drop-tab" class="space-y-6">
+<div id="new-drop-panel" role="tabpanel" aria-labelledby="new-drop-tab" class="max-w-4xl space-y-4">
     <p class="max-w-2xl text-sm leading-relaxed text-slate-400">Treść i nazwa pliku są szyfrowane w twojej przeglądarce; twój dopisek – nie.</p>
 
-    <div class="surface-card animate-fade-up delay-1 p-6 sm:p-8">
+    <div class="surface-card p-6 sm:p-8">
         <span id="share-mode-label" class="field-label">Co wysyłasz?</span>
         <div class="tab-rail sm:inline-flex" role="tablist" aria-labelledby="share-mode-label">
             <button id="file-tab" type="button" role="tab" aria-selected="true" aria-controls="file-upload-section" class="share-tab share-tab-active">
@@ -356,297 +355,239 @@
 
 <div id="drop-list-panel" role="tabpanel" aria-labelledby="drop-list-tab" hidden>
     
-    <section class="surface-card p-6 sm:p-8" aria-labelledby="shared-files-heading">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 id="shared-files-heading" class="text-xl font-semibold tracking-tight text-white">Twoje przesyłki</h2>
-                <p class="mt-1 text-sm text-slate-400">Śledź każdą przesyłkę i kopiuj linki, nie odsłaniając dopisków.</p>
-            </div>
-            <span class="status-badge status-badge-slate">6 przesyłek</span>
-        </div>
+    
+    
+    <section aria-labelledby="shared-files-heading">
+        
+        <h2 id="shared-files-heading" class="sr-only">Twoje przesyłki</h2>
+        
+<div class="list-toolbar">
+    <input id="shared-files-search" type="search" class="field-compact list-search" aria-label="Szybkie wyszukiwanie" placeholder="Nazwa, dopisek lub status">
+    <select id="shared-files-status" class="field-compact" aria-label="Status">
+        <option value="">Wszystkie statusy</option>
+        
+        <option value="active">Aktywna</option>
+        
+        <option value="decrypted">Odszyfrowana</option>
+        
+        <option value="reported-failed">Zgłoszona jako nieudana</option>
+        
+        <option value="locked-out">Zablokowana</option>
+        
+        <option value="downloaded">Otwarta</option>
+        
+        <option value="expired">Wygasła</option>
+        
+    </select>
+    
+    <select id="shared-files-sort" class="field-compact lg:hidden" aria-label="Sortuj według">
+        
+        <option value="uploaded:desc" selected>Najnowsze wysłane</option>
+        
+        <option value="uploaded:asc">Najstarsze wysłane</option>
+        
+        <option value="downloaded:desc">Najnowsze otwarte</option>
+        
+        <option value="downloaded:asc">Najstarsze otwarte</option>
+        
+        <option value="expiry:asc">Najbliższy termin ważności</option>
+        
+        <option value="expiry:desc">Najdalszy termin ważności</option>
+        
+        <option value="name:asc">Nazwa (A–Z)</option>
+        
+        <option value="name:desc">Nazwa (Z–A)</option>
+        
+    </select>
+    <p id="shared-files-summary" class="list-summary" aria-live="polite"></p>
+</div>
 
-        <div class="mt-6 flex flex-col gap-4 border-t border-white/6 pt-6 lg:flex-row lg:items-end lg:justify-between">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <label class="block sm:w-72">
-                    <span class="field-label">Szybkie wyszukiwanie</span>
-                    <input id="shared-files-search" type="search" class="field-input py-2.5" placeholder="Nazwa, dopisek lub status">
-                </label>
-                <label class="block sm:w-56">
-                    <span class="field-label">Sortuj według</span>
-                    <select id="shared-files-sort" class="field-input py-2.5">
-                        <option value="uploaded:desc" selected>Najnowsze wysłane</option>
-                        <option value="downloaded:desc">Najnowsze otwarte</option>
-                        <option value="expiry:asc">Najbliższy termin ważności</option>
-                    </select>
-                </label>
-            </div>
-            <div id="shared-files-summary" class="text-sm text-slate-500"></div>
-        </div>
 
-        <div id="shared-files-list" class="mt-5 space-y-3" data-page-size="5" data-status-url="/api/user/files/status">
+        <div class="list-panel">
+        <table role="table" class="list-table" aria-labelledby="shared-files-heading">
+            <thead role="rowgroup">
+                <tr role="row">
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="name" data-sort-first="asc">Nazwa</button></th>
+
+                    <th role="columnheader" scope="col">Status</th>
+                    
+<th role="columnheader" scope="col" aria-sort="descending"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="uploaded" data-sort-first="desc">Wysłana</button></th>
+
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="expiry" data-sort-first="asc">Termin ważności</button></th>
+
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="shared-files" data-sort-field="downloaded" data-sort-first="desc">Otwarta</button></th>
+
+                    <th role="columnheader" scope="col">Adres IP</th>
+                    <th role="columnheader" scope="col"><span class="sr-only">Akcje</span></th>
+                </tr>
+            </thead>
             
             
+            <tbody id="shared-files-list" role="rowgroup" data-page-size="25" data-status-url="/api/user/files/status">
             
-            <article class="dashboard-item shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000006" data-file-id="00000000-0000-4000-8000-000000000006" data-search-base="notatka · 20:35 " data-uploaded-at="2025-01-06T20:35:00+00:00" data-expiry-at="" data-downloaded-at="" data-search-text="notatka · 20:35  active aktywna ">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="min-w-0 flex-1">
-                        <h3 id="shared-file-name-00000000-0000-4000-8000-000000000006" class="truncate text-base font-semibold text-white" title="Notatka · 20:35" data-timed-title="2025-01-06T20:35:00+00:00" data-title-kind="note">Notatka · 20:35</h3>
-                        <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Wysłana</dt>
-                                <dd class="tabular-nums"><time datetime="2025-01-06T20:35:00+00:00" title="2025-01-06 20:35:00 UTC" translate="no">2025-01-06 20:35:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Termin ważności</dt>
-                                <dd class="tabular-nums">Bez terminu</dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Otwarta</dt>
-                                <dd class="tabular-nums" data-file-downloaded-at>Brak</dd>
-                            </div>
-                            <div class="flex gap-1.5 break-all">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Adres IP</dt>
-                                <dd class="tabular-nums" data-file-downloaded-by>—</dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-                        <span data-file-status data-status="active" class="status-badge">Aktywna</span>
-                        <button type="button" class="copy-url btn-secondary px-4 py-2" data-url="http://localhost/view/00000000-0000-4000-8000-000000000006" aria-label="Skopiuj link: Notatka · 20:35">
-                            <span class="btn-label">
-                                <span class="copy-label">Skopiuj link</span>
-                                <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
-                            </span>
-                        </button>
-                        <form method="post" action="/delete/00000000-0000-4000-8000-000000000006" class="inline-block" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
-                            <input type="hidden" name="csrf_token" value="fixture-csrf-token">
-                            <button type="submit" class="btn-danger">Usuń</button>
-                        </form>
-                    </div>
-                </div>
-            </article>
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000006" data-file-id="00000000-0000-4000-8000-000000000006" data-name="Notatka · 20:35" data-status="active" data-search-base="notatka · 20:35 " data-uploaded-at="2025-01-06T20:35:00+00:00" data-expiry-at="" data-downloaded-at="" data-search-text="notatka · 20:35  active aktywna ">
+                <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000006" class="list-name" title="Notatka · 20:35" data-timed-title="2025-01-06T20:35:00+00:00" data-title-kind="note">Notatka · 20:35</span></th>
+                <td role="cell" class="list-status"><span data-file-status data-status="active" class="status-badge">Aktywna</span></td>
+                <td role="cell" class="list-made" data-label="Wysłana"><time datetime="2025-01-06T20:35:00+00:00" title="2025-01-06 20:35:00 UTC" translate="no">2025-01-06 20:35:00 UTC</time></td>
+                <td role="cell" class="list-expiry" data-label="Termin ważności" data-empty>Bez terminu</td>
+                <td role="cell" data-label="Otwarta" data-file-downloaded-at data-empty>Brak</td>
+                <td role="cell" data-label="Adres IP" class="list-ip" data-file-downloaded-by title="" data-empty>—</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="copy-url btn-row btn-row-icon" data-url="http://localhost/view/00000000-0000-4000-8000-000000000006" aria-label="Skopiuj link: Notatka · 20:35">
+                        <svg class="row-icon row-icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.2a2 2 0 0 0-.6-1.4l-3.2-3.2A2 2 0 0 0 14.8 2H10a2 2 0 0 0-2 2ZM16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg><svg class="row-icon row-icon-copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="row-icon row-icon-failed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                        <span class="btn-label">
+                            <span class="copy-label">Skopiuj link</span>
+                            <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
+                        </span>
+                    </button>
+                    <form method="post" action="/delete/00000000-0000-4000-8000-000000000006" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
+                        <input type="hidden" name="csrf_token" value="fixture-csrf-token">
+                        <button type="submit" class="btn-row btn-row-icon btn-row-danger"><svg class="row-icon row-icon-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg><span class="btn-label">Usuń</span></button>
+                    </form>
+                </div></td>
+            </tr>
             
-            <article class="dashboard-item shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000001" data-file-id="00000000-0000-4000-8000-000000000001" data-search-base="report.pdf report.pdf" data-uploaded-at="2025-01-05T11:00:00+00:00" data-expiry-at="2099-01-01T00:00:00+00:00" data-downloaded-at="" data-search-text="report.pdf report.pdf active aktywna ">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="min-w-0 flex-1">
-                        <h3 id="shared-file-name-00000000-0000-4000-8000-000000000001" class="truncate text-base font-semibold text-white" title="report.pdf" translate="no">report.pdf</h3>
-                        <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Wysłana</dt>
-                                <dd class="tabular-nums"><time datetime="2025-01-05T11:00:00+00:00" title="2025-01-05 11:00:00 UTC" translate="no">2025-01-05 11:00:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Termin ważności</dt>
-                                <dd class="tabular-nums"><time datetime="2099-01-01T00:00:00+00:00" title="2099-01-01 00:00:00 UTC" translate="no">2099-01-01 00:00:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Otwarta</dt>
-                                <dd class="tabular-nums" data-file-downloaded-at>Brak</dd>
-                            </div>
-                            <div class="flex gap-1.5 break-all">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Adres IP</dt>
-                                <dd class="tabular-nums" data-file-downloaded-by>—</dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-                        <span data-file-status data-status="active" class="status-badge">Aktywna</span>
-                        <button type="button" class="copy-url btn-secondary px-4 py-2" data-url="http://localhost/view/00000000-0000-4000-8000-000000000001" aria-label="Skopiuj link: report.pdf">
-                            <span class="btn-label">
-                                <span class="copy-label">Skopiuj link</span>
-                                <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
-                            </span>
-                        </button>
-                        <form method="post" action="/delete/00000000-0000-4000-8000-000000000001" class="inline-block" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
-                            <input type="hidden" name="csrf_token" value="fixture-csrf-token">
-                            <button type="submit" class="btn-danger">Usuń</button>
-                        </form>
-                    </div>
-                </div>
-            </article>
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000001" data-file-id="00000000-0000-4000-8000-000000000001" data-name="report.pdf" data-status="active" data-search-base="report.pdf report.pdf" data-uploaded-at="2025-01-05T11:00:00+00:00" data-expiry-at="2099-01-01T00:00:00+00:00" data-downloaded-at="" data-search-text="report.pdf report.pdf active aktywna ">
+                <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000001" class="list-name" title="report.pdf" translate="no">report.pdf</span></th>
+                <td role="cell" class="list-status"><span data-file-status data-status="active" class="status-badge">Aktywna</span></td>
+                <td role="cell" class="list-made" data-label="Wysłana"><time datetime="2025-01-05T11:00:00+00:00" title="2025-01-05 11:00:00 UTC" translate="no">2025-01-05 11:00:00 UTC</time></td>
+                <td role="cell" class="list-expiry" data-label="Termin ważności"><time datetime="2099-01-01T00:00:00+00:00" title="2099-01-01 00:00:00 UTC" translate="no">2099-01-01 00:00:00 UTC</time></td>
+                <td role="cell" data-label="Otwarta" data-file-downloaded-at data-empty>Brak</td>
+                <td role="cell" data-label="Adres IP" class="list-ip" data-file-downloaded-by title="" data-empty>—</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="copy-url btn-row btn-row-icon" data-url="http://localhost/view/00000000-0000-4000-8000-000000000001" aria-label="Skopiuj link: report.pdf">
+                        <svg class="row-icon row-icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.2a2 2 0 0 0-.6-1.4l-3.2-3.2A2 2 0 0 0 14.8 2H10a2 2 0 0 0-2 2ZM16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg><svg class="row-icon row-icon-copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="row-icon row-icon-failed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                        <span class="btn-label">
+                            <span class="copy-label">Skopiuj link</span>
+                            <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
+                        </span>
+                    </button>
+                    <form method="post" action="/delete/00000000-0000-4000-8000-000000000001" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
+                        <input type="hidden" name="csrf_token" value="fixture-csrf-token">
+                        <button type="submit" class="btn-row btn-row-icon btn-row-danger"><svg class="row-icon row-icon-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg><span class="btn-label">Usuń</span></button>
+                    </form>
+                </div></td>
+            </tr>
             
-            <article class="dashboard-item shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000002" data-file-id="00000000-0000-4000-8000-000000000002" data-search-base="for the auditor for the auditor" data-uploaded-at="2025-01-04T11:00:00+00:00" data-expiry-at="" data-downloaded-at="" data-search-text="for the auditor for the auditor active aktywna ">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="min-w-0 flex-1">
-                        <h3 id="shared-file-name-00000000-0000-4000-8000-000000000002" class="truncate text-base font-semibold text-white" title="For the auditor" translate="no">For the auditor</h3>
-                        <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Wysłana</dt>
-                                <dd class="tabular-nums"><time datetime="2025-01-04T11:00:00+00:00" title="2025-01-04 11:00:00 UTC" translate="no">2025-01-04 11:00:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Termin ważności</dt>
-                                <dd class="tabular-nums">Bez terminu</dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Otwarta</dt>
-                                <dd class="tabular-nums" data-file-downloaded-at>Brak</dd>
-                            </div>
-                            <div class="flex gap-1.5 break-all">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Adres IP</dt>
-                                <dd class="tabular-nums" data-file-downloaded-by>—</dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-                        <span data-file-status data-status="active" class="status-badge">Aktywna</span>
-                        <button type="button" class="copy-url btn-secondary px-4 py-2" data-url="http://localhost/view/00000000-0000-4000-8000-000000000002" aria-label="Skopiuj link: For the auditor">
-                            <span class="btn-label">
-                                <span class="copy-label">Skopiuj link</span>
-                                <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
-                            </span>
-                        </button>
-                        <form method="post" action="/delete/00000000-0000-4000-8000-000000000002" class="inline-block" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
-                            <input type="hidden" name="csrf_token" value="fixture-csrf-token">
-                            <button type="submit" class="btn-danger">Usuń</button>
-                        </form>
-                    </div>
-                </div>
-            </article>
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000002" data-file-id="00000000-0000-4000-8000-000000000002" data-name="For the auditor" data-status="active" data-search-base="for the auditor for the auditor" data-uploaded-at="2025-01-04T11:00:00+00:00" data-expiry-at="" data-downloaded-at="" data-search-text="for the auditor for the auditor active aktywna ">
+                <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000002" class="list-name" title="For the auditor" translate="no">For the auditor</span></th>
+                <td role="cell" class="list-status"><span data-file-status data-status="active" class="status-badge">Aktywna</span></td>
+                <td role="cell" class="list-made" data-label="Wysłana"><time datetime="2025-01-04T11:00:00+00:00" title="2025-01-04 11:00:00 UTC" translate="no">2025-01-04 11:00:00 UTC</time></td>
+                <td role="cell" class="list-expiry" data-label="Termin ważności" data-empty>Bez terminu</td>
+                <td role="cell" data-label="Otwarta" data-file-downloaded-at data-empty>Brak</td>
+                <td role="cell" data-label="Adres IP" class="list-ip" data-file-downloaded-by title="" data-empty>—</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="copy-url btn-row btn-row-icon" data-url="http://localhost/view/00000000-0000-4000-8000-000000000002" aria-label="Skopiuj link: For the auditor">
+                        <svg class="row-icon row-icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.2a2 2 0 0 0-.6-1.4l-3.2-3.2A2 2 0 0 0 14.8 2H10a2 2 0 0 0-2 2ZM16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg><svg class="row-icon row-icon-copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="row-icon row-icon-failed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                        <span class="btn-label">
+                            <span class="copy-label">Skopiuj link</span>
+                            <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
+                        </span>
+                    </button>
+                    <form method="post" action="/delete/00000000-0000-4000-8000-000000000002" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
+                        <input type="hidden" name="csrf_token" value="fixture-csrf-token">
+                        <button type="submit" class="btn-row btn-row-icon btn-row-danger"><svg class="row-icon row-icon-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg><span class="btn-label">Usuń</span></button>
+                    </form>
+                </div></td>
+            </tr>
             
-            <article class="dashboard-item shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000003" data-file-id="00000000-0000-4000-8000-000000000003" data-search-base="photo.png photo.png" data-uploaded-at="2025-01-03T11:00:00+00:00" data-expiry-at="" data-downloaded-at="2025-01-06T08:30:00+00:00" data-search-text="photo.png photo.png active odszyfrowana 203.0.113.7">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="min-w-0 flex-1">
-                        <h3 id="shared-file-name-00000000-0000-4000-8000-000000000003" class="truncate text-base font-semibold text-white" title="photo.png" translate="no">photo.png</h3>
-                        <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Wysłana</dt>
-                                <dd class="tabular-nums"><time datetime="2025-01-03T11:00:00+00:00" title="2025-01-03 11:00:00 UTC" translate="no">2025-01-03 11:00:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Termin ważności</dt>
-                                <dd class="tabular-nums">Bez terminu</dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Otwarta</dt>
-                                <dd class="tabular-nums" data-file-downloaded-at><time datetime="2025-01-06T08:30:00+00:00" title="2025-01-06 08:30:00 UTC" translate="no">2025-01-06 08:30:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5 break-all">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Adres IP</dt>
-                                <dd class="tabular-nums" data-file-downloaded-by>203.0.113.7</dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-                        <span data-file-status data-status="decrypted" class="status-badge">Odszyfrowana</span>
-                        <button type="button" class="copy-url btn-secondary px-4 py-2" data-url="http://localhost/view/00000000-0000-4000-8000-000000000003" aria-label="Skopiuj link: photo.png" hidden>
-                            <span class="btn-label">
-                                <span class="copy-label">Skopiuj link</span>
-                                <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
-                            </span>
-                        </button>
-                        <form method="post" action="/delete/00000000-0000-4000-8000-000000000003" class="inline-block" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
-                            <input type="hidden" name="csrf_token" value="fixture-csrf-token">
-                            <button type="submit" class="btn-danger">Usuń</button>
-                        </form>
-                    </div>
-                </div>
-            </article>
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000003" data-file-id="00000000-0000-4000-8000-000000000003" data-name="photo.png" data-status="decrypted" data-search-base="photo.png photo.png" data-uploaded-at="2025-01-03T11:00:00+00:00" data-expiry-at="" data-downloaded-at="2025-01-06T08:30:00+00:00" data-search-text="photo.png photo.png active odszyfrowana 203.0.113.7">
+                <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000003" class="list-name" title="photo.png" translate="no">photo.png</span></th>
+                <td role="cell" class="list-status"><span data-file-status data-status="decrypted" class="status-badge">Odszyfrowana</span></td>
+                <td role="cell" class="list-made" data-label="Wysłana"><time datetime="2025-01-03T11:00:00+00:00" title="2025-01-03 11:00:00 UTC" translate="no">2025-01-03 11:00:00 UTC</time></td>
+                <td role="cell" class="list-expiry" data-label="Termin ważności" data-empty>Bez terminu</td>
+                <td role="cell" data-label="Otwarta" data-file-downloaded-at><time datetime="2025-01-06T08:30:00+00:00" title="2025-01-06 08:30:00 UTC" translate="no">2025-01-06 08:30:00 UTC</time></td>
+                <td role="cell" data-label="Adres IP" class="list-ip" data-file-downloaded-by title="203.0.113.7">203.0.113.7</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="copy-url btn-row btn-row-icon" data-url="http://localhost/view/00000000-0000-4000-8000-000000000003" aria-label="Skopiuj link: photo.png" hidden>
+                        <svg class="row-icon row-icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.2a2 2 0 0 0-.6-1.4l-3.2-3.2A2 2 0 0 0 14.8 2H10a2 2 0 0 0-2 2ZM16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg><svg class="row-icon row-icon-copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="row-icon row-icon-failed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                        <span class="btn-label">
+                            <span class="copy-label">Skopiuj link</span>
+                            <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
+                        </span>
+                    </button>
+                    <form method="post" action="/delete/00000000-0000-4000-8000-000000000003" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
+                        <input type="hidden" name="csrf_token" value="fixture-csrf-token">
+                        <button type="submit" class="btn-row btn-row-icon btn-row-danger"><svg class="row-icon row-icon-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg><span class="btn-label">Usuń</span></button>
+                    </form>
+                </div></td>
+            </tr>
             
-            <article class="dashboard-item shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000004" data-file-id="00000000-0000-4000-8000-000000000004" data-search-base="old.txt old.txt" data-uploaded-at="2025-01-02T11:00:00+00:00" data-expiry-at="2000-01-01T00:00:00+00:00" data-downloaded-at="" data-search-text="old.txt old.txt expired wygasła ">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="min-w-0 flex-1">
-                        <h3 id="shared-file-name-00000000-0000-4000-8000-000000000004" class="truncate text-base font-semibold text-white" title="old.txt" translate="no">old.txt</h3>
-                        <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Wysłana</dt>
-                                <dd class="tabular-nums"><time datetime="2025-01-02T11:00:00+00:00" title="2025-01-02 11:00:00 UTC" translate="no">2025-01-02 11:00:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Termin ważności</dt>
-                                <dd class="tabular-nums"><time datetime="2000-01-01T00:00:00+00:00" title="2000-01-01 00:00:00 UTC" translate="no">2000-01-01 00:00:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Otwarta</dt>
-                                <dd class="tabular-nums" data-file-downloaded-at>Brak</dd>
-                            </div>
-                            <div class="flex gap-1.5 break-all">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Adres IP</dt>
-                                <dd class="tabular-nums" data-file-downloaded-by>—</dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-                        <span data-file-status data-status="expired" class="status-badge">Wygasła</span>
-                        <button type="button" class="copy-url btn-secondary px-4 py-2" data-url="http://localhost/view/00000000-0000-4000-8000-000000000004" aria-label="Skopiuj link: old.txt" hidden>
-                            <span class="btn-label">
-                                <span class="copy-label">Skopiuj link</span>
-                                <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
-                            </span>
-                        </button>
-                        <form method="post" action="/delete/00000000-0000-4000-8000-000000000004" class="inline-block" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
-                            <input type="hidden" name="csrf_token" value="fixture-csrf-token">
-                            <button type="submit" class="btn-danger">Usuń</button>
-                        </form>
-                    </div>
-                </div>
-            </article>
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000004" data-file-id="00000000-0000-4000-8000-000000000004" data-name="old.txt" data-status="expired" data-search-base="old.txt old.txt" data-uploaded-at="2025-01-02T11:00:00+00:00" data-expiry-at="2000-01-01T00:00:00+00:00" data-downloaded-at="" data-search-text="old.txt old.txt expired wygasła ">
+                <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000004" class="list-name" title="old.txt" translate="no">old.txt</span></th>
+                <td role="cell" class="list-status"><span data-file-status data-status="expired" class="status-badge">Wygasła</span></td>
+                <td role="cell" class="list-made" data-label="Wysłana"><time datetime="2025-01-02T11:00:00+00:00" title="2025-01-02 11:00:00 UTC" translate="no">2025-01-02 11:00:00 UTC</time></td>
+                <td role="cell" class="list-expiry" data-label="Termin ważności"><time datetime="2000-01-01T00:00:00+00:00" title="2000-01-01 00:00:00 UTC" translate="no">2000-01-01 00:00:00 UTC</time></td>
+                <td role="cell" data-label="Otwarta" data-file-downloaded-at data-empty>Brak</td>
+                <td role="cell" data-label="Adres IP" class="list-ip" data-file-downloaded-by title="" data-empty>—</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="copy-url btn-row btn-row-icon" data-url="http://localhost/view/00000000-0000-4000-8000-000000000004" aria-label="Skopiuj link: old.txt" hidden>
+                        <svg class="row-icon row-icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.2a2 2 0 0 0-.6-1.4l-3.2-3.2A2 2 0 0 0 14.8 2H10a2 2 0 0 0-2 2ZM16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg><svg class="row-icon row-icon-copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="row-icon row-icon-failed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                        <span class="btn-label">
+                            <span class="copy-label">Skopiuj link</span>
+                            <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
+                        </span>
+                    </button>
+                    <form method="post" action="/delete/00000000-0000-4000-8000-000000000004" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
+                        <input type="hidden" name="csrf_token" value="fixture-csrf-token">
+                        <button type="submit" class="btn-row btn-row-icon btn-row-danger"><svg class="row-icon row-icon-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg><span class="btn-label">Usuń</span></button>
+                    </form>
+                </div></td>
+            </tr>
             
-            <article class="dashboard-item shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000007" data-file-id="00000000-0000-4000-8000-000000000007" data-search-base="plik · 11:00 " data-uploaded-at="2025-01-01T11:00:00+00:00" data-expiry-at="" data-downloaded-at="2025-01-05T07:00:00+00:00" data-search-text="plik · 11:00  active zablokowana 203.0.113.9">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="min-w-0 flex-1">
-                        <h3 id="shared-file-name-00000000-0000-4000-8000-000000000007" class="truncate text-base font-semibold text-white" title="Plik · 11:00" data-timed-title="2025-01-01T11:00:00+00:00" data-title-kind="file">Plik · 11:00</h3>
-                        <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Wysłana</dt>
-                                <dd class="tabular-nums"><time datetime="2025-01-01T11:00:00+00:00" title="2025-01-01 11:00:00 UTC" translate="no">2025-01-01 11:00:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Termin ważności</dt>
-                                <dd class="tabular-nums">Bez terminu</dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Otwarta</dt>
-                                <dd class="tabular-nums" data-file-downloaded-at><time datetime="2025-01-05T07:00:00+00:00" title="2025-01-05 07:00:00 UTC" translate="no">2025-01-05 07:00:00 UTC</time></dd>
-                            </div>
-                            <div class="flex gap-1.5 break-all">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">Adres IP</dt>
-                                <dd class="tabular-nums" data-file-downloaded-by>203.0.113.9</dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-                        <span data-file-status data-status="locked-out" class="status-badge">Zablokowana</span>
-                        <button type="button" class="copy-url btn-secondary px-4 py-2" data-url="http://localhost/view/00000000-0000-4000-8000-000000000007" aria-label="Skopiuj link: Plik · 11:00" hidden>
-                            <span class="btn-label">
-                                <span class="copy-label">Skopiuj link</span>
-                                <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
-                            </span>
-                        </button>
-                        <form method="post" action="/delete/00000000-0000-4000-8000-000000000007" class="inline-block" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
-                            <input type="hidden" name="csrf_token" value="fixture-csrf-token">
-                            <button type="submit" class="btn-danger">Usuń</button>
-                        </form>
-                    </div>
-                </div>
-            </article>
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-00000000-0000-4000-8000-000000000007" data-file-id="00000000-0000-4000-8000-000000000007" data-name="Plik · 11:00" data-status="locked-out" data-search-base="plik · 11:00 " data-uploaded-at="2025-01-01T11:00:00+00:00" data-expiry-at="" data-downloaded-at="2025-01-05T07:00:00+00:00" data-search-text="plik · 11:00  active zablokowana 203.0.113.9">
+                <th role="rowheader" scope="row"><span id="shared-file-name-00000000-0000-4000-8000-000000000007" class="list-name" title="Plik · 11:00" data-timed-title="2025-01-01T11:00:00+00:00" data-title-kind="file">Plik · 11:00</span></th>
+                <td role="cell" class="list-status"><span data-file-status data-status="locked-out" class="status-badge">Zablokowana</span></td>
+                <td role="cell" class="list-made" data-label="Wysłana"><time datetime="2025-01-01T11:00:00+00:00" title="2025-01-01 11:00:00 UTC" translate="no">2025-01-01 11:00:00 UTC</time></td>
+                <td role="cell" class="list-expiry" data-label="Termin ważności" data-empty>Bez terminu</td>
+                <td role="cell" data-label="Otwarta" data-file-downloaded-at><time datetime="2025-01-05T07:00:00+00:00" title="2025-01-05 07:00:00 UTC" translate="no">2025-01-05 07:00:00 UTC</time></td>
+                <td role="cell" data-label="Adres IP" class="list-ip" data-file-downloaded-by title="203.0.113.9">203.0.113.9</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="copy-url btn-row btn-row-icon" data-url="http://localhost/view/00000000-0000-4000-8000-000000000007" aria-label="Skopiuj link: Plik · 11:00" hidden>
+                        <svg class="row-icon row-icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.2a2 2 0 0 0-.6-1.4l-3.2-3.2A2 2 0 0 0 14.8 2H10a2 2 0 0 0-2 2ZM16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/></svg><svg class="row-icon row-icon-copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="row-icon row-icon-failed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                        <span class="btn-label">
+                            <span class="copy-label">Skopiuj link</span>
+                            <span class="btn-label-sizer" data-label="Skopiuj link" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Skopiowano!" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="Błąd" aria-hidden="true"></span>
+                        </span>
+                    </button>
+                    <form method="post" action="/delete/00000000-0000-4000-8000-000000000007" data-confirm-message="Usunąć tę przesyłkę?" data-confirm-action="Usuń">
+                        <input type="hidden" name="csrf_token" value="fixture-csrf-token">
+                        <button type="submit" class="btn-row btn-row-icon btn-row-danger"><svg class="row-icon row-icon-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg><span class="btn-label">Usuń</span></button>
+                    </form>
+                </div></td>
+            </tr>
             
+            </tbody>
+        </table>
+        <p id="shared-files-empty-state" class="list-no-match" hidden>Żadna przesyłka nie pasuje do wyszukiwania.</p>
         </div>
 
         <p id="copy-status" class="sr-only" role="status" aria-label="Schowek"></p>
-
-        <p id="shared-files-empty-state" class="mt-4 hidden rounded-2xl border border-white/6 bg-white/2 px-5 py-6 text-center text-sm text-slate-500">Żadna przesyłka nie pasuje do wyszukiwania.</p>
-
         
-        <div id="shared-files-pagination" hidden class="mt-6 flex flex-col gap-3 border-t border-white/6 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <span id="shared-files-page" class="text-sm font-medium text-slate-500"></span>
-            <div class="flex gap-2">
-                <button id="shared-files-prev" type="button" class="btn-secondary px-4 py-2 disabled:pointer-events-none disabled:opacity-40">Poprzednia</button>
-                <button id="shared-files-next" type="button" class="btn-secondary px-4 py-2 disabled:pointer-events-none disabled:opacity-40">Następna</button>
-            </div>
-        </div>
+
+<div id="shared-files-pagination" hidden class="list-pagination">
+    <span id="shared-files-page" class="tabular-nums"></span>
+    <div class="flex gap-2">
+        <button id="shared-files-prev" type="button" class="btn-row">Poprzednia</button>
+        <button id="shared-files-next" type="button" class="btn-row">Następna</button>
+    </div>
+</div>
+
     </section>
     
 </div>
@@ -654,7 +595,7 @@
 
 
 
-<div id="collect-mode-panel" role="tabpanel" aria-labelledby="collect-mode-label" class="space-y-6" hidden>
+<div id="collect-mode-panel" role="tabpanel" aria-labelledby="collect-mode-label" class="space-y-4" hidden>
     
 <div class="view-rail" role="tablist" aria-label="Odbierz">
     
@@ -672,7 +613,7 @@
 </div>
 
 
-<div id="new-dropzone-panel" role="tabpanel" aria-labelledby="new-dropzone-tab" class="space-y-6" hidden>
+<div id="new-dropzone-panel" role="tabpanel" aria-labelledby="new-dropzone-tab" class="max-w-4xl space-y-4" hidden>
     <p class="max-w-2xl text-sm leading-relaxed text-slate-400">Poproś o plik lub notatkę jednorazowym linkiem do skrytki; zgłoszenie jest szyfrowane w przeglądarce odpowiadającego, twój dopisek – nie.</p>
 
     <section class="surface-card p-6 sm:p-8" aria-labelledby="dz-create-heading">
@@ -745,15 +686,120 @@
 
 
 <div id="dropzone-list-panel" role="tabpanel" aria-labelledby="dropzone-list-tab" hidden>
-    <section class="surface-card p-6 sm:p-8" aria-labelledby="dz-list-heading">
-        <h2 id="dz-list-heading" class="text-xl font-semibold tracking-tight text-white">Twoje skrytki</h2>
+    <section aria-labelledby="dz-list-heading">
         
-        <p id="dz-list-error" class="file-error mt-2" role="alert"></p>
-        <ul id="dz-list" class="mt-6 divide-y divide-white/6"></ul>
+        <h2 id="dz-list-heading" class="sr-only">Twoje skrytki</h2>
         
-        <div id="dz-empty" class="mt-2 text-center" hidden>
+        <p id="dz-list-error" class="file-error mb-3" role="alert"></p>
+        <div id="dz-filled" hidden>
+        
+<div class="list-toolbar">
+    <input id="dropzones-search" type="search" class="field-compact list-search" aria-label="Szybkie wyszukiwanie" placeholder="Dopisek lub status">
+    <select id="dropzones-status" class="field-compact" aria-label="Status">
+        <option value="">Wszystkie statusy</option>
+        
+        <option value="awaiting">Oczekuje na zgłoszenie</option>
+        
+        <option value="ready">Zgłoszenie gotowe</option>
+        
+        <option value="collected">Odebrano</option>
+        
+        <option value="locked">Zablokowana</option>
+        
+        <option value="expired">Wygasła</option>
+        
+    </select>
+    
+    <select id="dropzones-sort" class="field-compact lg:hidden" aria-label="Sortuj według">
+        
+        <option value="created:desc" selected>Najnowsze utworzone</option>
+        
+        <option value="created:asc">Najstarsze utworzone</option>
+        
+        <option value="submitted:desc">Najnowsze zgłoszenia</option>
+        
+        <option value="submitted:asc">Najstarsze zgłoszenia</option>
+        
+        <option value="collected:desc">Najnowsze odebrane</option>
+        
+        <option value="collected:asc">Najstarsze odebrane</option>
+        
+        <option value="expiry:asc">Najbliższy termin ważności</option>
+        
+        <option value="expiry:desc">Najdalszy termin ważności</option>
+        
+        <option value="name:asc">Nazwa (A–Z)</option>
+        
+        <option value="name:desc">Nazwa (Z–A)</option>
+        
+    </select>
+    <p id="dropzones-summary" class="list-summary" aria-live="polite"></p>
+</div>
+
+
+        <div class="list-panel">
+        <table role="table" class="list-table" aria-labelledby="dz-list-heading">
+            <thead role="rowgroup">
+                <tr role="row">
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="name" data-sort-first="asc">Nazwa</button></th>
+
+                    <th role="columnheader" scope="col">Status</th>
+                    
+                    
+<th role="columnheader" scope="col" aria-sort="descending"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="created" data-sort-first="desc">Utworzono</button></th>
+
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="expiry" data-sort-first="asc">Termin ważności</button></th>
+
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="submitted" data-sort-first="desc">Złożono</button></th>
+
+                    
+<th role="columnheader" scope="col" class="list-wide"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="collected" data-sort-first="desc">Odebrano</button></th>
+
+                    <th role="columnheader" scope="col">Adres IP</th>
+                    <th role="columnheader" scope="col"><span class="sr-only">Akcje</span></th>
+                </tr>
+            </thead>
+            <tbody id="dropzones-list" role="rowgroup" data-page-size="25"></tbody>
+        </table>
+        <p id="dropzones-empty-state" class="list-no-match" hidden>Żadna skrytka nie pasuje do wyszukiwania.</p>
+        </div>
+        
+
+<div id="dropzones-pagination" hidden class="list-pagination">
+    <span id="dropzones-page" class="tabular-nums"></span>
+    <div class="flex gap-2">
+        <button id="dropzones-prev" type="button" class="btn-row">Poprzednia</button>
+        <button id="dropzones-next" type="button" class="btn-row">Następna</button>
+    </div>
+</div>
+
+        <p id="dz-link-note" class="field-help">Link do skrytki widać tylko raz, przy jej tworzeniu. Jeśli już go nie masz, usuń skrytkę i utwórz nową.</p>
+        </div>
+
+        
+        <template id="dropzone-row-template"><table><tbody>
+            <tr role="row">
+                <th role="rowheader" scope="row"><span data-zone-name class="list-name" translate="no"></span></th>
+                <td role="cell" class="list-status"><span data-zone-status class="status-badge"></span> <span data-zone-kind class="list-kind"></span></td>
+                <td role="cell" class="list-made" data-label="Utworzono" data-zone-time="created_at" data-empty>—</td>
+                <td role="cell" class="list-expiry" data-label="Termin ważności" data-zone-time="expiry_at" data-empty>Bez terminu</td>
+                <td role="cell" class="list-submitted" data-label="Złożono" data-zone-time="link_consumed_at" data-empty>Brak</td>
+                <td role="cell" data-label="Odebrano" class="list-wide" data-zone-time="collected_at" data-empty>Brak</td>
+                <td role="cell" data-label="Adres IP" class="list-ip" data-zone-from data-empty>—</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="btn-row btn-row-primary" data-zone-collect hidden>Odbierz</button>
+                    <button type="button" class="btn-row btn-row-icon btn-row-danger" data-zone-delete><svg class="row-icon row-icon-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg><span class="btn-label">Usuń</span></button>
+                </div></td>
+            </tr>
+        </tbody></table></template>
+
+        
+        <div id="dz-empty" class="list-panel px-6 py-10 text-center" hidden>
             <p class="text-sm text-slate-400">Nie masz jeszcze skrytek.</p>
-            <a href="/dropzones/new" data-view-link="new_dropzone" class="btn-primary mt-6 inline-flex">Nowa skrytka</a>
+            <a href="/dropzones/new" data-view-link="new_dropzone" class="btn-primary mt-4 inline-flex">Nowa skrytka</a>
         </div>
     </section>
 </div>
@@ -765,15 +811,19 @@
 <script id="upload-endpoints-json" type="application/json">{"uploadBeginUrl": "/upload/begin", "uploadUrl": "/upload"}</script>
 <script id="dropzones-json" type="application/json">{"endpoints": {"actionBase": "/dropzones/", "createUrl": "/api/dropzones", "listUrl": "/api/dropzones", "respondBase": "http://localhost/dropzone/", "zoneBase": "/api/dropzones/"}, "zones": [{"attempts_remaining": 3, "collected_at": null, "created_at": "2025-01-05T11:00:00.000000+00:00", "expiry_at": null, "id": "00000000-0000-4000-8000-0000000000d1", "link_consumed_at": null, "memo": "Tax documents", "salt": "11111111111111111111111111111111", "status": "active", "submission_type": null, "submitted_by_ip": null}]}</script>
 
-<dialog id="confirm-dialog" class="confirm-dialog" role="alertdialog" aria-labelledby="confirm-dialog-question">
+<dialog id="confirm-dialog" class="confirm-dialog" role="alertdialog" aria-labelledby="confirm-dialog-question" aria-describedby="confirm-dialog-subject">
     <p id="confirm-dialog-question" class="confirm-dialog-question text-sm leading-6 text-slate-200"></p>
+    <div id="confirm-dialog-subject" class="confirm-dialog-subject" translate="no" hidden>
+        <p class="confirm-dialog-name"></p>
+        <p class="confirm-dialog-detail"></p>
+    </div>
     <div class="mt-6 flex flex-wrap justify-end gap-3">
         <button type="button" class="confirm-dialog-cancel btn-secondary px-4 py-2" autofocus>Anuluj</button>
         <button type="button" class="confirm-dialog-action btn-danger"></button>
     </div>
 </dialog>
 
-<script id="page-strings-json" type="application/json">{"clipboard-feedback": {"announcements": {"dropLink": {"copied": "Skopiowano do schowka link do przesy\u0142ki.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano linku do przesy\u0142ki."}, "link": {"copied": "Skopiowano link do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano linku."}, "oneClickLink": {"copied": "Skopiowano link z\u00a0has\u0142em do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano linku z\u00a0has\u0142em."}, "password": {"copied": "Skopiowano has\u0142o do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano has\u0142a."}, "text": {"copied": "Skopiowano tekst do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano tekstu."}, "token": {"copied": "Skopiowano token do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano tokenu."}}, "copied": "Skopiowano!", "failed": "B\u0142\u0105d"}, "composer": {"chooseFile": "Wybierz plik do wys\u0142ania.", "expiryZone": "W\u00a0twojej strefie czasowej (%(zone)s).", "refusals": {"account_email_invalid": "Adres e-mail ustawiony na koncie jest nieprawid\u0142owy.", "account_email_missing": "Zanim w\u0142\u0105czysz powiadomienia o\u00a0otwarciu, ustaw adres e-mail konta.", "csrf_failed": "Sesja wygas\u0142a. Od\u015bwie\u017c stron\u0119 i\u00a0spr\u00f3buj ponownie.", "file_too_large": "Przesy\u0142ka jest za du\u017ca, \u017ceby j\u0105 wys\u0142a\u0107.", "handshake_refused": "Serwer nie przyj\u0105\u0142 przesy\u0142ki. Spr\u00f3buj ponownie.", "invalid_expiry": "Wybierz poprawny termin wa\u017cno\u015bci.", "login_required": "Sesja wygas\u0142a. Zaloguj si\u0119 ponownie, aby wys\u0142a\u0107 przesy\u0142k\u0119.", "notification_email_mismatch": "Powiadomienia o\u00a0otwarciu mo\u017cna wysy\u0142a\u0107 tylko na adres e-mail ustawiony na koncie.", "notifications_unconfigured": "Powiadomienia o\u00a0otwarciu nie s\u0105 skonfigurowane na tym serwerze.", "rate_limited": "Zbyt wiele \u017c\u0105da\u0144. Spr\u00f3buj ponownie p\u00f3\u017aniej.", "reply_unreadable": "Przesy\u0142ka mog\u0142a zosta\u0107 wys\u0142ana, ale nie uda\u0142o si\u0119 odczyta\u0107 odpowiedzi serwera.", "send_failed": "Nie uda\u0142o si\u0119 wys\u0142a\u0107 przesy\u0142ki. Spr\u00f3buj ponownie.", "type_not_allowed": "Ten typ pliku jest niedozwolony."}, "sendFile": "Wy\u015blij plik", "sendNote": "Wy\u015blij notatk\u0119", "unreachable": "B\u0142\u0105d sieci podczas wysy\u0142ania przesy\u0142ki. Spr\u00f3buj ponownie.", "writeNote": "Napisz notatk\u0119, kt\u00f3r\u0105 chcesz wys\u0142a\u0107."}, "dropzones": {"attemptsRemaining": {"few": "Nieprawid\u0142owe has\u0142o. Zosta\u0142y %(count)s pr\u00f3by.", "many": "Nieprawid\u0142owe has\u0142o. Zosta\u0142o %(count)s pr\u00f3b.", "one": "Nieprawid\u0142owe has\u0142o. Zosta\u0142a %(count)s pr\u00f3ba.", "other": "Nieprawid\u0142owe has\u0142o. Zosta\u0142o %(count)s pr\u00f3b."}, "awaiting": "Oczekuje na zg\u0142oszenie", "collect": "Odbierz", "collected": "Odebrano", "collecting": "Odbieranie\u2026", "confirmDelete": "Usun\u0105\u0107 t\u0119 skrytk\u0119?", "copied": "Skopiowano.", "copyLink": "Skopiuj link do skrytki", "create": "Utw\u00f3rz skrytk\u0119", "created": "Skrytka utworzona \u2014 skopiuj teraz link do niej, bo ju\u017c si\u0119 nie wy\u015bwietli. Link sam niesie sekret, wi\u0119c serwer nie potrafi go odtworzy\u0107.", "creating": "Tworzenie\u2026", "deleteZone": "Usu\u0144", "enterPassword": "Wpisz has\u0142o do skrytki", "expired": "Wygas\u0142a", "fileKind": "plik", "linkLost": "Nie masz ju\u017c linku? Ta skrytka si\u0119 nie przyda \u2013 usu\u0144 j\u0105 i\u00a0utw\u00f3rz now\u0105.", "locked": "Zablokowana", "metaCollected": "Odebrano", "metaCreated": "Utworzono", "metaExpiry": "Termin wa\u017cno\u015bci", "metaFrom": "Adres IP", "metaSubmitted": "Z\u0142o\u017cono", "noExpiry": "Bez terminu", "notYet": "Brak", "noteKind": "notatka", "ready": "Zg\u0142oszenie gotowe", "refusals": {"collected": "To zg\u0142oszenie ju\u017c odebrano.", "create_failed": "Nie uda\u0142o si\u0119 utworzy\u0107 skrytki. Spr\u00f3buj ponownie.", "csrf_failed": "Sesja wygas\u0142a. Zaloguj si\u0119 ponownie, aby zarz\u0105dza\u0107 skrytkami.", "download_failed": "Nie uda\u0142o si\u0119 pobra\u0107 zg\u0142oszenia.", "expired": "Ta skrytka wygas\u0142a.", "incorrect": "Nieprawid\u0142owe has\u0142o.", "invalid_dropzone": "Nie uda\u0142o si\u0119 utworzy\u0107 skrytki. Spr\u00f3buj ponownie.", "invalid_expiry": "Wybierz poprawny termin wa\u017cno\u015bci.", "login_required": "Sesja wygas\u0142a. Zaloguj si\u0119 ponownie, aby zarz\u0105dza\u0107 skrytkami.", "no_submission": "Do tej skrytki nic jeszcze nie z\u0142o\u017cono.", "rate_limited": "Zbyt wiele pr\u00f3b w\u00a0kr\u00f3tkim czasie \u2013 odczekaj chwil\u0119 i\u00a0spr\u00f3buj ponownie.", "release_failed": "Nieprawid\u0142owe has\u0142o."}, "throttled": "Zbyt wiele pr\u00f3b w\u00a0kr\u00f3tkim czasie \u2013 odczekaj chwil\u0119 i\u00a0spr\u00f3buj ponownie.", "unreachable": "Nie uda\u0142o si\u0119 po\u0142\u0105czy\u0107 z\u00a0serwerem \u2013 sprawd\u017a po\u0142\u0105czenie i\u00a0spr\u00f3buj ponownie."}, "password-gate": {"hide": "Ukryj", "levels": {"fair": "Wystarczaj\u0105ce", "strong": "Silne", "weak": "S\u0142abe"}, "messages": {"common": "To jedno z\u00a0najcz\u0119\u015bciej \u0142amanych hase\u0142.", "fair": "Wystarczaj\u0105ce (bity entropii: ~%(bits)s) \u2013 wygenerowane has\u0142o z\u00a06 s\u0142\u00f3w jest silniejsze.", "strong": "Silne (bity entropii: ~%(bits)s).", "weak": "Za s\u0142abe (bity entropii: ~%(bits)s). U\u017cyj \u201eWygeneruj\u201d albo d\u0142u\u017cszego has\u0142a ze s\u0142\u00f3w."}, "missing": "Wpisz has\u0142o albo naci\u015bnij \u201eWygeneruj\u201d.", "rejected": "Has\u0142o odrzucone: %(reason)s", "show": "Poka\u017c", "showPassword": "Poka\u017c has\u0142o"}, "shared-files": {"copyLinkFor": "Skopiuj link: %(name)s", "fileTitle": "Plik \u00b7 %(time)s", "noMatches": "Brak pasuj\u0105cych przesy\u0142ek", "notYet": "Brak", "noteTitle": "Notatka \u00b7 %(time)s", "page": "Strona %(page)s z\u00a0%(total)s", "statuses": {"active": "Aktywna", "decrypted": "Odszyfrowana", "downloaded": "Otwarta", "expired": "Wygas\u0142a", "locked-out": "Zablokowana", "reported-failed": "Zg\u0142oszona jako nieudana"}, "summary": {"few": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s przesy\u0142ki", "many": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s przesy\u0142ek", "one": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s przesy\u0142ka", "other": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s przesy\u0142ek"}}}</script>
+<script id="page-strings-json" type="application/json">{"clipboard-feedback": {"announcements": {"dropLink": {"copied": "Skopiowano do schowka link do przesy\u0142ki.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano linku do przesy\u0142ki."}, "link": {"copied": "Skopiowano link do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano linku."}, "oneClickLink": {"copied": "Skopiowano link z\u00a0has\u0142em do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano linku z\u00a0has\u0142em."}, "password": {"copied": "Skopiowano has\u0142o do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano has\u0142a."}, "text": {"copied": "Skopiowano tekst do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano tekstu."}, "token": {"copied": "Skopiowano token do schowka.", "failed": "Przegl\u0105darka zablokowa\u0142a dost\u0119p do schowka, wi\u0119c nie skopiowano tokenu."}}, "copied": "Skopiowano!", "failed": "B\u0142\u0105d"}, "composer": {"chooseFile": "Wybierz plik do wys\u0142ania.", "expiryZone": "W\u00a0twojej strefie czasowej (%(zone)s).", "refusals": {"account_email_invalid": "Adres e-mail ustawiony na koncie jest nieprawid\u0142owy.", "account_email_missing": "Zanim w\u0142\u0105czysz powiadomienia o\u00a0otwarciu, ustaw adres e-mail konta.", "csrf_failed": "Sesja wygas\u0142a. Od\u015bwie\u017c stron\u0119 i\u00a0spr\u00f3buj ponownie.", "file_too_large": "Przesy\u0142ka jest za du\u017ca, \u017ceby j\u0105 wys\u0142a\u0107.", "handshake_refused": "Serwer nie przyj\u0105\u0142 przesy\u0142ki. Spr\u00f3buj ponownie.", "invalid_expiry": "Wybierz poprawny termin wa\u017cno\u015bci.", "login_required": "Sesja wygas\u0142a. Zaloguj si\u0119 ponownie, aby wys\u0142a\u0107 przesy\u0142k\u0119.", "notification_email_mismatch": "Powiadomienia o\u00a0otwarciu mo\u017cna wysy\u0142a\u0107 tylko na adres e-mail ustawiony na koncie.", "notifications_unconfigured": "Powiadomienia o\u00a0otwarciu nie s\u0105 skonfigurowane na tym serwerze.", "rate_limited": "Zbyt wiele \u017c\u0105da\u0144. Spr\u00f3buj ponownie p\u00f3\u017aniej.", "reply_unreadable": "Przesy\u0142ka mog\u0142a zosta\u0107 wys\u0142ana, ale nie uda\u0142o si\u0119 odczyta\u0107 odpowiedzi serwera.", "send_failed": "Nie uda\u0142o si\u0119 wys\u0142a\u0107 przesy\u0142ki. Spr\u00f3buj ponownie.", "type_not_allowed": "Ten typ pliku jest niedozwolony."}, "sendFile": "Wy\u015blij plik", "sendNote": "Wy\u015blij notatk\u0119", "unreachable": "B\u0142\u0105d sieci podczas wysy\u0142ania przesy\u0142ki. Spr\u00f3buj ponownie.", "writeNote": "Napisz notatk\u0119, kt\u00f3r\u0105 chcesz wys\u0142a\u0107."}, "dropzones": {"attemptsRemaining": {"few": "Nieprawid\u0142owe has\u0142o. Zosta\u0142y %(count)s pr\u00f3by.", "many": "Nieprawid\u0142owe has\u0142o. Zosta\u0142o %(count)s pr\u00f3b.", "one": "Nieprawid\u0142owe has\u0142o. Zosta\u0142a %(count)s pr\u00f3ba.", "other": "Nieprawid\u0142owe has\u0142o. Zosta\u0142o %(count)s pr\u00f3b."}, "awaiting": "Oczekuje na zg\u0142oszenie", "collected": "Odebrano", "collecting": "Odbieranie\u2026", "confirmDelete": "Usun\u0105\u0107 t\u0119 skrytk\u0119?", "copied": "Skopiowano.", "copyLink": "Skopiuj link do skrytki", "create": "Utw\u00f3rz skrytk\u0119", "created": "Skrytka utworzona \u2014 skopiuj teraz link do niej, bo ju\u017c si\u0119 nie wy\u015bwietli. Link sam niesie sekret, wi\u0119c serwer nie potrafi go odtworzy\u0107.", "creating": "Tworzenie\u2026", "deleteZone": "Usu\u0144", "enterPassword": "Wpisz has\u0142o do skrytki", "expired": "Wygas\u0142a", "fileKind": "plik", "locked": "Zablokowana", "noMatches": "Brak pasuj\u0105cych skrytek", "noteKind": "notatka", "page": "Strona %(page)s z\u00a0%(total)s", "ready": "Zg\u0142oszenie gotowe", "refusals": {"collected": "To zg\u0142oszenie ju\u017c odebrano.", "create_failed": "Nie uda\u0142o si\u0119 utworzy\u0107 skrytki. Spr\u00f3buj ponownie.", "csrf_failed": "Sesja wygas\u0142a. Zaloguj si\u0119 ponownie, aby zarz\u0105dza\u0107 skrytkami.", "download_failed": "Nie uda\u0142o si\u0119 pobra\u0107 zg\u0142oszenia.", "expired": "Ta skrytka wygas\u0142a.", "incorrect": "Nieprawid\u0142owe has\u0142o.", "invalid_dropzone": "Nie uda\u0142o si\u0119 utworzy\u0107 skrytki. Spr\u00f3buj ponownie.", "invalid_expiry": "Wybierz poprawny termin wa\u017cno\u015bci.", "login_required": "Sesja wygas\u0142a. Zaloguj si\u0119 ponownie, aby zarz\u0105dza\u0107 skrytkami.", "no_submission": "Do tej skrytki nic jeszcze nie z\u0142o\u017cono.", "rate_limited": "Zbyt wiele pr\u00f3b w\u00a0kr\u00f3tkim czasie \u2013 odczekaj chwil\u0119 i\u00a0spr\u00f3buj ponownie.", "release_failed": "Nieprawid\u0142owe has\u0142o."}, "summary": {"few": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s skrytki", "many": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s skrytek", "one": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s skrytka", "other": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s skrytek"}, "throttled": "Zbyt wiele pr\u00f3b w\u00a0kr\u00f3tkim czasie \u2013 odczekaj chwil\u0119 i\u00a0spr\u00f3buj ponownie.", "unreachable": "Nie uda\u0142o si\u0119 po\u0142\u0105czy\u0107 z\u00a0serwerem \u2013 sprawd\u017a po\u0142\u0105czenie i\u00a0spr\u00f3buj ponownie."}, "password-gate": {"hide": "Ukryj", "levels": {"fair": "Wystarczaj\u0105ce", "strong": "Silne", "weak": "S\u0142abe"}, "messages": {"common": "To jedno z\u00a0najcz\u0119\u015bciej \u0142amanych hase\u0142.", "fair": "Wystarczaj\u0105ce (bity entropii: ~%(bits)s) \u2013 wygenerowane has\u0142o z\u00a06 s\u0142\u00f3w jest silniejsze.", "strong": "Silne (bity entropii: ~%(bits)s).", "weak": "Za s\u0142abe (bity entropii: ~%(bits)s). U\u017cyj \u201eWygeneruj\u201d albo d\u0142u\u017cszego has\u0142a ze s\u0142\u00f3w."}, "missing": "Wpisz has\u0142o albo naci\u015bnij \u201eWygeneruj\u201d.", "rejected": "Has\u0142o odrzucone: %(reason)s", "show": "Poka\u017c", "showPassword": "Poka\u017c has\u0142o"}, "shared-files": {"copyLinkFor": "Skopiuj link: %(name)s", "fileTitle": "Plik \u00b7 %(time)s", "noMatches": "Brak pasuj\u0105cych przesy\u0142ek", "notYet": "Brak", "noteTitle": "Notatka \u00b7 %(time)s", "page": "Strona %(page)s z\u00a0%(total)s", "statuses": {"active": "Aktywna", "decrypted": "Odszyfrowana", "downloaded": "Otwarta", "expired": "Wygas\u0142a", "locked-out": "Zablokowana", "reported-failed": "Zg\u0142oszona jako nieudana"}, "summary": {"few": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s przesy\u0142ki", "many": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s przesy\u0142ek", "one": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s przesy\u0142ka", "other": "Pokazano %(first)s\u2013%(last)s, \u0142\u0105cznie %(count)s przesy\u0142ek"}}}</script>
 
         </main>
 

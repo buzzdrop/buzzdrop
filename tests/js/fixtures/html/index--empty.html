@@ -14,8 +14,7 @@
 </head>
 <body class="min-h-full">
     <!-- Ambient layers: warm light pooling at the top, drifting honeycomb lattice. -->
-    <div class="glow-field" aria-hidden="true"></div>
-    <div class="hex-veil" aria-hidden="true"></div>
+    
 
     <div class="relative z-10 flex min-h-screen flex-col">
         <div class="topline" aria-hidden="true"></div>
@@ -138,39 +137,39 @@
 
 
 
-        <main class="container-shell flex-1 py-10 sm:py-14">
+        <main class="container-shell flex-1 py-5 sm:py-6">
             
 
-<div class="mx-auto max-w-5xl space-y-6">
-    <header class="animate-fade-up">
+<div class="workspace space-y-4">
+    <header>
         
         <h1 class="sr-only">Secure handoff</h1>
 
         
         <div id="page-mode-rail" class="mode-rail" role="tablist" aria-label="What do you want to do?">
             <button id="send-mode-tab" type="button" role="tab" aria-selected="true" aria-controls="send-mode-panel" aria-labelledby="send-mode-label" aria-describedby="send-mode-hint" data-mode="send" class="mode-tab mode-tab-active">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M10 17a1 1 0 0 1-1-1V6.414L5.707 9.707a1 1 0 0 1-1.414-1.414l5-5a1 1 0 0 1 1.414 0l5 5a1 1 0 0 1-1.414 1.414L11 6.414V16a1 1 0 0 1-1 1Z" clip-rule="evenodd"/>
                 </svg>
-                <span class="min-w-0 text-left">
+                <span>
                     <span id="send-mode-label" class="block">Send</span>
-                    <span id="send-mode-hint" class="mode-tab-hint">Share a file or a note</span>
+                    <span id="send-mode-hint" class="sr-only">Share a file or a note</span>
                 </span>
             </button>
             <button id="collect-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="collect-mode-panel" aria-labelledby="collect-mode-label" aria-describedby="collect-mode-hint" tabindex="-1" data-mode="collect" class="mode-tab">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M10 3a1 1 0 0 1 1 1v9.586l3.293-3.293a1 1 0 0 1 1.414 1.414l-5 5a1 1 0 0 1-1.414 0l-5-5a1 1 0 1 1 1.414-1.414L9 13.586V4a1 1 0 0 1 1-1Z" clip-rule="evenodd"/>
                 </svg>
-                <span class="min-w-0 text-left">
+                <span>
                     <span id="collect-mode-label" class="block">Collect</span>
-                    <span id="collect-mode-hint" class="mode-tab-hint">Ask someone for one</span>
+                    <span id="collect-mode-hint" class="sr-only">Ask someone for one</span>
                 </span>
             </button>
         </div>
     </header>
 
 
-<div id="send-mode-panel" role="tabpanel" aria-labelledby="send-mode-label" class="space-y-6">
+<div id="send-mode-panel" role="tabpanel" aria-labelledby="send-mode-label" class="space-y-4">
     
 <div class="view-rail" role="tablist" aria-label="Send">
     
@@ -188,10 +187,10 @@
 </div>
 
 
-<div id="new-drop-panel" role="tabpanel" aria-labelledby="new-drop-tab" class="space-y-6">
+<div id="new-drop-panel" role="tabpanel" aria-labelledby="new-drop-tab" class="max-w-4xl space-y-4">
     <p class="max-w-2xl text-sm leading-relaxed text-slate-400">The contents and the filename are encrypted in your browser; your memo is not.</p>
 
-    <div class="surface-card animate-fade-up delay-1 p-6 sm:p-8">
+    <div class="surface-card p-6 sm:p-8">
         <span id="share-mode-label" class="field-label">What are you sending?</span>
         <div class="tab-rail sm:inline-flex" role="tablist" aria-labelledby="share-mode-label">
             <button id="file-tab" type="button" role="tab" aria-selected="true" aria-controls="file-upload-section" class="share-tab share-tab-active">
@@ -357,10 +356,12 @@
 <div id="drop-list-panel" role="tabpanel" aria-labelledby="drop-list-tab" hidden>
     
     
-    <section class="surface-card p-6 text-center sm:p-8" aria-labelledby="shared-files-heading">
-        <h2 id="shared-files-heading" class="text-xl font-semibold tracking-tight text-white">Your drops</h2>
-        <p class="mt-2 text-sm text-slate-400">You have no drops yet.</p>
-        <a href="/drops/new" data-view-link="new_drop" class="btn-primary mt-6 inline-flex">New drop</a>
+    
+    
+    <section class="list-panel px-6 py-10 text-center" aria-labelledby="shared-files-heading">
+        <h2 id="shared-files-heading" class="sr-only">Your drops</h2>
+        <p class="text-sm text-slate-400">You have no drops yet.</p>
+        <a href="/drops/new" data-view-link="new_drop" class="btn-primary mt-4 inline-flex">New drop</a>
     </section>
     
 </div>
@@ -368,7 +369,7 @@
 
 
 
-<div id="collect-mode-panel" role="tabpanel" aria-labelledby="collect-mode-label" class="space-y-6" hidden>
+<div id="collect-mode-panel" role="tabpanel" aria-labelledby="collect-mode-label" class="space-y-4" hidden>
     
 <div class="view-rail" role="tablist" aria-label="Collect">
     
@@ -386,7 +387,7 @@
 </div>
 
 
-<div id="new-dropzone-panel" role="tabpanel" aria-labelledby="new-dropzone-tab" class="space-y-6" hidden>
+<div id="new-dropzone-panel" role="tabpanel" aria-labelledby="new-dropzone-tab" class="max-w-4xl space-y-4" hidden>
     <p class="max-w-2xl text-sm leading-relaxed text-slate-400">Ask for a file or a note with a one-time request link; the submission is encrypted in the responder’s browser, your memo is not.</p>
 
     <section class="surface-card p-6 sm:p-8" aria-labelledby="dz-create-heading">
@@ -459,15 +460,120 @@
 
 
 <div id="dropzone-list-panel" role="tabpanel" aria-labelledby="dropzone-list-tab" hidden>
-    <section class="surface-card p-6 sm:p-8" aria-labelledby="dz-list-heading">
-        <h2 id="dz-list-heading" class="text-xl font-semibold tracking-tight text-white">Your dropzones</h2>
+    <section aria-labelledby="dz-list-heading">
         
-        <p id="dz-list-error" class="file-error mt-2" role="alert"></p>
-        <ul id="dz-list" class="mt-6 divide-y divide-white/6"></ul>
+        <h2 id="dz-list-heading" class="sr-only">Your dropzones</h2>
         
-        <div id="dz-empty" class="mt-2 text-center" hidden>
+        <p id="dz-list-error" class="file-error mb-3" role="alert"></p>
+        <div id="dz-filled" hidden>
+        
+<div class="list-toolbar">
+    <input id="dropzones-search" type="search" class="field-compact list-search" aria-label="Quick search" placeholder="Memo or status">
+    <select id="dropzones-status" class="field-compact" aria-label="Status">
+        <option value="">All statuses</option>
+        
+        <option value="awaiting">Awaiting submission</option>
+        
+        <option value="ready">Submission ready</option>
+        
+        <option value="collected">Collected</option>
+        
+        <option value="locked">Locked</option>
+        
+        <option value="expired">Expired</option>
+        
+    </select>
+    
+    <select id="dropzones-sort" class="field-compact lg:hidden" aria-label="Sort by">
+        
+        <option value="created:desc" selected>Created (newest)</option>
+        
+        <option value="created:asc">Created (oldest)</option>
+        
+        <option value="submitted:desc">Submitted (newest)</option>
+        
+        <option value="submitted:asc">Submitted (oldest)</option>
+        
+        <option value="collected:desc">Collected (newest)</option>
+        
+        <option value="collected:asc">Collected (oldest)</option>
+        
+        <option value="expiry:asc">Expiry (soonest)</option>
+        
+        <option value="expiry:desc">Expiry (latest)</option>
+        
+        <option value="name:asc">Name (A–Z)</option>
+        
+        <option value="name:desc">Name (Z–A)</option>
+        
+    </select>
+    <p id="dropzones-summary" class="list-summary" aria-live="polite"></p>
+</div>
+
+
+        <div class="list-panel">
+        <table role="table" class="list-table" aria-labelledby="dz-list-heading">
+            <thead role="rowgroup">
+                <tr role="row">
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="name" data-sort-first="asc">Name</button></th>
+
+                    <th role="columnheader" scope="col">Status</th>
+                    
+                    
+<th role="columnheader" scope="col" aria-sort="descending"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="created" data-sort-first="desc">Created</button></th>
+
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="expiry" data-sort-first="asc">Expiry</button></th>
+
+                    
+<th role="columnheader" scope="col"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="submitted" data-sort-first="desc">Submitted</button></th>
+
+                    
+<th role="columnheader" scope="col" class="list-wide"><button type="button" class="list-sort" data-sort-for="dropzones" data-sort-field="collected" data-sort-first="desc">Collected</button></th>
+
+                    <th role="columnheader" scope="col">From</th>
+                    <th role="columnheader" scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody id="dropzones-list" role="rowgroup" data-page-size="25"></tbody>
+        </table>
+        <p id="dropzones-empty-state" class="list-no-match" hidden>No dropzones match this search.</p>
+        </div>
+        
+
+<div id="dropzones-pagination" hidden class="list-pagination">
+    <span id="dropzones-page" class="tabular-nums"></span>
+    <div class="flex gap-2">
+        <button id="dropzones-prev" type="button" class="btn-row">Previous</button>
+        <button id="dropzones-next" type="button" class="btn-row">Next</button>
+    </div>
+</div>
+
+        <p id="dz-link-note" class="field-help">A request link is shown only once, when you create the dropzone. If you no longer have it, delete the dropzone and create a new one.</p>
+        </div>
+
+        
+        <template id="dropzone-row-template"><table><tbody>
+            <tr role="row">
+                <th role="rowheader" scope="row"><span data-zone-name class="list-name" translate="no"></span></th>
+                <td role="cell" class="list-status"><span data-zone-status class="status-badge"></span> <span data-zone-kind class="list-kind"></span></td>
+                <td role="cell" class="list-made" data-label="Created" data-zone-time="created_at" data-empty>—</td>
+                <td role="cell" class="list-expiry" data-label="Expiry" data-zone-time="expiry_at" data-empty>No expiry</td>
+                <td role="cell" class="list-submitted" data-label="Submitted" data-zone-time="link_consumed_at" data-empty>Not yet</td>
+                <td role="cell" data-label="Collected" class="list-wide" data-zone-time="collected_at" data-empty>Not yet</td>
+                <td role="cell" data-label="From" class="list-ip" data-zone-from data-empty>—</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="btn-row btn-row-primary" data-zone-collect hidden>Collect</button>
+                    <button type="button" class="btn-row btn-row-icon btn-row-danger" data-zone-delete><svg class="row-icon row-icon-delete" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg><span class="btn-label">Delete</span></button>
+                </div></td>
+            </tr>
+        </tbody></table></template>
+
+        
+        <div id="dz-empty" class="list-panel px-6 py-10 text-center" hidden>
             <p class="text-sm text-slate-400">No dropzones yet.</p>
-            <a href="/dropzones/new" data-view-link="new_dropzone" class="btn-primary mt-6 inline-flex">New dropzone</a>
+            <a href="/dropzones/new" data-view-link="new_dropzone" class="btn-primary mt-4 inline-flex">New dropzone</a>
         </div>
     </section>
 </div>
@@ -479,15 +585,19 @@
 <script id="upload-endpoints-json" type="application/json">{"uploadBeginUrl": "/upload/begin", "uploadUrl": "/upload"}</script>
 <script id="dropzones-json" type="application/json">{"endpoints": {"actionBase": "/dropzones/", "createUrl": "/api/dropzones", "listUrl": "/api/dropzones", "respondBase": "http://localhost/dropzone/", "zoneBase": "/api/dropzones/"}, "zones": []}</script>
 
-<dialog id="confirm-dialog" class="confirm-dialog" role="alertdialog" aria-labelledby="confirm-dialog-question">
+<dialog id="confirm-dialog" class="confirm-dialog" role="alertdialog" aria-labelledby="confirm-dialog-question" aria-describedby="confirm-dialog-subject">
     <p id="confirm-dialog-question" class="confirm-dialog-question text-sm leading-6 text-slate-200"></p>
+    <div id="confirm-dialog-subject" class="confirm-dialog-subject" translate="no" hidden>
+        <p class="confirm-dialog-name"></p>
+        <p class="confirm-dialog-detail"></p>
+    </div>
     <div class="mt-6 flex flex-wrap justify-end gap-3">
         <button type="button" class="confirm-dialog-cancel btn-secondary px-4 py-2" autofocus>Cancel</button>
         <button type="button" class="confirm-dialog-action btn-danger"></button>
     </div>
 </dialog>
 
-<script id="page-strings-json" type="application/json">{"clipboard-feedback": {"announcements": {"dropLink": {"copied": "Drop link copied to clipboard.", "failed": "Your browser blocked clipboard access, so the drop link was not copied."}, "link": {"copied": "Link copied to clipboard.", "failed": "Your browser blocked clipboard access, so the link was not copied."}, "oneClickLink": {"copied": "One-click link copied to clipboard.", "failed": "Your browser blocked clipboard access, so the one-click link was not copied."}, "password": {"copied": "Password copied to clipboard.", "failed": "Your browser blocked clipboard access, so the password was not copied."}, "text": {"copied": "Text copied to clipboard.", "failed": "Your browser blocked clipboard access, so the text was not copied."}, "token": {"copied": "Token copied to clipboard.", "failed": "Your browser blocked clipboard access, so the token was not copied."}}, "copied": "Copied!", "failed": "Failed"}, "composer": {"chooseFile": "Choose a file to send.", "expiryZone": "In your time zone (%(zone)s).", "refusals": {"account_email_invalid": "Your configured account email is invalid.", "account_email_missing": "Configure an account email before enabling open notifications.", "csrf_failed": "Your session has expired. Reload the page and try again.", "file_too_large": "The drop is too large to send.", "handshake_refused": "The server would not accept the drop. Please try again.", "invalid_expiry": "Choose a valid expiry time.", "login_required": "Your session has expired. Log in again to send the drop.", "notification_email_mismatch": "Open notifications can only be sent to your configured account email.", "notifications_unconfigured": "Open notifications are not configured on this server.", "rate_limited": "Too many requests. Please try again later.", "reply_unreadable": "The drop may have been sent, but the server\u0027s reply could not be read.", "send_failed": "Could not send the drop. Please try again.", "type_not_allowed": "That file type is not allowed."}, "sendFile": "Send file", "sendNote": "Send note", "unreachable": "Network error while sending the drop. Please try again.", "writeNote": "Write the note you want to send."}, "dropzones": {"attemptsRemaining": {"one": "Incorrect password. %(count)s attempt remaining.", "other": "Incorrect password. %(count)s attempts remaining."}, "awaiting": "Awaiting submission", "collect": "Collect", "collected": "Collected", "collecting": "Collecting\u2026", "confirmDelete": "Delete this dropzone?", "copied": "Copied.", "copyLink": "Copy request link", "create": "Create dropzone", "created": "Dropzone created \u2014 copy the request link now; it is never shown again. The link carries the secret itself, so the server cannot recreate it.", "creating": "Creating\u2026", "deleteZone": "Delete", "enterPassword": "Enter the dropzone password", "expired": "Expired", "fileKind": "file", "linkLost": "Link lost? This dropzone is dead weight \u2014 delete it and create a new one.", "locked": "Locked", "metaCollected": "Collected", "metaCreated": "Created", "metaExpiry": "Expiry", "metaFrom": "From", "metaSubmitted": "Submitted", "noExpiry": "No expiry", "notYet": "Not yet", "noteKind": "note", "ready": "Submission ready", "refusals": {"collected": "This submission was already collected.", "create_failed": "Could not create the dropzone. Please try again.", "csrf_failed": "Your session has expired. Log in again to manage your dropzones.", "download_failed": "Could not download the submission.", "expired": "This dropzone has expired.", "incorrect": "Incorrect password.", "invalid_dropzone": "Could not create the dropzone. Please try again.", "invalid_expiry": "Choose a valid expiry time.", "login_required": "Your session has expired. Log in again to manage your dropzones.", "no_submission": "Nothing has been submitted to this dropzone yet.", "rate_limited": "Too many tries in a short time \u2014 wait a minute and try again.", "release_failed": "Incorrect password."}, "throttled": "Too many tries in a short time \u2014 wait a minute and try again.", "unreachable": "Could not reach the server \u2014 check the connection and try again."}, "password-gate": {"hide": "Hide", "levels": {"fair": "Fair", "strong": "Strong", "weak": "Weak"}, "messages": {"common": "That password is on every cracker list ever published.", "fair": "Acceptable (~%(bits)s bits) \u2014 a generated 6-word passphrase is stronger.", "strong": "Strong (~%(bits)s bits).", "weak": "Too weak (~%(bits)s bits). Use Generate or a longer passphrase."}, "missing": "Enter a password, or press Generate.", "rejected": "Password rejected: %(reason)s", "show": "Show", "showPassword": "Show password"}, "shared-files": {"copyLinkFor": "Copy link for %(name)s", "fileTitle": "File \u00b7 %(time)s", "noMatches": "No matching drops", "notYet": "Not yet", "noteTitle": "Note \u00b7 %(time)s", "page": "Page %(page)s of %(total)s", "statuses": {"active": "Active", "decrypted": "Decrypted", "downloaded": "Opened", "expired": "Expired", "locked-out": "Locked", "reported-failed": "Reported as failed"}, "summary": {"one": "Showing %(first)s\u2013%(last)s of %(count)s drop", "other": "Showing %(first)s\u2013%(last)s of %(count)s drops"}}}</script>
+<script id="page-strings-json" type="application/json">{"clipboard-feedback": {"announcements": {"dropLink": {"copied": "Drop link copied to clipboard.", "failed": "Your browser blocked clipboard access, so the drop link was not copied."}, "link": {"copied": "Link copied to clipboard.", "failed": "Your browser blocked clipboard access, so the link was not copied."}, "oneClickLink": {"copied": "One-click link copied to clipboard.", "failed": "Your browser blocked clipboard access, so the one-click link was not copied."}, "password": {"copied": "Password copied to clipboard.", "failed": "Your browser blocked clipboard access, so the password was not copied."}, "text": {"copied": "Text copied to clipboard.", "failed": "Your browser blocked clipboard access, so the text was not copied."}, "token": {"copied": "Token copied to clipboard.", "failed": "Your browser blocked clipboard access, so the token was not copied."}}, "copied": "Copied!", "failed": "Failed"}, "composer": {"chooseFile": "Choose a file to send.", "expiryZone": "In your time zone (%(zone)s).", "refusals": {"account_email_invalid": "Your configured account email is invalid.", "account_email_missing": "Configure an account email before enabling open notifications.", "csrf_failed": "Your session has expired. Reload the page and try again.", "file_too_large": "The drop is too large to send.", "handshake_refused": "The server would not accept the drop. Please try again.", "invalid_expiry": "Choose a valid expiry time.", "login_required": "Your session has expired. Log in again to send the drop.", "notification_email_mismatch": "Open notifications can only be sent to your configured account email.", "notifications_unconfigured": "Open notifications are not configured on this server.", "rate_limited": "Too many requests. Please try again later.", "reply_unreadable": "The drop may have been sent, but the server\u0027s reply could not be read.", "send_failed": "Could not send the drop. Please try again.", "type_not_allowed": "That file type is not allowed."}, "sendFile": "Send file", "sendNote": "Send note", "unreachable": "Network error while sending the drop. Please try again.", "writeNote": "Write the note you want to send."}, "dropzones": {"attemptsRemaining": {"one": "Incorrect password. %(count)s attempt remaining.", "other": "Incorrect password. %(count)s attempts remaining."}, "awaiting": "Awaiting submission", "collected": "Collected", "collecting": "Collecting\u2026", "confirmDelete": "Delete this dropzone?", "copied": "Copied.", "copyLink": "Copy request link", "create": "Create dropzone", "created": "Dropzone created \u2014 copy the request link now; it is never shown again. The link carries the secret itself, so the server cannot recreate it.", "creating": "Creating\u2026", "deleteZone": "Delete", "enterPassword": "Enter the dropzone password", "expired": "Expired", "fileKind": "file", "locked": "Locked", "noMatches": "No matching dropzones", "noteKind": "note", "page": "Page %(page)s of %(total)s", "ready": "Submission ready", "refusals": {"collected": "This submission was already collected.", "create_failed": "Could not create the dropzone. Please try again.", "csrf_failed": "Your session has expired. Log in again to manage your dropzones.", "download_failed": "Could not download the submission.", "expired": "This dropzone has expired.", "incorrect": "Incorrect password.", "invalid_dropzone": "Could not create the dropzone. Please try again.", "invalid_expiry": "Choose a valid expiry time.", "login_required": "Your session has expired. Log in again to manage your dropzones.", "no_submission": "Nothing has been submitted to this dropzone yet.", "rate_limited": "Too many tries in a short time \u2014 wait a minute and try again.", "release_failed": "Incorrect password."}, "summary": {"one": "Showing %(first)s\u2013%(last)s of %(count)s dropzone", "other": "Showing %(first)s\u2013%(last)s of %(count)s dropzones"}, "throttled": "Too many tries in a short time \u2014 wait a minute and try again.", "unreachable": "Could not reach the server \u2014 check the connection and try again."}, "password-gate": {"hide": "Hide", "levels": {"fair": "Fair", "strong": "Strong", "weak": "Weak"}, "messages": {"common": "That password is on every cracker list ever published.", "fair": "Acceptable (~%(bits)s bits) \u2014 a generated 6-word passphrase is stronger.", "strong": "Strong (~%(bits)s bits).", "weak": "Too weak (~%(bits)s bits). Use Generate or a longer passphrase."}, "missing": "Enter a password, or press Generate.", "rejected": "Password rejected: %(reason)s", "show": "Show", "showPassword": "Show password"}, "shared-files": {"copyLinkFor": "Copy link for %(name)s", "fileTitle": "File \u00b7 %(time)s", "noMatches": "No matching drops", "notYet": "Not yet", "noteTitle": "Note \u00b7 %(time)s", "page": "Page %(page)s of %(total)s", "statuses": {"active": "Active", "decrypted": "Decrypted", "downloaded": "Opened", "expired": "Expired", "locked-out": "Locked", "reported-failed": "Reported as failed"}, "summary": {"one": "Showing %(first)s\u2013%(last)s of %(count)s drop", "other": "Showing %(first)s\u2013%(last)s of %(count)s drops"}}}</script>
 
         </main>
 

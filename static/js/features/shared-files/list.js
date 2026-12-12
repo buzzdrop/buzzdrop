@@ -1,9 +1,11 @@
-// The drop list on the index page: sort, search, paging (kept in the
-// address), relative times, and a status refresh for the rows on screen.
+// The drop list on the index page: its rows' relative times and titles in the
+// viewer's zone, and a status refresh for the rows on screen. Search, filter,
+// sort and paging are the list table's (features/list-table), which the page
+// passes in.
 
-import { required, requiredWindow } from '../../lib/required.js';
-import { clockTime, formatNumber, fullTime, relativeTime } from '../../lib/format.js';
-import { buildSharedFilesUrl, compareRows, getSharedFilesPage, rowSearchText } from './shared-files.js';
+import { required } from '../../lib/required.js';
+import { clockTime, fullTime, relativeTime } from '../../lib/format.js';
+import { rowSearchText } from './shared-files.js';
 
 /**
  * What the shared-files status endpoint answers.
@@ -12,7 +14,12 @@ import { buildSharedFilesUrl, compareRows, getSharedFilesPage, rowSearchText } f
 
 /**
  * A shared-files row; the template sets all of these data attributes.
- * @typedef {HTMLElement & {dataset: DOMStringMap & {fileId: string, searchBase: string, searchText: string, uploadedAt: string, expiryAt: string, downloadedAt: string}}} SharedFileRow
+ * @typedef {HTMLElement & {dataset: DOMStringMap & {fileId: string, name: string, status: string, searchBase: string, searchText: string, uploadedAt: string, expiryAt: string, downloadedAt: string}}} SharedFileRow
+ */
+
+/**
+ * The table the rows are shown in.
+ * @typedef {{ setRows: (rows: HTMLElement[]) => void, refresh: () => void }} Table
  */
 
 /**
@@ -21,6 +28,9 @@ import { buildSharedFilesUrl, compareRows, getSharedFilesPage, rowSearchText } f
  * @property {() => number} now - epoch milliseconds, for the relative times
  * @property {import('../../lib/strings.js').Strings} strings - the page
  *   strings' 'shared-files' section (templates/_shared_files_strings.html)
+ * @property {(onPage: (rows: HTMLElement[]) => void) => Table} createTable -
+ *   the controls around the rows, telling `onPage` which are on screen after
+ *   a page turn
  */
 
 /**
@@ -29,34 +39,16 @@ import { buildSharedFilesUrl, compareRows, getSharedFilesPage, rowSearchText } f
  * @param {SharedFilesDeps} deps
  */
 export function initSharedFilesList(root, deps) {
-    const window = requiredWindow(root);
     const list = root.getElementById('shared-files-list');
-    const searchInput = /** @type {HTMLInputElement | null} */ (root.getElementById('shared-files-search'));
-    const sortInput = /** @type {HTMLSelectElement | null} */ (root.getElementById('shared-files-sort'));
-    const emptyState = root.getElementById('shared-files-empty-state');
-    const summary = root.getElementById('shared-files-summary');
-    const pageLabel = root.getElementById('shared-files-page');
-    const pagination = root.getElementById('shared-files-pagination');
-    const prevButton = /** @type {HTMLButtonElement | null} */ (root.getElementById('shared-files-prev'));
-    const nextButton = /** @type {HTMLButtonElement | null} */ (root.getElementById('shared-files-next'));
-
-    if (!list || !searchInput || !sortInput || !emptyState || !summary || !pagination || !pageLabel || !prevButton || !nextButton) {
-        return;
-    }
-
-    const rows = Array.from(/** @type {NodeListOf<SharedFileRow>} */ (list.querySelectorAll('.shared-file-row')));
-    if (rows.length === 0) {
-        return;
-    }
+    const rows = Array.from(/** @type {NodeListOf<SharedFileRow>} */ (
+        root.querySelectorAll('#shared-files-list .shared-file-row')));
+    if (!list || rows.length === 0) return;
 
     // In the page's language and the viewer's zone: the server writes UTC.
-    const lang = root.documentElement.lang || 'en';
     /** @type {import('../../lib/format.js').TimeFormat} */
-    const format = { locale: lang };
+    const format = { locale: root.documentElement.lang || 'en' };
     const { strings } = deps;
     const statuses = strings.section('statuses');
-    /** @param {number} value */
-    const number = (value) => formatNumber(value, lang);
 
     /**
      * Swap each full timestamp for one relative to now, and put the full one,
@@ -77,7 +69,7 @@ export function initSharedFilesList(root, deps) {
     // A drop without a memo is titled by its kind and time — "File · HH:MM"
     // or "Note · HH:MM": put that in the viewer's zone too, wherever the
     // title appears, the search included. Times are not searched (#266):
-    // the Sort menu orders by them.
+    // the table sorts by them.
     rows.forEach((row) => {
         const heading = /** @type {HTMLElement | null} */ (row.querySelector('[data-timed-title]'));
         const clock = heading && clockTime(Date.parse(heading.dataset.timedTitle || ''), format);
@@ -86,6 +78,7 @@ export function initSharedFilesList(root, deps) {
             const name = strings.text(key, { time: clock });
             heading.textContent = name;
             heading.title = name;
+            row.dataset.name = name;
             required(row, '.copy-url', 'button').setAttribute('aria-label', strings.text('copyLinkFor', { name }));
             const extra = ` ${name}`.toLowerCase();
             row.dataset.searchBase += extra;
@@ -93,52 +86,7 @@ export function initSharedFilesList(root, deps) {
         }
     });
 
-    const pageSize = Math.max(parseInt(list.dataset.pageSize || '5', 10), 1);
-    const params = new URLSearchParams(window.location.search);
-    searchInput.value = params.get('shared_search') || '';
-    let currentPage = Math.max(parseInt(params.get('shared_page') || '', 10) || 1, 1);
-
-    const render = () => {
-        const sortedRows = [...rows].sort(compareRows(sortInput.value));
-        sortedRows.forEach((row) => list.appendChild(row));
-        const page = getSharedFilesPage(sortedRows, searchInput.value, pageSize, currentPage);
-        const totalResults = page.filteredRows.length;
-        currentPage = page.currentPage;
-
-        rows.forEach((row) => {
-            row.style.display = 'none';
-        });
-
-        page.visibleRows.forEach((row) => {
-            row.style.display = '';
-        });
-
-        if (totalResults === 0) {
-            emptyState.style.display = 'block';
-            pageLabel.textContent = strings.text('page', { page: number(0), total: number(0) });
-            summary.textContent = strings.text('noMatches');
-        } else {
-            emptyState.style.display = 'none';
-            pageLabel.textContent = strings.text('page', { page: number(currentPage), total: number(page.totalPages) });
-            summary.textContent = strings.plural('summary', totalResults, {
-                first: number(page.startIndex + 1),
-                last: number(Math.min(page.startIndex + pageSize, totalResults)),
-                count: number(totalResults),
-            });
-        }
-
-        pagination.hidden = page.totalPages <= 1;
-        prevButton.disabled = currentPage <= 1 || totalResults === 0;
-        nextButton.disabled = currentPage >= page.totalPages || totalResults === 0;
-        return page;
-    };
-
-    // The page and search live in the address, so a reload or a shared link
-    // lands on the same view; replaced, so paging adds no history entries.
-    const rememberPage = () => window.history.replaceState(
-        window.history.state, '', buildSharedFilesUrl(window.location.href, currentPage, searchInput.value));
-
-    /** @param {SharedFileRow[]} pageRows */
+    /** @param {HTMLElement[]} pageRows */
     const refreshStatuses = async (pageRows) => {
         const statusUrl = list.dataset.statusUrl;
         if (!statusUrl || pageRows.length === 0) {
@@ -146,7 +94,7 @@ export function initSharedFilesList(root, deps) {
         }
 
         const params = new URLSearchParams();
-        pageRows.forEach((row) => params.append('id', row.dataset.fileId));
+        pageRows.forEach((row) => params.append('id', /** @type {SharedFileRow} */ (row).dataset.fileId));
 
         try {
             const response = await deps.fetch(`${statusUrl}?${params}`, {
@@ -163,8 +111,8 @@ export function initSharedFilesList(root, deps) {
                 if (!row) {
                     return;
                 }
-                const downloadedAt = required(row, '[data-file-downloaded-at]', 'dd');
-                const downloadedBy = required(row, '[data-file-downloaded-by]', 'dd');
+                const downloadedAt = required(row, '[data-file-downloaded-at]', 'td');
+                const downloadedBy = required(row, '[data-file-downloaded-by]', 'td');
                 const statusBadge = required(row, '[data-file-status]', 'span');
                 const copyButton = required(row, '.copy-url', 'button');
                 if (file.downloaded_at) {
@@ -178,8 +126,12 @@ export function initSharedFilesList(root, deps) {
                 } else {
                     downloadedAt.textContent = strings.text('notYet');
                 }
+                downloadedAt.toggleAttribute('data-empty', !file.downloaded_at);
                 downloadedBy.textContent = file.downloaded_by_ip || '—';
+                downloadedBy.title = file.downloaded_by_ip || '';
+                downloadedBy.toggleAttribute('data-empty', !file.downloaded_by_ip);
                 row.dataset.downloadedAt = file.downloaded_at_iso || '';
+                row.dataset.status = file.status_key;
                 const label = statuses.text(file.status_key);
                 statusBadge.textContent = label;
                 statusBadge.dataset.status = file.status_key;
@@ -187,44 +139,12 @@ export function initSharedFilesList(root, deps) {
                 row.dataset.searchText = rowSearchText(row.dataset.searchBase, file, label);
                 updated = true;
             });
-            if (updated) {
-                render();
-                rememberPage();
-            }
+            if (updated) table.refresh();
         } catch {
             return;
         }
     };
 
-    searchInput.addEventListener('input', () => {
-        currentPage = 1;
-        render();
-        rememberPage();
-    });
-
-    sortInput.addEventListener('change', () => {
-        currentPage = 1;
-        render();
-    });
-
-    prevButton.addEventListener('click', () => {
-        if (currentPage > 1) {
-            currentPage -= 1;
-            const page = render();
-            rememberPage();
-            refreshStatuses(page.visibleRows);
-        }
-    });
-
-    nextButton.addEventListener('click', () => {
-        const page = render();
-        if (currentPage < page.totalPages) {
-            currentPage += 1;
-            const nextPage = render();
-            rememberPage();
-            refreshStatuses(nextPage.visibleRows);
-        }
-    });
-
-    render();
+    const table = deps.createTable(refreshStatuses);
+    table.setRows(rows);
 }

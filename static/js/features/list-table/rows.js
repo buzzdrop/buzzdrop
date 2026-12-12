@@ -1,0 +1,92 @@
+// What a management table shows: which rows match, in what order, on which
+// page, and how that is kept in the address. Pure; list-table.js wires it.
+
+import { parseTimestamp } from '../../lib/format.js';
+
+/**
+ * A row as the search and the status filter read it.
+ * @typedef {{ dataset: { searchText?: string, status?: string } }} FilterableRow
+ */
+
+/**
+ * What the toolbar asks for; an empty status means every status.
+ * @typedef {{ search: string, status: string }} TableFilter
+ */
+
+/**
+ * @template {FilterableRow} Row
+ * @param {Row[]} rows
+ * @param {TableFilter} filter
+ * @param {number} pageSize
+ * @param {number} requestedPage
+ * @returns {{filteredRows: Row[], visibleRows: Row[], currentPage: number, totalPages: number, startIndex: number}}
+ */
+export function getTablePage(rows, { search, status }, pageSize, requestedPage) {
+    const safePageSize = Math.max(pageSize, 1);
+    const normalizedSearch = search.trim().toLowerCase();
+    const filteredRows = rows.filter((row) => (row.dataset.searchText ?? '').includes(normalizedSearch)
+        && (!status || row.dataset.status === status));
+    const totalPages = Math.max(Math.ceil(filteredRows.length / safePageSize), 1);
+    const currentPage = Math.min(Math.max(requestedPage, 1), totalPages);
+    const startIndex = (currentPage - 1) * safePageSize;
+
+    return {
+        filteredRows,
+        visibleRows: filteredRows.slice(startIndex, startIndex + safePageSize),
+        currentPage,
+        totalPages,
+        startIndex,
+    };
+}
+
+/**
+ * A row as the sort reads it: `data-name`, and for each time column
+ * `data-<field>-at`, an ISO timestamp with its offset, empty when there is none.
+ * @typedef {{ dataset: Record<string, string | undefined> }} SortableRow
+ */
+
+/**
+ * The comparator for a sort such as 'uploaded:desc' or 'name:asc'. Times are
+ * compared as instants, since CET and CEST strings don't sort lexically;
+ * rows without the time go last in either direction, and rows it can't tell
+ * apart keep their order.
+ * @param {string} sort - '<field>:<asc|desc>'
+ * @param {string} [lang] - the language names are ordered in
+ * @returns {(a: SortableRow, b: SortableRow) => number}
+ */
+export function compareRows(sort, lang) {
+    const [field, direction] = sort.split(':');
+    const sign = direction === 'desc' ? -1 : 1;
+    if (field === 'name') {
+        const names = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
+        return (a, b) => names.compare(a.dataset.name ?? '', b.dataset.name ?? '') * sign;
+    }
+    /** @param {SortableRow} row */
+    const instant = (row) => parseTimestamp(row.dataset[`${field}At`] || '');
+    return (a, b) => {
+        const at = instant(a);
+        const bt = instant(b);
+        if (Number.isNaN(at) || Number.isNaN(bt)) {
+            return !Number.isNaN(at) ? -1 : !Number.isNaN(bt) ? 1 : 0;
+        }
+        if (at === bt) return 0;
+        return (at < bt ? -1 : 1) * sign;
+    };
+}
+
+/**
+ * The address with the table's page, search and status in it, the rest kept.
+ * @param {string} currentUrl
+ * @param {string} param - the table's parameter prefix, e.g. 'shared'
+ * @param {TableFilter & { page: number }} view
+ * @returns {URL}
+ */
+export function buildTableUrl(currentUrl, param, { page, search, status }) {
+    const url = new URL(currentUrl);
+    const values = { page: page > 1 ? String(page) : '', search: search.trim(), status };
+    for (const [key, value] of Object.entries(values)) {
+        if (value) url.searchParams.set(`${param}_${key}`, value);
+        else url.searchParams.delete(`${param}_${key}`);
+    }
+    return url;
+}

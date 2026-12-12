@@ -6,7 +6,7 @@
 // text — never by id, class or selector.
 import { isInaccessible, within } from '@testing-library/dom';
 import { userEvent } from '@testing-library/user-event';
-import { computeAccessibleName } from 'dom-accessibility-api';
+import { computeAccessibleDescription, computeAccessibleName } from 'dom-accessibility-api';
 import { expect, vi } from 'vitest';
 import * as shareCrypto from '../../../../static/js/lib/crypto.js';
 import { browserView, loadFixture } from '../dom-fixture.js';
@@ -278,20 +278,22 @@ const CANCEL = { en: 'Cancel', pl: 'Anuluj' };
 /**
  * Do what opens the page's confirmation dialog (templates/_confirm_dialog.html)
  * and answer it: confirmed, by pressing the button named `action`; declined,
- * by pressing Cancel. Returns the question asked and whether a form was sent.
+ * by pressing Cancel. Returns the question asked, what it said it
+ * was about ('' when nothing), and whether a form was sent.
  * @param {Page} page
  * @param {() => Promise<void>} open
  * @param {{ confirm: boolean, action: string, language: 'en' | 'pl' }} answer
- * @returns {Promise<{ question: string, sent: boolean }>}
+ * @returns {Promise<{ question: string, subject: string, sent: boolean }>}
  */
 export async function answerConfirmation(page, open, { confirm, action, language }) {
     const before = page.formsSubmitted().length;
     await open();
     const dialog = page.screen.getByRole('alertdialog');
     const question = computeAccessibleName(dialog);
+    const subject = computeAccessibleDescription(dialog);
     await page.user.click(within(dialog).getByRole('button', { name: confirm ? action : CANCEL[language] }));
     await waitUntil(() => expect(page.screen.queryByRole('alertdialog')).toBeNull());
-    return { question, sent: page.formsSubmitted().length > before };
+    return { question, subject, sent: page.formsSubmitted().length > before };
 }
 
 /**

@@ -9,6 +9,7 @@
 {% from '_dropzones_strings.html' import strings as dropzones_strings with context %}
 {% from '_progress_bar.html' import progress_bar %}
 {% from '_confirm_dialog.html' import confirm_dialog with context %}
+{% from '_list_table.html' import toolbar, sort_header, pagination, action_icon with context %}
 
 {# A half's second switch (#491): creating, or the list of what was made.
    Each tab carries its view's address; the list tab counts every item. #}
@@ -26,8 +27,10 @@
 </div>
 {% endmacro %}
 
-{# The composer and the drop list share one width. #}
-{% block content_width %}{{ 'max-w-5xl' if session.get('username') }}{% endblock %}
+{# Signed in, this is a place to work: no decoration behind it, and less room
+   around it, so the lists get the screen. #}
+{% block backdrop %}{% endblock %}
+{% block content_spacing %}py-5 sm:py-6{% endblock %}
 
 {% block footer_note %}
 {%- if session.get('username') -%}
@@ -37,8 +40,8 @@
 
 {% block content %}
 {% if session.get('username') %}
-<div class="mx-auto {{ self.content_width() }} space-y-6">
-    <header class="animate-fade-up">
+<div class="workspace space-y-4">
+    <header>
         {# Signed in, the switches sit right under the nav (#491): the tagline
            is the Website's job, and on a phone it pushed every view half a
            screen down. The heading stays for the page's outline. #}
@@ -55,34 +58,34 @@
            File tabs. #}
         <div id="page-mode-rail" class="mode-rail" role="tablist" aria-label="{{ _('What do you want to do?') }}">
             <button id="send-mode-tab" type="button" role="tab" aria-selected="{{ 'true' if page_mode == 'send' else 'false' }}" aria-controls="send-mode-panel" aria-labelledby="send-mode-label" aria-describedby="send-mode-hint"{% if page_mode != 'send' %} tabindex="-1"{% endif %} data-mode="send" class="mode-tab{{ ' mode-tab-active' if page_mode == 'send' }}">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M10 17a1 1 0 0 1-1-1V6.414L5.707 9.707a1 1 0 0 1-1.414-1.414l5-5a1 1 0 0 1 1.414 0l5 5a1 1 0 0 1-1.414 1.414L11 6.414V16a1 1 0 0 1-1 1Z" clip-rule="evenodd"/>
                 </svg>
-                <span class="min-w-0 text-left">
+                <span>
                     <span id="send-mode-label" class="block">{{ _('Send') }}</span>
-                    <span id="send-mode-hint" class="mode-tab-hint">{{ _('Share a file or a note') }}</span>
+                    <span id="send-mode-hint" class="sr-only">{{ _('Share a file or a note') }}</span>
                 </span>
             </button>
             <button id="collect-mode-tab" type="button" role="tab" aria-selected="{{ 'true' if page_mode == 'collect' else 'false' }}" aria-controls="collect-mode-panel" aria-labelledby="collect-mode-label" aria-describedby="collect-mode-hint"{% if page_mode != 'collect' %} tabindex="-1"{% endif %} data-mode="collect" class="mode-tab{{ ' mode-tab-active' if page_mode == 'collect' }}">
-                <svg class="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M10 3a1 1 0 0 1 1 1v9.586l3.293-3.293a1 1 0 0 1 1.414 1.414l-5 5a1 1 0 0 1-1.414 0l-5-5a1 1 0 1 1 1.414-1.414L9 13.586V4a1 1 0 0 1 1-1Z" clip-rule="evenodd"/>
                 </svg>
-                <span class="min-w-0 text-left">
+                <span>
                     <span id="collect-mode-label" class="block">{{ _('Collect') }}</span>
-                    <span id="collect-mode-hint" class="mode-tab-hint">{{ _('Ask someone for one') }}</span>
+                    <span id="collect-mode-hint" class="sr-only">{{ _('Ask someone for one') }}</span>
                 </span>
             </button>
         </div>
     </header>
 
 {# ----------------------------------------------------------------- Send #}
-<div id="send-mode-panel" role="tabpanel" aria-labelledby="send-mode-label" class="space-y-6"{% if page_mode != 'send' %} hidden{% endif %}>
+<div id="send-mode-panel" role="tabpanel" aria-labelledby="send-mode-label" class="space-y-4"{% if page_mode != 'send' %} hidden{% endif %}>
     {{ view_rail(_('Send'), 'new_drop', _('New drop'), 'drop_list', _('Your drops'), user_files|length) }}
 
-<div id="new-drop-panel" role="tabpanel" aria-labelledby="new-drop-tab" class="space-y-6"{% if page_view != 'new_drop' %} hidden{% endif %}>
+<div id="new-drop-panel" role="tabpanel" aria-labelledby="new-drop-tab" class="max-w-4xl space-y-4"{% if page_view != 'new_drop' %} hidden{% endif %}>
     <p class="max-w-2xl text-sm leading-relaxed text-slate-400">{{ _('The contents and the filename are encrypted in your browser; your memo is not.') }}</p>
 
-    <div class="surface-card animate-fade-up delay-1 p-6 sm:p-8">
+    <div class="surface-card p-6 sm:p-8">
         {{ composer_panels(_('What are you sending?')) }}
 
         <div class="mt-8 space-y-6 border-t border-white/6 pt-8">
@@ -189,106 +192,85 @@
 
 {# ------------------------------------------------------------- Drop list #}
 <div id="drop-list-panel" role="tabpanel" aria-labelledby="drop-list-tab"{% if page_view != 'drop_list' %} hidden{% endif %}>
+    {# Translators: when the drop was sent; it agrees with "drop", as the status labels do. #}
+    {% set sent_label = _('Sent') %}
     {% if user_files %}
-    <section class="surface-card p-6 sm:p-8" aria-labelledby="shared-files-heading">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 id="shared-files-heading" class="text-xl font-semibold tracking-tight text-white">{{ _('Your drops') }}</h2>
-                <p class="mt-1 text-sm text-slate-400">{{ _('Track every buzz and copy links without exposing your memos.') }}</p>
-            </div>
-            <span class="status-badge status-badge-slate">{{ ngettext('%(num)s drop', '%(num)s drops', user_files|length) }}</span>
-        </div>
+    <section aria-labelledby="shared-files-heading">
+        {# The tab above already reads so on screen. #}
+        <h2 id="shared-files-heading" class="sr-only">{{ _('Your drops') }}</h2>
+        {{ toolbar('shared-files', _('Name, memo, or status'), shared_files_strings.statuses.items(), [
+            ('uploaded:desc', _('Sent (newest)')),
+            ('uploaded:asc', _('Sent (oldest)')),
+            ('downloaded:desc', _('Opened (newest)')),
+            ('downloaded:asc', _('Opened (oldest)')),
+            ('expiry:asc', _('Expiry (soonest)')),
+            ('expiry:desc', _('Expiry (latest)')),
+            ('name:asc', _('Name (A–Z)')),
+            ('name:desc', _('Name (Z–A)')),
+        ], 'uploaded:desc') }}
 
-        <div class="mt-6 flex flex-col gap-4 border-t border-white/6 pt-6 lg:flex-row lg:items-end lg:justify-between">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <label class="block sm:w-72">
-                    <span class="field-label">{{ _('Quick search') }}</span>
-                    <input id="shared-files-search" type="search" class="field-input py-2.5" placeholder="{{ _('Name, memo, or status') }}">
-                </label>
-                <label class="block sm:w-56">
-                    <span class="field-label">{{ _('Sort by') }}</span>
-                    <select id="shared-files-sort" class="field-input py-2.5">
-                        <option value="uploaded:desc" selected>{{ _('Sent (newest)') }}</option>
-                        <option value="downloaded:desc">{{ _('Opened (newest)') }}</option>
-                        <option value="expiry:asc">{{ _('Expiry (soonest)') }}</option>
-                    </select>
-                </label>
-            </div>
-            <div id="shared-files-summary" class="text-sm text-slate-500"></div>
-        </div>
-
-        <div id="shared-files-list" class="mt-5 space-y-3" data-page-size="5" data-status-url="{{ url_for('user_file_statuses') }}">
+        <div class="list-panel">
+        <table role="table" class="list-table" aria-labelledby="shared-files-heading">
+            <thead role="rowgroup">
+                <tr role="row">
+                    {{ sort_header('shared-files', 'name', _('Name'), 'asc') }}
+                    <th role="columnheader" scope="col">{{ _('Status') }}</th>
+                    {{ sort_header('shared-files', 'uploaded', sent_label, 'desc', 'descending') }}
+                    {{ sort_header('shared-files', 'expiry', _('Expiry'), 'asc') }}
+                    {{ sort_header('shared-files', 'downloaded', _('Opened')) }}
+                    <th role="columnheader" scope="col">{{ _('From') }}</th>
+                    <th role="columnheader" scope="col"><span class="sr-only">{{ _('Actions') }}</span></th>
+                </tr>
+            </thead>
             {# Times render in full, in UTC, as machine text (translate="no"); the
                page script swaps in a relative time and puts the full one, in the
                viewer's zone, in the title, both in the page's language. It also
                puts a "File · HH:MM"/"Note · HH:MM" title's time in the viewer's
                zone (data-timed-title + data-title-kind). A memo title is the
                sender's own words, so it isn't translated either. Only an
-               active drop's link still works. #}
+               active drop's link still works. A data-empty cell says that
+               nothing happened yet; the narrow layout leaves it out. #}
             {% macro timestamp(shown, iso) %}<time datetime="{{ iso or '' }}" title="{{ shown }}" translate="no">{{ shown }}</time>{% endmacro %}
+            <tbody id="shared-files-list" role="rowgroup" data-page-size="25" data-status-url="{{ url_for('user_file_statuses') }}">
             {% for file in user_files %}
-            <article class="dashboard-item shared-file-row" aria-labelledby="shared-file-name-{{ file.id }}" data-file-id="{{ file.id }}" data-search-base="{{ (file.display_name ~ ' ' ~ (file.private_note or ''))|lower }}" data-uploaded-at="{{ file.created_at_iso or '' }}" data-expiry-at="{{ file.expiry_at_iso or '' }}" data-downloaded-at="{{ file.downloaded_at_iso or '' }}" data-search-text="{{ (file.display_name ~ ' ' ~ (file.private_note or '') ~ ' ' ~ file.status ~ ' ' ~ file.status_display ~ ' ' ~ (file.downloaded_by_ip or ''))|lower }}">
-                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="min-w-0 flex-1">
-                        <h3 id="shared-file-name-{{ file.id }}" class="truncate text-base font-semibold text-white" title="{{ file.display_name }}"{% if file.display_time_iso %} data-timed-title="{{ file.display_time_iso }}" data-title-kind="{{ 'note' if file.type == 'text' else 'file' }}"{% elif (file.private_note or '')|trim %} translate="no"{% endif %}>{{ file.display_name }}</h3>
-                        <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">{# Translators: when the drop was sent; it agrees with "drop", as the status labels do. #}{{ _('Sent') }}</dt>
-                                <dd class="tabular-nums">{{ timestamp(file.created_at, file.created_at_iso) }}</dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">{{ _('Expiry') }}</dt>
-                                <dd class="tabular-nums">{% if file.expiry_at %}{{ timestamp(file.expiry_at, file.expiry_at_iso) }}{% else %}{{ _('No expiry') }}{% endif %}</dd>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">{{ _('Opened') }}</dt>
-                                <dd class="tabular-nums" data-file-downloaded-at>{% if file.downloaded_at %}{{ timestamp(file.downloaded_at, file.downloaded_at_iso) }}{% else %}{{ shared_files_strings.notYet }}{% endif %}</dd>
-                            </div>
-                            <div class="flex gap-1.5 break-all">
-                                <dt class="font-semibold uppercase tracking-wider text-slate-500">{{ _('From') }}</dt>
-                                <dd class="tabular-nums" data-file-downloaded-by>{{ file.downloaded_by_ip or '—' }}</dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3 lg:justify-end">
-                        <span data-file-status data-status="{{ file.status_key }}" class="status-badge">{{ file.status_display }}</span>
-                        <button type="button" class="copy-url btn-secondary px-4 py-2" data-url="{{ url_for('view_file', file_id=file.id, _external=True) }}" aria-label="{{ shared_files_strings.copyLinkFor|format(name=file.display_name) }}"{% if file.status_key != 'active' %} hidden{% endif %}>
-                            <span class="btn-label">
-                                <span class="copy-label">{{ _('Copy link') }}</span>
-                                <span class="btn-label-sizer" data-label="{{ _('Copy link') }}" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="{{ clipboard_feedback_strings.copied }}" aria-hidden="true"></span>
-                                <span class="btn-label-sizer" data-label="{{ clipboard_feedback_strings.failed }}" aria-hidden="true"></span>
-                            </span>
-                        </button>
-                        <form method="post" action="{{ url_for('delete_file', file_id=file.id) }}" class="inline-block" data-confirm-message="{{ _('Delete this drop?') }}" data-confirm-action="{{ _('Delete') }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn-danger">{{ _('Delete') }}</button>
-                        </form>
-                    </div>
-                </div>
-            </article>
+            <tr role="row" class="shared-file-row" aria-labelledby="shared-file-name-{{ file.id }}" data-file-id="{{ file.id }}" data-name="{{ file.display_name }}" data-status="{{ file.status_key }}" data-search-base="{{ (file.display_name ~ ' ' ~ (file.private_note or ''))|lower }}" data-uploaded-at="{{ file.created_at_iso or '' }}" data-expiry-at="{{ file.expiry_at_iso or '' }}" data-downloaded-at="{{ file.downloaded_at_iso or '' }}" data-search-text="{{ (file.display_name ~ ' ' ~ (file.private_note or '') ~ ' ' ~ file.status ~ ' ' ~ file.status_display ~ ' ' ~ (file.downloaded_by_ip or ''))|lower }}">
+                <th role="rowheader" scope="row"><span id="shared-file-name-{{ file.id }}" class="list-name" title="{{ file.display_name }}"{% if file.display_time_iso %} data-timed-title="{{ file.display_time_iso }}" data-title-kind="{{ 'note' if file.type == 'text' else 'file' }}"{% elif (file.private_note or '')|trim %} translate="no"{% endif %}>{{ file.display_name }}</span></th>
+                <td role="cell" class="list-status"><span data-file-status data-status="{{ file.status_key }}" class="status-badge">{{ file.status_display }}</span></td>
+                <td role="cell" class="list-made" data-label="{{ sent_label }}">{{ timestamp(file.created_at, file.created_at_iso) }}</td>
+                <td role="cell" class="list-expiry" data-label="{{ _('Expiry') }}"{% if not file.expiry_at %} data-empty{% endif %}>{% if file.expiry_at %}{{ timestamp(file.expiry_at, file.expiry_at_iso) }}{% else %}{{ _('No expiry') }}{% endif %}</td>
+                <td role="cell" data-label="{{ _('Opened') }}" data-file-downloaded-at{% if not file.downloaded_at %} data-empty{% endif %}>{% if file.downloaded_at %}{{ timestamp(file.downloaded_at, file.downloaded_at_iso) }}{% else %}{{ shared_files_strings.notYet }}{% endif %}</td>
+                <td role="cell" data-label="{{ _('From') }}" class="list-ip" data-file-downloaded-by title="{{ file.downloaded_by_ip or '' }}"{% if not file.downloaded_by_ip %} data-empty{% endif %}>{{ file.downloaded_by_ip or '—' }}</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="copy-url btn-row btn-row-icon" data-url="{{ url_for('view_file', file_id=file.id, _external=True) }}" aria-label="{{ shared_files_strings.copyLinkFor|format(name=file.display_name) }}"{% if file.status_key != 'active' %} hidden{% endif %}>
+                        {{ action_icon('copy') }}{{ action_icon('copied') }}{{ action_icon('failed') }}
+                        <span class="btn-label">
+                            <span class="copy-label">{{ _('Copy link') }}</span>
+                            <span class="btn-label-sizer" data-label="{{ _('Copy link') }}" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="{{ clipboard_feedback_strings.copied }}" aria-hidden="true"></span>
+                            <span class="btn-label-sizer" data-label="{{ clipboard_feedback_strings.failed }}" aria-hidden="true"></span>
+                        </span>
+                    </button>
+                    <form method="post" action="{{ url_for('delete_file', file_id=file.id) }}" data-confirm-message="{{ _('Delete this drop?') }}" data-confirm-action="{{ _('Delete') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-row btn-row-icon btn-row-danger">{{ action_icon('delete') }}<span class="btn-label">{{ _('Delete') }}</span></button>
+                    </form>
+                </div></td>
+            </tr>
             {% endfor %}
+            </tbody>
+        </table>
+        <p id="shared-files-empty-state" class="list-no-match" hidden>{{ _('No drops match this search.') }}</p>
         </div>
 
         <p id="copy-status" class="sr-only" role="status" aria-label="{{ _('Clipboard') }}"></p>
-
-        <p id="shared-files-empty-state" class="mt-4 hidden rounded-2xl border border-white/6 bg-white/2 px-5 py-6 text-center text-sm text-slate-500">{{ _('No drops match this search.') }}</p>
-
-        {# Shown by the page script once there is more than one page. #}
-        <div id="shared-files-pagination" hidden class="mt-6 flex flex-col gap-3 border-t border-white/6 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <span id="shared-files-page" class="text-sm font-medium text-slate-500"></span>
-            <div class="flex gap-2">
-                <button id="shared-files-prev" type="button" class="btn-secondary px-4 py-2 disabled:pointer-events-none disabled:opacity-40">{{ _('Previous') }}</button>
-                <button id="shared-files-next" type="button" class="btn-secondary px-4 py-2 disabled:pointer-events-none disabled:opacity-40">{{ _('Next') }}</button>
-            </div>
-        </div>
+        {{ pagination('shared-files') }}
     </section>
     {% else %}
     {# Always reachable (#491): an empty list says so and points at the composer. #}
-    <section class="surface-card p-6 text-center sm:p-8" aria-labelledby="shared-files-heading">
-        <h2 id="shared-files-heading" class="text-xl font-semibold tracking-tight text-white">{{ _('Your drops') }}</h2>
-        <p class="mt-2 text-sm text-slate-400">{{ _('You have no drops yet.') }}</p>
-        <a href="{{ url_for('new_drop') }}" data-view-link="new_drop" class="btn-primary mt-6 inline-flex">{{ _('New drop') }}</a>
+    <section class="list-panel px-6 py-10 text-center" aria-labelledby="shared-files-heading">
+        <h2 id="shared-files-heading" class="sr-only">{{ _('Your drops') }}</h2>
+        <p class="text-sm text-slate-400">{{ _('You have no drops yet.') }}</p>
+        <a href="{{ url_for('new_drop') }}" data-view-link="new_drop" class="btn-primary mt-4 inline-flex">{{ _('New drop') }}</a>
     </section>
     {% endif %}
 </div>
@@ -296,10 +278,10 @@
 
 {# -------------------------------------------------------------- Collect #}
 {# Dropzones (ADR-0001): the reversed one-shot flow. #}
-<div id="collect-mode-panel" role="tabpanel" aria-labelledby="collect-mode-label" class="space-y-6"{% if page_mode != 'collect' %} hidden{% endif %}>
+<div id="collect-mode-panel" role="tabpanel" aria-labelledby="collect-mode-label" class="space-y-4"{% if page_mode != 'collect' %} hidden{% endif %}>
     {{ view_rail(_('Collect'), 'new_dropzone', _('New dropzone'), 'dropzone_list', _('Your dropzones'), user_dropzones|length) }}
 
-<div id="new-dropzone-panel" role="tabpanel" aria-labelledby="new-dropzone-tab" class="space-y-6"{% if page_view != 'new_dropzone' %} hidden{% endif %}>
+<div id="new-dropzone-panel" role="tabpanel" aria-labelledby="new-dropzone-tab" class="max-w-4xl space-y-4"{% if page_view != 'new_dropzone' %} hidden{% endif %}>
     <p class="max-w-2xl text-sm leading-relaxed text-slate-400">{{ _('Ask for a file or a note with a one-time request link; the submission is encrypted in the responder’s browser, your memo is not.') }}</p>
 
     <section class="surface-card p-6 sm:p-8" aria-labelledby="dz-create-heading">
@@ -358,15 +340,76 @@
 
 {# -------------------------------------------------------- Dropzone list #}
 <div id="dropzone-list-panel" role="tabpanel" aria-labelledby="dropzone-list-tab"{% if page_view != 'dropzone_list' %} hidden{% endif %}>
-    <section class="surface-card p-6 sm:p-8" aria-labelledby="dz-list-heading">
-        <h2 id="dz-list-heading" class="text-xl font-semibold tracking-tight text-white">{{ _('Your dropzones') }}</h2>
+    <section aria-labelledby="dz-list-heading">
+        {# The tab above already reads so on screen. #}
+        <h2 id="dz-list-heading" class="sr-only">{{ _('Your dropzones') }}</h2>
         {# Why a delete from the list failed: the form's own error line sits in another view. #}
-        <p id="dz-list-error" class="file-error mt-2" role="alert"></p>
-        <ul id="dz-list" class="mt-6 divide-y divide-white/6"></ul>
+        <p id="dz-list-error" class="file-error mb-3" role="alert"></p>
+        <div id="dz-filled" hidden>
+        {{ toolbar('dropzones', _('Memo or status'), [
+            ('awaiting', dropzones_strings.awaiting),
+            ('ready', dropzones_strings.ready),
+            ('collected', dropzones_strings.collected),
+            ('locked', dropzones_strings.locked),
+            ('expired', dropzones_strings.expired),
+        ], [
+            ('created:desc', _('Created (newest)')),
+            ('created:asc', _('Created (oldest)')),
+            ('submitted:desc', _('Submitted (newest)')),
+            ('submitted:asc', _('Submitted (oldest)')),
+            ('collected:desc', _('Collected (newest)')),
+            ('collected:asc', _('Collected (oldest)')),
+            ('expiry:asc', _('Expiry (soonest)')),
+            ('expiry:desc', _('Expiry (latest)')),
+            ('name:asc', _('Name (A–Z)')),
+            ('name:desc', _('Name (Z–A)')),
+        ], 'created:desc') }}
+
+        <div class="list-panel">
+        <table role="table" class="list-table" aria-labelledby="dz-list-heading">
+            <thead role="rowgroup">
+                <tr role="row">
+                    {{ sort_header('dropzones', 'name', _('Name'), 'asc') }}
+                    <th role="columnheader" scope="col">{{ _('Status') }}</th>
+                    {# Between lg and xl there is no room for Collected; the status says it. #}
+                    {{ sort_header('dropzones', 'created', _('Created'), 'desc', 'descending') }}
+                    {{ sort_header('dropzones', 'expiry', _('Expiry'), 'asc') }}
+                    {{ sort_header('dropzones', 'submitted', _('Submitted')) }}
+                    {{ sort_header('dropzones', 'collected', _('Collected'), class='list-wide') }}
+                    <th role="columnheader" scope="col">{{ _('From') }}</th>
+                    <th role="columnheader" scope="col"><span class="sr-only">{{ _('Actions') }}</span></th>
+                </tr>
+            </thead>
+            <tbody id="dropzones-list" role="rowgroup" data-page-size="25"></tbody>
+        </table>
+        <p id="dropzones-empty-state" class="list-no-match" hidden>{{ _('No dropzones match this search.') }}</p>
+        </div>
+        {{ pagination('dropzones') }}
+        <p id="dz-link-note" class="field-help">{{ _('A request link is shown only once, when you create the dropzone. If you no longer have it, delete the dropzone and create a new one.') }}</p>
+        </div>
+
+        {# A row, which features/dropzone-list fills in for each dropzone. It sits in a
+           table because not every parser (happy-dom) keeps a bare <tr>. #}
+        <template id="dropzone-row-template"><table><tbody>
+            <tr role="row">
+                <th role="rowheader" scope="row"><span data-zone-name class="list-name" translate="no"></span></th>
+                <td role="cell" class="list-status"><span data-zone-status class="status-badge"></span> <span data-zone-kind class="list-kind"></span></td>
+                <td role="cell" class="list-made" data-label="{{ _('Created') }}" data-zone-time="created_at" data-empty>—</td>
+                <td role="cell" class="list-expiry" data-label="{{ _('Expiry') }}" data-zone-time="expiry_at" data-empty>{{ _('No expiry') }}</td>
+                <td role="cell" class="list-submitted" data-label="{{ _('Submitted') }}" data-zone-time="link_consumed_at" data-empty>{{ _('Not yet') }}</td>
+                <td role="cell" data-label="{{ _('Collected') }}" class="list-wide" data-zone-time="collected_at" data-empty>{{ _('Not yet') }}</td>
+                <td role="cell" data-label="{{ _('From') }}" class="list-ip" data-zone-from data-empty>—</td>
+                <td role="cell" class="list-actions"><div>
+                    <button type="button" class="btn-row btn-row-primary" data-zone-collect hidden>{{ _('Collect') }}</button>
+                    <button type="button" class="btn-row btn-row-icon btn-row-danger" data-zone-delete>{{ action_icon('delete') }}<span class="btn-label">{{ _('Delete') }}</span></button>
+                </div></td>
+            </tr>
+        </tbody></table></template>
+
         {# Always reachable (#491): an empty list says so and points at the form. #}
-        <div id="dz-empty" class="mt-2 text-center" hidden>
+        <div id="dz-empty" class="list-panel px-6 py-10 text-center" hidden>
             <p class="text-sm text-slate-400">{{ _('No dropzones yet.') }}</p>
-            <a href="{{ url_for('new_dropzone') }}" data-view-link="new_dropzone" class="btn-primary mt-6 inline-flex">{{ _('New dropzone') }}</a>
+            <a href="{{ url_for('new_dropzone') }}" data-view-link="new_dropzone" class="btn-primary mt-4 inline-flex">{{ _('New dropzone') }}</a>
         </div>
     </section>
 </div>

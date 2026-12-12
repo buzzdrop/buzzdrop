@@ -553,21 +553,12 @@ msgid ""
 "The link carries the secret itself, so the server cannot recreate it."
 msgstr ""
 
-#: templates/_dropzones_strings.html
-msgid "Link lost? This dropzone is dead weight — delete it and create a new one."
-msgstr ""
-
 #: templates/_dropzones_strings.html templates/index.html
 msgid "Copy request link"
 msgstr ""
 
 #: templates/_dropzones_strings.html
 msgid "Copied."
-msgstr ""
-
-#: templates/_dropzones_strings.html templates/collect.html
-#: templates/index.html
-msgid "Collect"
 msgstr ""
 
 #: templates/_dropzones_strings.html
@@ -586,36 +577,12 @@ msgstr ""
 msgid "Submission ready"
 msgstr ""
 
-#: templates/_dropzones_strings.html
+#: templates/_dropzones_strings.html templates/index.html
 msgid "Collected"
 msgstr ""
 
 #: templates/_dropzones_strings.html
 msgid "file"
-msgstr ""
-
-#: templates/_dropzones_strings.html templates/users.html
-msgid "Created"
-msgstr ""
-
-#: templates/_dropzones_strings.html templates/index.html
-msgid "Expiry"
-msgstr ""
-
-#: templates/_dropzones_strings.html
-msgid "Submitted"
-msgstr ""
-
-#: templates/_dropzones_strings.html templates/index.html
-msgid "From"
-msgstr ""
-
-#: templates/_dropzones_strings.html templates/index.html
-msgid "No expiry"
-msgstr ""
-
-#: templates/_dropzones_strings.html templates/_shared_files_strings.html
-msgid "Not yet"
 msgstr ""
 
 #: templates/_dropzones_strings.html
@@ -629,6 +596,22 @@ msgstr ""
 #: templates/_dropzones_strings.html
 msgid "Delete this dropzone?"
 msgstr ""
+
+#: templates/_dropzones_strings.html
+msgid "No matching dropzones"
+msgstr ""
+
+#: templates/_dropzones_strings.html templates/_shared_files_strings.html
+#, python-format
+msgid "Page %(page)s of %(total)s"
+msgstr ""
+
+#: templates/_dropzones_strings.html
+#, python-format
+msgid "Showing %(first)s–%(last)s of %(count)s dropzone"
+msgid_plural "Showing %(first)s–%(last)s of %(count)s dropzones"
+msgstr[0] ""
+msgstr[1] ""
 
 #: templates/_dropzones_strings.html
 msgid "Could not create the dropzone. Please try again."
@@ -655,6 +638,30 @@ msgstr ""
 #: templates/_language_menu.html
 #, python-format
 msgid "Language: %(language)s"
+msgstr ""
+
+#: templates/_list_table.html
+msgid "Quick search"
+msgstr ""
+
+#: templates/_list_table.html templates/index.html
+msgid "Status"
+msgstr ""
+
+#: templates/_list_table.html
+msgid "All statuses"
+msgstr ""
+
+#: templates/_list_table.html
+msgid "Sort by"
+msgstr ""
+
+#: templates/_list_table.html
+msgid "Previous"
+msgstr ""
+
+#: templates/_list_table.html
+msgid "Next"
 msgstr ""
 
 #: templates/_password_gate.html
@@ -796,13 +803,12 @@ msgstr ""
 msgid "Copy link for %(name)s"
 msgstr ""
 
-#: templates/_shared_files_strings.html
-msgid "No matching drops"
+#: templates/_shared_files_strings.html templates/index.html
+msgid "Not yet"
 msgstr ""
 
 #: templates/_shared_files_strings.html
-#, python-format
-msgid "Page %(page)s of %(total)s"
+msgid "No matching drops"
 msgstr ""
 
 #: templates/_shared_files_strings.html
@@ -962,6 +968,10 @@ msgid "You have one attempt — check the password before you continue."
 msgid_plural "You have %(num)s attempts — check the password before you continue."
 msgstr[0] ""
 msgstr[1] ""
+
+#: templates/collect.html templates/index.html
+msgid "Collect"
+msgstr ""
 
 #: templates/collect.html
 msgid "Collection progress"
@@ -1159,19 +1169,9 @@ msgstr ""
 msgid "Sending progress"
 msgstr ""
 
+#. when the drop was sent; it agrees with "drop", as the status labels do.
 #: templates/index.html
-msgid "Track every buzz and copy links without exposing your memos."
-msgstr ""
-
-#: templates/index.html
-#, python-format
-msgid "%(num)s drop"
-msgid_plural "%(num)s drops"
-msgstr[0] ""
-msgstr[1] ""
-
-#: templates/index.html
-msgid "Quick search"
+msgid "Sent"
 msgstr ""
 
 #: templates/index.html
@@ -1179,11 +1179,11 @@ msgid "Name, memo, or status"
 msgstr ""
 
 #: templates/index.html
-msgid "Sort by"
+msgid "Sent (newest)"
 msgstr ""
 
 #: templates/index.html
-msgid "Sent (newest)"
+msgid "Sent (oldest)"
 msgstr ""
 
 #: templates/index.html
@@ -1191,12 +1191,43 @@ msgid "Opened (newest)"
 msgstr ""
 
 #: templates/index.html
+msgid "Opened (oldest)"
+msgstr ""
+
+#: templates/index.html
 msgid "Expiry (soonest)"
 msgstr ""
 
-#. when the drop was sent; it agrees with "drop", as the status labels do.
 #: templates/index.html
-msgid "Sent"
+msgid "Expiry (latest)"
+msgstr ""
+
+#: templates/index.html
+msgid "Name (A–Z)"
+msgstr ""
+
+#: templates/index.html
+msgid "Name (Z–A)"
+msgstr ""
+
+#: templates/index.html
+msgid "Name"
+msgstr ""
+
+#: templates/index.html
+msgid "Expiry"
+msgstr ""
+
+#: templates/index.html
+msgid "From"
+msgstr ""
+
+#: templates/index.html templates/users.html
+msgid "Actions"
+msgstr ""
+
+#: templates/index.html
+msgid "No expiry"
 msgstr ""
 
 #: templates/index.html templates/success.html
@@ -1207,20 +1238,12 @@ msgstr ""
 msgid "Delete this drop?"
 msgstr ""
 
-#: templates/index.html templates/success.html templates/users.html
-msgid "Clipboard"
-msgstr ""
-
 #: templates/index.html
 msgid "No drops match this search."
 msgstr ""
 
-#: templates/index.html
-msgid "Previous"
-msgstr ""
-
-#: templates/index.html
-msgid "Next"
+#: templates/index.html templates/success.html templates/users.html
+msgid "Clipboard"
 msgstr ""
 
 #: templates/index.html
@@ -1261,6 +1284,52 @@ msgstr ""
 
 #: templates/index.html
 msgid "See it in your dropzones"
+msgstr ""
+
+#: templates/index.html
+msgid "Memo or status"
+msgstr ""
+
+#: templates/index.html
+msgid "Created (newest)"
+msgstr ""
+
+#: templates/index.html
+msgid "Created (oldest)"
+msgstr ""
+
+#: templates/index.html
+msgid "Submitted (newest)"
+msgstr ""
+
+#: templates/index.html
+msgid "Submitted (oldest)"
+msgstr ""
+
+#: templates/index.html
+msgid "Collected (newest)"
+msgstr ""
+
+#: templates/index.html
+msgid "Collected (oldest)"
+msgstr ""
+
+#: templates/index.html templates/users.html
+msgid "Created"
+msgstr ""
+
+#: templates/index.html
+msgid "Submitted"
+msgstr ""
+
+#: templates/index.html
+msgid "No dropzones match this search."
+msgstr ""
+
+#: templates/index.html
+msgid ""
+"A request link is shown only once, when you create the dropzone. If you "
+"no longer have it, delete the dropzone and create a new one."
 msgstr ""
 
 #: templates/index.html
@@ -1470,10 +1539,6 @@ msgstr ""
 
 #: templates/users.html
 msgid "Expires"
-msgstr ""
-
-#: templates/users.html
-msgid "Actions"
 msgstr ""
 
 #: templates/users.html

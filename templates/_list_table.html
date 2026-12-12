@@ -1,0 +1,54 @@
+{# What the drop list and the dropzone list share around their tables
+   (features/list-table): the toolbar, a sortable column's header and the
+   footer. Ids carry the list's prefix. Every table element names its role:
+   below lg the CSS lays the rows out as blocks, and a browser drops a
+   table's own roles once it isn't displayed as one. #}
+
+{% macro toolbar(prefix, search_hint, statuses, sorts, default_sort) %}
+<div class="list-toolbar">
+    <input id="{{ prefix }}-search" type="search" class="field-compact list-search" aria-label="{{ _('Quick search') }}" placeholder="{{ search_hint }}">
+    <select id="{{ prefix }}-status" class="field-compact" aria-label="{{ _('Status') }}">
+        <option value="">{{ _('All statuses') }}</option>
+        {% for key, label in statuses %}
+        <option value="{{ key }}">{{ label }}</option>
+        {% endfor %}
+    </select>
+    {# From lg up the column headers sort; the menu is for the narrow layout, which has none. #}
+    <select id="{{ prefix }}-sort" class="field-compact lg:hidden" aria-label="{{ _('Sort by') }}">
+        {% for value, label in sorts %}
+        <option value="{{ value }}"{% if value == default_sort %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <p id="{{ prefix }}-summary" class="list-summary" aria-live="polite"></p>
+</div>
+{% endmacro %}
+
+{# `first` is the direction a first click sorts in. #}
+{% macro sort_header(prefix, field, label, first='desc', current='', class='') %}
+<th role="columnheader" scope="col"{% if class %} class="{{ class }}"{% endif %}{% if current %} aria-sort="{{ current }}"{% endif %}><button type="button" class="list-sort" data-sort-for="{{ prefix }}" data-sort-field="{{ field }}" data-sort-first="{{ first }}">{{ label }}</button></th>
+{% endmacro %}
+
+{# A row's action: below lg an icon alone, from lg up its word alone. The
+   button is named by its aria-label or by the word, which stays readable to
+   assistive tech. Copy's icon gives way to a tick or a cross while the
+   button carries data-outcome (features/clipboard-feedback). #}
+{% macro action_icon(name) %}
+{%- set paths = {
+    'copy': 'M8 4v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.2a2 2 0 0 0-.6-1.4l-3.2-3.2A2 2 0 0 0 14.8 2H10a2 2 0 0 0-2 2ZM16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2',
+    'copied': 'm5 12.5 4.5 4.5L19 7.5',
+    'failed': 'M6 6l12 12M18 6 6 18',
+    'delete': 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3',
+} -%}
+<svg class="row-icon row-icon-{{ name }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>
+{%- endmacro %}
+
+{% macro pagination(prefix) %}
+{# Shown by the page script once there is more than one page. #}
+<div id="{{ prefix }}-pagination" hidden class="list-pagination">
+    <span id="{{ prefix }}-page" class="tabular-nums"></span>
+    <div class="flex gap-2">
+        <button id="{{ prefix }}-prev" type="button" class="btn-row">{{ _('Previous') }}</button>
+        <button id="{{ prefix }}-next" type="button" class="btn-row">{{ _('Next') }}</button>
+    </div>
+</div>
+{% endmacro %}

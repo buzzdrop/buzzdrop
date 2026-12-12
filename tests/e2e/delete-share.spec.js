@@ -16,7 +16,7 @@ test('the uploader deletes a file and the link is dead', async ({ page, recipien
     // for this one's own row.
     await page.goto('/drops');
     await page.getByRole('searchbox', { name: 'Quick search' }).fill(file.name);
-    const row = page.getByRole('article', { name: file.name });
+    const row = page.getByRole('row', { name: file.name });
     await expect(row).toHaveCount(1);
 
     // The dialog opens on Cancel, and Esc declines: the drop stays.
@@ -24,6 +24,7 @@ test('the uploader deletes a file and the link is dead', async ({ page, recipien
     await row.getByRole('button', { name: 'Delete' }).click();
     const confirm = page.getByRole('alertdialog', { name: 'Delete this drop?' });
     await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(confirm.getByText(file.name)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(confirm).toBeHidden();
     await expect(row).toHaveCount(1);
