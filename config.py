@@ -50,6 +50,8 @@ def _looks_like_placeholder(value: Optional[str]) -> bool:
 
 # Production refuses shorter secrets; `openssl rand -hex 32` gives 64.
 MIN_SECRET_LENGTH = 32
+MIN_SESSION_LIFETIME_SECONDS = 60
+MIN_CONTENT_LENGTH_BYTES = 1024
 SECRET_HINT = "Generate one with: openssl rand -hex 32"
 
 
@@ -281,12 +283,14 @@ class Config:
             raise ValueError(
                 "SESSION_COOKIE_SAMESITE=None requires SESSION_COOKIE_SECURE=true"
             )
-        if cls.PERMANENT_SESSION_LIFETIME < 60:
-            raise ValueError("PERMANENT_SESSION_LIFETIME must be at least 60 seconds")
+        if cls.PERMANENT_SESSION_LIFETIME < MIN_SESSION_LIFETIME_SECONDS:
+            raise ValueError(
+                f"PERMANENT_SESSION_LIFETIME must be at least {MIN_SESSION_LIFETIME_SECONDS} seconds")
 
         # Validate max content length
-        if cls.MAX_CONTENT_LENGTH < 1024:  # Minimum 1KB
-            raise ValueError("MAX_CONTENT_LENGTH must be at least 1024 bytes")
+        if cls.MAX_CONTENT_LENGTH < MIN_CONTENT_LENGTH_BYTES:
+            raise ValueError(
+                f"MAX_CONTENT_LENGTH must be at least {MIN_CONTENT_LENGTH_BYTES} bytes")
 
         if cls.SMTP_PORT < 1:
             raise ValueError("SMTP_PORT must be greater than 0")

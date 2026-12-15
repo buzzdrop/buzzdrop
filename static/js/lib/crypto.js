@@ -89,13 +89,13 @@ const HKDF_INFO_ENC = encoder.encode('enc');
 const HKDF_INFO_VER = encoder.encode('ver');
 const HKDF_INFO_FILE = encoder.encode('file');
 const HKDF_INFO_DOWNLOAD_TICKET = encoder.encode('buzzdrop-download-ticket');
-const SALT_LENGTH = 16;
+export const SALT_LENGTH = 16;
 const IV_LENGTH = 12;
-const SHARE_LENGTH = 32;
+export const SHARE_LENGTH = 32;
 // Smallest legal blob: magic + salt + iv + GCM tag (16) + the inner header
 // (8) + receipt (32) + name length (2) — anything shorter can't be a BKV3
 // blob.
-const MIN_BLOB_LENGTH = 4 + 16 + 12 + 16 + 8 + 32 + 2;
+export const MIN_BLOB_LENGTH = 4 + 16 + 12 + 16 + 8 + 32 + 2;
 
 /**
  * Encrypt data for a share.

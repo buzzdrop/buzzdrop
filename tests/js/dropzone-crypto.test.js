@@ -4,16 +4,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    createDropzoneSecrets, deriveSubmitVerifier, openDropzone, sealSubmission,
+    createDropzoneSecrets, deriveSubmitVerifier, MIN_SUBMISSION_LENGTH, openDropzone, SALT_LENGTH, sealSubmission,
+    WRAPPED_LENGTH,
 } from '../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
 const encoder = new TextEncoder();
 const PASSWORD = 'alamakota123#$';
-// The format's sizes, in bytes.
-const SALT_LENGTH = 16;
-const WRAPPED_LENGTH = 12 + 32 + 16; // iv + key + tag
-const EMPTY_ENVELOPE_LENGTH = 4 + 12 + 16; // 'BKD1' + iv + tag
 const HEX64 = /^[0-9a-f]{64}$/;
 // A wrapped key travels as iv(12) ‖ AES-GCM ct (32B + tag) — 120 hex.
 const HEX120 = /^[0-9a-f]{120}$/;
@@ -118,24 +115,24 @@ test('a tampered or malformed blob is refused', async () => {
     // An envelope with nothing in it is one still, though it doesn't
     // decrypt; a byte less isn't.
     await assert.rejects(
-        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, EMPTY_ENVELOPE_LENGTH - 1)),
+        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, MIN_SUBMISSION_LENGTH - 1)),
         /Unsupported share format/);
     await assert.rejects(
-        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, EMPTY_ENVELOPE_LENGTH)),
+        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, MIN_SUBMISSION_LENGTH)),
         { name: 'OperationError' });
     // a non-bytes blob must hit the runtime guard too
     await assert.rejects(attempt.finish(secrets.ws, sealed.wk,
         /** @type {any} */ ('not-bytes')));
 });
 
-test('openDropzone takes a 16-byte salt and nothing else', async () => {
+test('openDropzone takes a salt of its size and nothing else', async () => {
     assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(SALT_LENGTH - 1))),
         /Unsupported dropzone format/);
     assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(SALT_LENGTH + 1))),
         /Unsupported dropzone format/);
     // @ts-expect-error -- a non-bytes salt must hit the runtime guard
     assert.throws(() => openDropzone('aabbccdd'));
-    assert.doesNotThrow(() => openDropzone(crypto.getRandomValues(new Uint8Array(16))));
+    assert.doesNotThrow(() => openDropzone(crypto.getRandomValues(new Uint8Array(SALT_LENGTH))));
 });
 
 test('unlock derives the master key once per attempt', async () => {

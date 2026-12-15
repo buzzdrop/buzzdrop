@@ -11,6 +11,7 @@ from flask import url_for
 import app as app_module
 from auth import get_users
 from conftest import CSRF_TOKEN, multipart_request
+from tokens import TOKEN_LABEL_MAX_LENGTH
 
 
 def login(client, username='testuser', password='password'):
@@ -278,21 +279,17 @@ def test_drop_statuses_without_a_session(client):
     assert flashed(client) == []
 
 
-# The most drops one poll may ask about.
-MOST_STATUSES = 50
-
-
 def test_drop_statuses_of_the_most_drops_at_once(client, file_record):
     login(client)
-    ids = [file_record(f'file-{i}') for i in range(MOST_STATUSES)]
+    ids = [file_record(f'file-{i}') for i in range(app_module.MAX_STATUS_IDS)]
     response = client.get(url_for('user_file_statuses', id=ids))
     assert response.status_code == 200
-    assert len(response.get_json()['files']) == MOST_STATUSES
+    assert len(response.get_json()['files']) == app_module.MAX_STATUS_IDS
 
 
 def test_drop_statuses_of_one_drop_too_many(client):
     login(client)
-    ids = [f'file-{i}' for i in range(MOST_STATUSES + 1)]
+    ids = [f'file-{i}' for i in range(app_module.MAX_STATUS_IDS + 1)]
     response = client.get(url_for('user_file_statuses', id=ids))
     assert response.status_code == 400
     assert response.get_json() == {'error': 'Too many file IDs'}
@@ -356,6 +353,6 @@ def test_token_with_an_invalid_expiry(client):
 def test_token_with_an_overlong_label(client):
     login(client)
     response = client.post(url_for('create_api_token'),
-                           json={'label': 'x' * 65, 'csrf_token': CSRF_TOKEN})
+                           json={'label': 'x' * (TOKEN_LABEL_MAX_LENGTH + 1), 'csrf_token': CSRF_TOKEN})
     assert_refused(response, 400, 'invalid_label',
-                   'label must be at most 64 characters')
+                   f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters')

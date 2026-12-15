@@ -13,7 +13,8 @@ from datetime import timedelta
 import pytest
 from flask import url_for
 
-from conftest import KEY_HEX_LENGTH, TICK, import_buzz
+from app import _KEY_MATERIAL_HEX_LENGTH
+from conftest import TICK, import_buzz
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -204,8 +205,8 @@ def test_key_release_upload_rejects_partial_handshake(client):
            'key_verifier': 'c' * verifier, 'receipt_hash': 'd' * receipt_hash,
            'csrf_token': csrf}
           for verifier, receipt_hash in (
-              (KEY_HEX_LENGTH - 1, KEY_HEX_LENGTH), (KEY_HEX_LENGTH + 1, KEY_HEX_LENGTH),
-              (KEY_HEX_LENGTH, KEY_HEX_LENGTH - 1), (KEY_HEX_LENGTH, KEY_HEX_LENGTH + 1))),
+              (_KEY_MATERIAL_HEX_LENGTH - 1, _KEY_MATERIAL_HEX_LENGTH), (_KEY_MATERIAL_HEX_LENGTH + 1, _KEY_MATERIAL_HEX_LENGTH),
+              (_KEY_MATERIAL_HEX_LENGTH, _KEY_MATERIAL_HEX_LENGTH - 1), (_KEY_MATERIAL_HEX_LENGTH, _KEY_MATERIAL_HEX_LENGTH + 1))),
     ):
         response = client.post(
             url_for('upload_file'),
@@ -433,8 +434,8 @@ def test_release_missing_file_is_404(client):
 
 @pytest.mark.parametrize('body', [
     {},
-    {'v': 'b' * (KEY_HEX_LENGTH - 1)},
-    {'v': 'b' * (KEY_HEX_LENGTH + 1)},
+    {'v': 'b' * (_KEY_MATERIAL_HEX_LENGTH - 1)},
+    {'v': 'b' * (_KEY_MATERIAL_HEX_LENGTH + 1)},
     {'v': 'zz' * 32},
     {'v': 123},
     {'v': None},

@@ -5,7 +5,7 @@ from flask import url_for, session
 
 import io
 from urllib.parse import urlparse
-from tests.integration.test_dropzones import MEMO_MAX_LENGTH
+from app import DROPZONE_MEMO_MAX_LENGTH
 from tokens import TOKEN_LABEL_MAX_LENGTH
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -198,7 +198,7 @@ def test_a_collect_link_survives_the_login_hop(client):
 
 
 @pytest.mark.parametrize('path, label, longest', [
-    ('/dropzones/new', 'id="dz-memo"', MEMO_MAX_LENGTH),
+    ('/dropzones/new', 'id="dz-memo"', DROPZONE_MEMO_MAX_LENGTH),
     ('/users', 'aria-label="Token label"', TOKEN_LABEL_MAX_LENGTH),
 ])
 def test_a_field_takes_no_more_than_the_server_keeps(client, path, label, longest):

@@ -159,7 +159,7 @@ def test_decrypt_requires_server_share():
 @pytest.mark.parametrize('over', [0, 1])
 def test_encrypt_cuts_the_name_at_what_its_length_field_holds(over):
     buzz = import_buzz()
-    longest = 2 ** (8 * buzz._NAME_LEN_BYTES) - 1
+    longest = buzz._MAX_NAME_BYTES
     h = os.urandom(32)
     blob, _v, _rh = buzz.encrypt_file(b'data', 'pw', h, name='n' * (longest + over))
 
@@ -210,8 +210,7 @@ def test_decrypt_refuses_a_plaintext_a_byte_short_of_its_head(opened, plaintext)
 def test_decrypt_submission_needs_room_for_the_iv_and_tag():
     from cryptography.exceptions import InvalidTag
     buzz = import_buzz()
-    tag_length = 16
-    blob = b'BKD1' + b'\x00' * (buzz._IV_LEN + tag_length)
+    blob = b'BKD1'.ljust(buzz._MIN_SUBMISSION_LEN, b'\x00')
     with pytest.raises(InvalidTag):
         buzz.decrypt_dropzone_submission(blob, b'k' * 32)
     with pytest.raises(ValueError, match='Unsupported share format'):
@@ -224,8 +223,7 @@ def test_unwrap_takes_a_wrapped_key_of_exactly_its_size():
     buzz = import_buzz()
     key, iv, secret = b'k' * 32, b'i' * 12, b's' * 32
     wrapped = iv + AESGCM(key).encrypt(iv, secret, None)
-    # iv(12) + key(32) + tag(16): what the server and the browser use too.
-    assert len(wrapped) == buzz._WRAPPED_KEY_LEN == 60
+    assert len(wrapped) == buzz._WRAPPED_KEY_LEN
     assert buzz._unwrap_dropzone_key(key, wrapped) == secret
     for wrong in (wrapped[:-1], wrapped + b'x'):
         with pytest.raises(ValueError, match='Invalid wrapped key'):

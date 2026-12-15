@@ -9,12 +9,9 @@
 // download ticket /download requires from H (HKDF), fetches the ciphertext
 // with it — only after the password held — then reports the receipt.
 
-import { downloadTicket } from '../../lib/crypto.js';
+import { downloadTicket, SHARE_LENGTH } from '../../lib/crypto.js';
 import { fileExtension } from '../../lib/file-extensions.js';
 import { bytesToHex, hexToBytes } from '../../lib/hex.js';
-
-// The server share H that /upload/begin mints (docs/true-one-time.md §6).
-const SERVER_SHARE_BYTES = 32;
 
 /**
  * @typedef {import('../../lib/hex.js').Bytes} Bytes
@@ -186,7 +183,7 @@ export async function createShare(payload, password, options, deps) {
         const body = await begun.json();
         fileId = body.file_id;
         h = hexToBytes(body.h);
-        if (h.length !== SERVER_SHARE_BYTES) throw new Error('server share H has the wrong length');
+        if (h.length !== SHARE_LENGTH) throw new Error('server share H has the wrong length');
     } catch {
         return { kind: 'refused', reason: 'handshake_refused' };
     }

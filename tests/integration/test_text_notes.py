@@ -3,6 +3,8 @@ from markupsafe import escape
 import pytest
 from flask import url_for
 
+from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH
+
 from unittest import mock
 
 def login_user(client, username, password):
@@ -118,23 +120,18 @@ def test_upload_text_note_stores_private_note(client, files_store):
     assert note_info is not None
     assert note_info['private_note'] == 'Password for the ZIP'
 
-# The envelope's salt follows its BKV3 magic.
-SALT_BYTES = 16
-
-
-@pytest.mark.parametrize('salt_length, stored', [
-    (SALT_BYTES - 1, None), (SALT_BYTES, 'ab' * SALT_BYTES)])
-def test_upload_keeps_the_salt_of_a_whole_envelope_prefix(client, files_store, salt_length, stored):
+@pytest.mark.parametrize('short_by', [0, 1])
+def test_upload_keeps_the_salt_of_a_whole_envelope_prefix(client, files_store, short_by):
     """A blob a byte short of its salt is no envelope."""
     login_user(client, 'testuser', 'password')
-    blob = b'BKV3' + b'\xab' * salt_length
+    salt = b'\xab' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC) - short_by)
 
     response = upload_note(client, files_store,
-                           data={'note_text': base64.b64encode(blob).decode()})
+                           data={'note_text': base64.b64encode(_ENVELOPE_MAGIC + salt).decode()})
 
     assert response.status_code == 200
     share = files_store.get_key_share(response.get_json()['file_id'])
-    assert share['salt'] == stored
+    assert share['salt'] == (None if short_by else salt.hex())
 
 
 def test_view_text_note_shows_correct_template(client, app, files_store):

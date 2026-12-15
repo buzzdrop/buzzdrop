@@ -317,7 +317,7 @@
                 </div>
                 <div>
                     <label for="dz-memo" class="field-label">{{ _('Memo') }} <span class="text-slate-500">({{ _('optional') }})</span></label>
-                    <input id="dz-memo" type="text" class="field-input" maxlength="200">
+                    <input id="dz-memo" type="text" class="field-input" maxlength="{{ dropzone_memo_max_length }}">
                 </div>
                 <button id="dz-create-btn" type="button" class="btn-primary shrink-0 sm:col-span-2 lg:col-span-1">{{ _('Create dropzone') }}</button>
             </div>

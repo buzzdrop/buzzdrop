@@ -4,6 +4,8 @@ import os
 from datetime import timedelta
 import pytest
 
+from tokens import TOKEN_LABEL_MAX_LENGTH
+
 
 def _csrf_headers(client):
     with client.session_transaction() as session:
@@ -144,13 +146,13 @@ def test_create_token_without_a_label_stores_none(user_client, db_instance, body
 
 
 def test_create_token_accepts_a_label_of_the_maximum_length(user_client, db_instance):
-    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': 'x' * 64})
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': 'x' * TOKEN_LABEL_MAX_LENGTH})
     assert resp.status_code == 201
-    assert _created_token_labels(user_client) == ['x' * 64]
+    assert _created_token_labels(user_client) == ['x' * TOKEN_LABEL_MAX_LENGTH]
 
 
 @pytest.mark.parametrize('label, error', [
-    ('x' * 65, 'label must be at most 64 characters'),
+    ('x' * (TOKEN_LABEL_MAX_LENGTH + 1), f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters'),
     ('line\nbreak', 'label must not contain control characters'),
     ('line\u2028break', 'label must not contain control characters'),
     ('zero\u200bwidth', 'label must not contain control characters'),

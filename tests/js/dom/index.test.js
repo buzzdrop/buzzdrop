@@ -1,6 +1,7 @@
 import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
-import { COPIED_FLASH_MS, FAILED_FLASH_MS, settleClipboard } from '../support/clipboard.js';
+import { COPIED_FLASH_MS, FAILED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
+import { settleClipboard } from '../support/clipboard.js';
 import { PASSWORDS, openUploadPage, screen } from '../support/pages/upload.js';
 
 // Six EFF words score ~77.5 bits (strong); seven score ~90.5, past the 90 bits

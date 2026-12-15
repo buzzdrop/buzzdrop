@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { COPIED_FLASH_MS, settleClipboard } from '../support/clipboard.js';
+import { COPIED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
+import { settleClipboard } from '../support/clipboard.js';
 import { DEFAULT_MESSAGE, DEFAULT_PASSWORD, openShare, screen } from '../support/pages/view.js';
 
 const WRONG_PASSWORD = 'wrong horse';

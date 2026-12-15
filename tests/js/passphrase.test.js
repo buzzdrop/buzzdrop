@@ -5,7 +5,9 @@ import { EFF_WORDLIST } from '../../static/js/lib/eff-wordlist.js';
 import {
     assessPassword,
     generatePassphrase,
+    MAX_PASSPHRASE_WORDS,
     MIN_ENTROPY_BITS,
+    MIN_PASSPHRASE_WORDS,
     STRONG_ENTROPY_BITS,
 } from '../../static/js/lib/passphrase.js';
 
@@ -130,16 +132,15 @@ test('weak gives way to fair, and fair to strong, at their limits', () => {
     }
 });
 
-const FEWEST_WORDS = 4;
-const MOST_WORDS = 12;
-
 test('too few or too many words are scored by their characters, not as a passphrase', () => {
     /** @param {number} count */
     const isByWords = (count) => {
         const { bits } = assessPassword(EFF_WORDLIST.slice(0, count).join('-'));
         return Math.abs(bits - count * Math.log2(7776)) < 0.01;
     };
-    assert.deepEqual([FEWEST_WORDS - 1, FEWEST_WORDS, MOST_WORDS, MOST_WORDS + 1].map(isByWords), [false, true, true, false]);
+    assert.deepEqual([
+        MIN_PASSPHRASE_WORDS - 1, MIN_PASSPHRASE_WORDS, MAX_PASSPHRASE_WORDS, MAX_PASSPHRASE_WORDS + 1,
+    ].map(isByWords), [false, true, true, false]);
 });
 
 /** @param {string} password @param {number} pool - how many characters it draws from */

@@ -5,6 +5,7 @@ import sys
 
 import pytest
 
+import config
 from config import Config, DevelopmentConfig, ProductionConfig, _looks_like_placeholder
 
 
@@ -71,13 +72,13 @@ def test_validate_allows_distinct_token_hash_secret_in_production(monkeypatch):
     ('FLASK_SECRET_KEY', 'SECRET_KEY'),
     ('TOKEN_HASH_SECRET', 'TOKEN_HASH_SECRET'),
 ])
-def test_validate_rejects_a_secret_shorter_than_32_in_production(monkeypatch, name, attr):
+def test_validate_rejects_a_secret_shorter_than_the_minimum_in_production(monkeypatch, name, attr):
     monkeypatch.setenv('FLASK_ENV', 'production')
     monkeypatch.setattr(Config, 'SECRET_KEY', SESSION_SECRET)
     monkeypatch.setattr(Config, 'TOKEN_HASH_SECRET', TOKEN_SECRET)
-    monkeypatch.setattr(Config, attr, 'x' * 31)
+    monkeypatch.setattr(Config, attr, 'x' * (config.MIN_SECRET_LENGTH - 1))
 
-    with pytest.raises(ValueError, match=f'{name} must be at least 32 characters.*openssl rand -hex 32'):
+    with pytest.raises(ValueError, match=f'{name} must be at least {config.MIN_SECRET_LENGTH} characters.*openssl rand -hex 32'):
         Config.validate()
 
 
@@ -86,14 +87,14 @@ def test_validate_names_the_length_before_equal_short_secrets(monkeypatch):
     monkeypatch.setattr(Config, 'SECRET_KEY', 'shared-secret')
     monkeypatch.setattr(Config, 'TOKEN_HASH_SECRET', 'shared-secret')
 
-    with pytest.raises(ValueError, match='FLASK_SECRET_KEY must be at least 32 characters'):
+    with pytest.raises(ValueError, match=f'FLASK_SECRET_KEY must be at least {config.MIN_SECRET_LENGTH} characters'):
         Config.validate()
 
 
-def test_validate_accepts_secrets_of_exactly_32_in_production(monkeypatch):
+def test_validate_accepts_secrets_of_exactly_the_minimum_in_production(monkeypatch):
     monkeypatch.setenv('FLASK_ENV', 'production')
-    monkeypatch.setattr(Config, 'SECRET_KEY', 'a' * 32)
-    monkeypatch.setattr(Config, 'TOKEN_HASH_SECRET', 'b' * 32)
+    monkeypatch.setattr(Config, 'SECRET_KEY', 'a' * config.MIN_SECRET_LENGTH)
+    monkeypatch.setattr(Config, 'TOKEN_HASH_SECRET', 'b' * config.MIN_SECRET_LENGTH)
 
     Config.validate()
 
@@ -231,11 +232,18 @@ def test_validate_refuses_a_header_that_cannot_be_trusted(monkeypatch, header, m
         Config.validate()
 
 
+def test_a_production_secret_needs_32_characters():
+    """A shorter one is easier to guess, and a guessed one forges logins (#379)."""
+    assert config.MIN_SECRET_LENGTH == 32
+
+
 # --- the lowest value each number may have ----------------------------------
 
 MINIMUMS = [
-    ('PERMANENT_SESSION_LIFETIME', 60, 'must be at least 60 seconds'),
-    ('MAX_CONTENT_LENGTH', 1024, 'must be at least 1024 bytes'),
+    ('PERMANENT_SESSION_LIFETIME', config.MIN_SESSION_LIFETIME_SECONDS,
+     f'must be at least {config.MIN_SESSION_LIFETIME_SECONDS} seconds'),
+    ('MAX_CONTENT_LENGTH', config.MIN_CONTENT_LENGTH_BYTES,
+     f'must be at least {config.MIN_CONTENT_LENGTH_BYTES} bytes'),
     ('SMTP_PORT', 1, 'must be greater than 0'),
     ('SMTP_TIMEOUT_SECONDS', 1, 'must be greater than 0'),
     ('KEY_RELEASE_MAX_ATTEMPTS', 1, 'must be at least 1'),

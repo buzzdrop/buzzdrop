@@ -1,10 +1,10 @@
 import { within } from '@testing-library/dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { COPIED_FLASH_MS, FAILED_FLASH_MS, settleClipboard } from '../support/clipboard.js';
+import { COPIED_FLASH_MS, FAILED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
+import { REVEAL_MS } from '../../../static/js/pages/success/success-page.js';
+import { settleClipboard } from '../support/clipboard.js';
 import { PAGE_PATH, SHARE_LINK, openSuccessPage, screen } from '../support/pages/success.js';
 
-/** How long a revealed password stays shown (pages/success). */
-const REVEAL_MS = 5000;
 const PAGE_URL = `http://localhost${PAGE_PATH}`;
 const copyLinkButton = () => screen.getByRole('button', { name: 'Copy link' });
 const copyOneClickButton = () => screen.getByRole('button', { name: 'Copy one-click link' });

@@ -424,6 +424,17 @@ def language_processor():
     return {'page_language': language, 'og_locale': i18n.og_locale(language), 'language_menu': menu}
 
 
+# How long a flash toast stays (templates/_flash_toasts.html); an error longer,
+# as it has to be read.
+SUCCESS_TOAST_MS = 6000
+ERROR_TOAST_MS = 10000
+
+
+@app.context_processor
+def toast_processor():
+    return {'success_toast_ms': SUCCESS_TOAST_MS, 'error_toast_ms': ERROR_TOAST_MS}
+
+
 @app.context_processor
 def csrf_token_processor():
     return {'csrf_token': _get_csrf_token}
@@ -1024,6 +1035,7 @@ def _signed_in_page(view):
             user_dropzones=user_dropzones,
             allowed_extensions=sorted(current_app.config.get('ALLOWED_EXTENSIONS')),
             max_content_length=current_app.config.get('MAX_CONTENT_LENGTH'),
+            dropzone_memo_max_length=DROPZONE_MEMO_MAX_LENGTH,
             configured_notification_email=current_user.get('email'),
             status_labels=status_labels(_),
             # Send or Collect (#410), then new or list within it (#491).
@@ -1040,11 +1052,15 @@ def _signed_in_page(view):
     return redirect(url_for('login', next=f'{request.script_root}{request.path}' + (f'?{query}' if query else '')))
 
 
+# The most drops one status poll may ask about.
+MAX_STATUS_IDS = 50
+
+
 @app.route('/api/user/files/status', methods=['GET'])
 @json_login_required
 def user_file_statuses():
     requested_ids = list(dict.fromkeys(request.args.getlist('id')))
-    if len(requested_ids) > 50:
+    if len(requested_ids) > MAX_STATUS_IDS:
         return {'error': 'Too many file IDs'}, 400
 
     current_user = get_current_user()
@@ -1391,11 +1407,14 @@ def set_security_headers(response):
     return response
 
 
+_KEY_MATERIAL_HEX_LENGTH = 64  # 32 bytes
+
+
 def _is_valid_key_material(value) -> bool:
-    """Key material (H, V, receipt hash) travels as 64 lowercase hex chars (32 bytes)."""
+    """Key material (H, V, receipt hash) travels as lowercase hex."""
     return (
         isinstance(value, str)
-        and len(value) == 64
+        and len(value) == _KEY_MATERIAL_HEX_LENGTH
         and all(c in '0123456789abcdef' for c in value)
     )
 
@@ -1973,6 +1992,8 @@ _BKD1_MAGIC = b'BKD1'
 _DROPZONE_SALT_LENGTH = 32  # hex chars — 16 random bytes at zone creation
 # A wrapped key is iv(12) ‖ AES-GCM(32-byte key) = 60 bytes = 120 hex.
 _WRAPPED_KEY_HEX_LENGTH = 120
+# The memo is cut to this; the form's field allows no more.
+DROPZONE_MEMO_MAX_LENGTH = 200
 
 
 def _is_valid_wrapped_key(value) -> bool:
@@ -2216,7 +2237,7 @@ def create_dropzone():
     memo_raw = data.get('memo')
     memo = None
     if memo_raw is not None:
-        memo = str(memo_raw).strip()[:200] or None
+        memo = str(memo_raw).strip()[:DROPZONE_MEMO_MAX_LENGTH] or None
 
     dropzone_id = file_repo.create_dropzone({
         'salt': salt,

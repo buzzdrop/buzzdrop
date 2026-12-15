@@ -167,7 +167,7 @@ def test_a_label_over_the_limit_stops_setup_before_logging_in(
     with pytest.raises(SystemExit):
         run_setup('testuser', 'password', transport=Offline(app), label=too_long)
 
-    assert 'at most 64 characters' in capsys.readouterr().err
+    assert f'at most {buzz.TOKEN_LABEL_MAX_LENGTH} characters' in capsys.readouterr().err
     assert not run_setup.token_file.exists()
     assert _token_labels(app) == []
 

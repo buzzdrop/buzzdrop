@@ -24,13 +24,16 @@ When behaviour turns on a specific value (a time, a length, a size, a count, a m
 - A drop that expires at a given moment: the `clock` fixture (`conftest.py`) stops the app's clock, and `TICK` is its smallest step. The link works at `clock.iso(TICK)` and is gone at `clock.iso()`.
 - At most 255 characters: 255 accepted, 256 refused. A range needs both ends: for 1 to 10, test 0, 1, 10 and 11.
 
-Don't copy the limit into the test as a bare number: a reader can't tell what `65` is, and it goes stale when the limit moves.
+**A test never keeps its own copy of a limit.** It imports the one the code uses, with `+ 1` or `- 1` for the other side (`TOKEN_LABEL_MAX_LENGTH + 1`). The import is the reference to the real value: it can't go stale the way a copy, or a comment saying where a copy came from, can.
 
-- **The code has a constant:** use it, with `+ 1` or `- 1` for the other side (`TOKEN_LABEL_MAX_LENGTH + 1`). Don't give it another name.
-- **The code has a bare number, or a constant it doesn't export:** name the number once in the test (`MEMO_MAX_LENGTH`).
+- **The code has a bare number:** give it a name there first (`MAX_STATUS_IDS` in `app.py`), and use the name in both places.
+- **The code has a constant it doesn't export:** export it (a feature's through its `index.js`, as `COPIED_FLASH_MS`).
+- **The limit is in a template:** pass it in from a constant (`DROPZONE_MEMO_MAX_LENGTH`), or have the test read it off the page (`timeoutOf` in `js/support/pages/toasts.js`).
 - **The limit is configuration:** read it from the config, or set one in the test. Never test the value itself, since whoever runs the server chooses it. Test the range `Config.validate()` allows, and a default only when we promise it.
 
-A test built on a constant can't notice the constant changing. Add one test of the value where a change by accident would break a format, weaken security (`MIN_ENTROPY_BITS`) or put two copies out of step (the CLI's label limit and the server's). Tuning, such as how long "Copied!" shows, needs none.
+Don't give an imported constant another name in the test.
+
+**The value itself gets one test, and only where changing it by accident would do harm:** it breaks a format (`unit/test_format_sizes.py`, `js/format-sizes.test.js`), weakens security (`MIN_ENTROPY_BITS`, `MIN_SECRET_LENGTH`) or puts two copies out of step (the CLI's label limit and the server's). That test is the only place that writes the number down, so that changing it takes a second, deliberate edit. Tuning, such as how long "Copied!" shows, needs none.
 
 Prove a boundary test before you commit it: move the limit in the code by one unit, see the test fail, and put it back. When the limit in the code turns out to be wrong, open an issue for it rather than pinning the wrong value.
 

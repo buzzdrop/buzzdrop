@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { downloadTicket, open, openSalted, receiptHash, seal } from '../../static/js/lib/crypto.js';
+import { downloadTicket, MIN_BLOB_LENGTH, open, openSalted, receiptHash, SALT_LENGTH, seal, SHARE_LENGTH } from '../../static/js/lib/crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
-/** The server share H, in bytes. */
-const SHARE_LENGTH = 32;
 const encoder = new TextEncoder();
 
 // Deterministic fixtures, byte-identical to tests/unit/test_cli_crypto.py:
@@ -34,11 +32,9 @@ const V3_FIXTURE_RECEIPT = hexToBytes(
 
 const UNSUPPORTED = { message: 'Unsupported share format' };
 const CORRUPT = { message: 'Invalid password or corrupted data' };
-const BAD_SHARE = { message: 'server share H must be 32 bytes' };
-// 'BKV3' ‖ salt (16) ‖ iv (12) ‖ GCM tag (16) ‖ 'BKP-FIL2' ‖ receipt (32) ‖ name_len (2)
-const MIN_BLOB_LENGTH = 4 + 16 + 12 + 16 + 8 + 32 + 2;
+const BAD_SHARE = { message: `server share H must be ${SHARE_LENGTH} bytes` };
 
-const randomShare = () => crypto.getRandomValues(new Uint8Array(32));
+const randomShare = () => crypto.getRandomValues(new Uint8Array(SHARE_LENGTH));
 
 /** @param {number} length */
 const bkv3Blob = (length) => {
@@ -148,13 +144,13 @@ test('a BKV3 blob of the minimum length parses, one byte less does not', () => {
     assert.throws(() => open(bkv3Blob(MIN_BLOB_LENGTH - 1)), UNSUPPORTED);
 });
 
-test('openSalted rejects a salt that is not 16 bytes', () => {
+test('openSalted rejects a salt of any other size', () => {
     // @ts-expect-error -- a non-bytes salt must be rejected by the runtime guard
     assert.throws(() => openSalted(undefined), UNSUPPORTED);
     // @ts-expect-error -- as above, an array is not bytes
     assert.throws(() => openSalted(Array(16).fill(0)), UNSUPPORTED);
-    assert.throws(() => openSalted(new Uint8Array(15)), UNSUPPORTED);
-    assert.throws(() => openSalted(new Uint8Array(17)), UNSUPPORTED);
+    assert.throws(() => openSalted(new Uint8Array(SALT_LENGTH - 1)), UNSUPPORTED);
+    assert.throws(() => openSalted(new Uint8Array(SALT_LENGTH + 1)), UNSUPPORTED);
 });
 
 test('a salt-only share opens the blob that carries its salt', async () => {

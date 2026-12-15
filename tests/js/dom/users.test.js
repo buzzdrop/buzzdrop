@@ -1,6 +1,6 @@
 import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
-import { COPIED_FLASH_MS } from '../support/clipboard.js';
+import { COPIED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
 import { TOKEN, openUsersPage, screen } from '../support/pages/users.js';
 
 const card = () => within(screen.getByRole('region', { name: 'testuser' }));

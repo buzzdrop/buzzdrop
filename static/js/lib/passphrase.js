@@ -20,6 +20,10 @@ const WORD_SET = new Set(EFF_WORDLIST);
 const BITS_PER_WORD = Math.log2(EFF_WORDLIST.length); // ~12.92
 
 export const PASSPHRASE_WORDS = 6;
+// How many EFF words are scored as a passphrase; fewer or more are scored by
+// their characters.
+export const MIN_PASSPHRASE_WORDS = 4;
+export const MAX_PASSPHRASE_WORDS = 12;
 
 // Below this the upload is refused. 45 bits is roughly "8 mixed random
 // characters" — anything worse is brute-forceable against PBKDF2-600k.
@@ -149,7 +153,7 @@ function isEffPassphrase(password) {
             tokens.push(raw[i]);
         }
     }
-    if (tokens.length < 4 || tokens.length > 12) return 0;
+    if (tokens.length < MIN_PASSPHRASE_WORDS || tokens.length > MAX_PASSPHRASE_WORDS) return 0;
     if (!tokens.every((t) => WORD_SET.has(t))) return 0;
     return tokens.length;
 }
