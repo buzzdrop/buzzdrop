@@ -13,13 +13,13 @@ import { initPasswordGate } from '../../features/password-gate/index.js';
 import { createProgressBar } from '../../features/progress-bar/index.js';
 import { createShare } from '../../features/share-protocol/index.js';
 import { initSharedFilesList } from '../../features/shared-files/index.js';
-import { createDropzone } from '../../features/dropzone/index.js';
+import { createDropzone, deleteDropzone } from '../../features/dropzone/index.js';
+import { initDropzoneForm } from '../../features/dropzone-form/index.js';
 import { initDropzoneList } from '../../features/dropzone-list/index.js';
-import { initListTable } from '../../features/list-table/index.js';
+import { initListTable, rowSubject } from '../../features/list-table/index.js';
 import * as shareCrypto from '../../lib/crypto.js';
 import * as dropzoneCrypto from '../../lib/dropzone-crypto.js';
 import { timeZoneName } from '../../lib/format.js';
-import { bytesToHex } from '../../lib/hex.js';
 import { buildOneClickLink, takeFragmentPassword } from '../../lib/one-click-link.js';
 import { required, requiredClosest, requiredData, requiredWindow } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
@@ -52,6 +52,13 @@ import { initPageMode } from './page-mode.js';
  * @typedef {object} UploadEndpoints
  * @property {string} uploadBeginUrl
  * @property {string} uploadUrl
+ */
+
+/**
+ * The user's dropzones and their endpoints (`dropzones-json`).
+ * @typedef {object} DropzonesData
+ * @property {import('../../features/dropzone-list/index.js').Zone[]} zones
+ * @property {{ createUrl: string, actionBase: string, respondBase: string }} endpoints
  */
 
 /**
@@ -332,8 +339,36 @@ export function initIndex(root, deps) {
     });
 
     // --- Dropzones (ADR-0001) ---
-    initDropzones(root, deps, pageStrings.section('dropzones'), pageStrings.section('password-gate'), ask,
-        (count) => views?.setCount('dropzone_list', count));
+    // The password opens every future submission, so it passes the same gate
+    // as a drop's. Collecting one has its own page, /dropzones/<id>/collect.
+    const dropzoneGate = initPasswordGate(root, {
+        strings: pageStrings.section('password-gate'), lang, idPrefix: 'dz-',
+    });
+    if (dropzoneGate) {
+        const strings = pageStrings.section('dropzones');
+        /** @type {DropzonesData} */
+        const { zones, endpoints } = JSON.parse(required(root, '#dropzones-json', 'script').text);
+        const list = initDropzoneList(root, zones, {
+            now: deps.now,
+            strings,
+            table: initListTable(root, { idPrefix: 'dropzones', param: 'zone', strings }),
+            onCollect: (zone) => deps.navigate(`${endpoints.actionBase}${zone.id}/collect`),
+            confirmDelete: (row) => ask({
+                question: strings.text('confirmDelete'), action: strings.text('deleteZone'), subject: rowSubject(row),
+            }),
+            deleteZone: (zone) => deleteDropzone(`${endpoints.actionBase}${zone.id}/delete`, deps.fetch, csrf),
+            onCount: (count) => views?.setCount('dropzone_list', count),
+        });
+        initDropzoneForm(root, {
+            strings,
+            passwordGate: dropzoneGate,
+            create: (password, options) => createDropzone(
+                endpoints, deps.fetch, deps.dropzoneCrypto, password, { ...options, csrfToken: csrf }),
+            respondBase: endpoints.respondBase,
+            now: deps.now,
+            onCreated: list.add,
+        });
+    }
 
     // --- Drop list ---
     const sharedFilesStrings = pageStrings.section('shared-files');
@@ -345,122 +380,4 @@ export function initIndex(root, deps) {
             idPrefix: 'shared-files', param: 'shared', strings: sharedFilesStrings, onPage,
         }),
     });
-}
-
-
-/**
- * A list row as the delete dialog names it: its title, then its status and
- * when it was sent or created, in full, since titles repeat.
- * @param {HTMLTableRowElement} row
- * @returns {import('../../features/confirm-dialog/index.js').Subject}
- */
-function rowSubject(row) {
-    const status = required(row, '.status-badge', 'span').textContent;
-    const made = /** @type {HTMLTimeElement | null} */ (row.querySelector('.list-made time'));
-    const when = made && `${requiredClosest(made, 'td', 'td').dataset.label} ${made.title}`;
-    return { name: requiredData(row, 'name'), detail: [status, when].filter(Boolean).join(' · ') };
-}
-
-/**
- * The dropzones section: create (secrets client-side, link shown once),
- * the zone list and delete. Collecting a submission has its own page —
- * the Collect button navigates to /dropzones/<id>/collect.
- * @param {Document} root
- * @param {Pick<IndexDeps, 'fetch' | 'navigate' | 'now' | 'dropzoneCrypto'>} deps
- * @param {import('../../lib/strings.js').Strings} strings
- * @param {import('../../lib/strings.js').Strings} passwordGateStrings
- * @param {import('../../features/confirm-dialog/index.js').Ask} ask - asks before a delete
- * @param {(count: number) => void} onCount - the list's length, each time it changes
- */
-function initDropzones(root, deps, strings, passwordGateStrings, ask, onCount) {
-    const lang = root.documentElement.lang || 'en';
-    const island = required(root, '#dropzones-json', 'script');
-    const createBtn = /** @type {HTMLButtonElement | null} */ (root.getElementById('dz-create-btn'));
-    // The password opens every future submission (ADR-0001), so it passes
-    // the same gate as a drop's.
-    const passwordGate = initPasswordGate(root, {
-        strings: passwordGateStrings, lang, idPrefix: 'dz-',
-    });
-    if (!createBtn || !passwordGate) return;
-    /** @type {{ zones: import('../../features/dropzone-list/index.js').Zone[], endpoints: Record<string, string> }} */
-    const { zones, endpoints } = JSON.parse(island.text);
-    const refusals = strings.section('refusals');
-    const csrf = () => csrfToken(root);
-
-    const expiryInput = /** @type {HTMLInputElement} */ (root.getElementById('dz-expiry'));
-    const memoInput = /** @type {HTMLInputElement} */ (root.getElementById('dz-memo'));
-    const notifyInput = /** @type {HTMLInputElement | null} */ (root.getElementById('dz-notify'));
-    const errorEl = /** @type {HTMLElement} */ (root.getElementById('dz-error'));
-    const linkOut = /** @type {HTMLElement} */ (root.getElementById('dz-link-out'));
-    const linkInput = /** @type {HTMLInputElement} */ (root.getElementById('dz-link'));
-    const linkStatus = /** @type {HTMLElement} */ (root.getElementById('dz-link-status'));
-    const copyBtn = /** @type {HTMLButtonElement} */ (root.getElementById('dz-copy-btn'));
-    const listErrorEl = required(root, '#dz-list-error', 'p');
-
-    /** @param {HTMLElement} el @param {string} code */
-    const refuse = (el, code) => {
-        try { el.textContent = refusals.text(code); }
-        catch { el.textContent = refusals.text('create_failed'); }
-    };
-    const list = initDropzoneList(root, {
-        now: deps.now,
-        strings,
-        table: initListTable(root, { idPrefix: 'dropzones', param: 'zone', strings }),
-        onCollect: (zone) => deps.navigate(endpoints.actionBase + zone.id + '/collect'),
-        onDelete: async (zone, row) => {
-            if (!await ask({
-                question: strings.text('confirmDelete'), action: strings.text('deleteZone'), subject: rowSubject(row),
-            })) return;
-            listErrorEl.textContent = '';
-            const resp = await deps.fetch(endpoints.actionBase + zone.id + '/delete', {
-                method: 'POST', headers: { 'X-CSRF-Token': csrf() },
-            });
-            if (resp.ok) {
-                // Drop it from the source array too, or the next render
-                // resurrects the row.
-                zones.splice(zones.indexOf(zone), 1);
-                showZones();
-            } else if ((await resp.json().catch(() => ({}))).code === 'login_required') {
-                refuse(listErrorEl, 'login_required');
-            }
-        },
-    });
-    function showZones() {
-        list.show(zones);
-        onCount(zones.length);
-    }
-    showZones();
-
-    copyBtn.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(linkInput.value);
-        linkStatus.textContent = strings.text('copied');
-    });
-
-    createBtn.addEventListener('click', async () => {
-        errorEl.textContent = '';
-        const password = passwordGate.input.value;
-        if (!passwordGate.accept(password)) return;
-        createBtn.disabled = true;
-        try {
-            const expiry = expiryInput.value ? new Date(expiryInput.value).toISOString() : null;
-            const { dropzoneId, s } = await createDropzone(
-                { createUrl: endpoints.createUrl }, deps.fetch, deps.dropzoneCrypto, password,
-                { expiry, memo: memoInput.value || null,
-                  notifyOnSubmission: Boolean(notifyInput && notifyInput.checked),
-                  csrfToken: csrf() });
-            linkInput.value = endpoints.respondBase + dropzoneId + '#s=' + bytesToHex(s);
-            linkStatus.textContent = strings.text('created');
-            linkOut.hidden = false;
-            zones.push({
-                id: dropzoneId, status: 'active', memo: memoInput.value || null,
-                created_at: new Date(deps.now()).toISOString(), expiry_at: expiry,
-            });
-            showZones();
-        } catch (err) {
-            refuse(errorEl, /** @type {any} */ (err) && /** @type {any} */ (err).code || 'create_failed');
-        } finally {
-            createBtn.disabled = false;
-        }
-    });
-
 }

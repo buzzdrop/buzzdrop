@@ -724,6 +724,18 @@ describe('index page', () => {
             expect(upload.dropzoneCreates()).toBe(1);
         });
 
+        it('hands out the request link, its secret in the fragment, through Copy', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.createDropzone();
+
+            await upload.copyRequestLink();
+
+            const [id] = upload.dropzoneIds();
+            await vi.waitFor(() => expect(screen.getByText('Copied.')).toBeVisible());
+            expect(await upload.clipboardText()).toMatch(new RegExp(`^http://localhost/dropzone/${id}#s=[0-9a-f]{64}$`));
+        });
+
         it('accepts a generated passphrase, shown so it can be read back', async () => {
             const upload = openUploadPage();
             await upload.chooseMode('collect');
@@ -1055,6 +1067,14 @@ describe('index page', () => {
             expect(zone.getByText('No expiry')).toBeVisible();
             expect(zone.queryByRole('button', { name: 'Collect' })).toBeNull();
             expect(screen.getByText(/^A request link is shown only once/)).toBeVisible();
+        });
+
+        it('Collect on a dropzone with a submission leads to its collect page', async () => {
+            const upload = openUploadPage({ path: '/dropzones', dropzone: 'ready' });
+
+            await upload.collectDropzone('Tax documents');
+
+            expect(upload.navigatedTo()).toEqual(['/dropzones/00000000-0000-4000-8000-0000000000d1/collect']);
         });
 
         it('lists a new dropzone first, without a reload', async () => {

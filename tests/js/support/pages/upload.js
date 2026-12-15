@@ -152,6 +152,8 @@ const DROPZONE_SITUATIONS = {
  *   longer the session's
  * @property {'ok' | 'malformed'} [dropzoneSecrets] - malformed: what the browser
  *   derives for a new dropzone is something the server won't store
+ * @property {'awaiting' | 'ready'} [dropzone] - the with-shares account's
+ *   dropzone; ready: a submission has landed in it
  */
 
 /**
@@ -209,6 +211,7 @@ export function openUploadPage({
     language = 'en',
     session = 'current',
     dropzoneSecrets = 'ok',
+    dropzone = 'awaiting',
 } = {}) {
     const { fixture, user: owner } = ACCOUNTS[account];
     const server = backend ?? makeProtocolFake({
@@ -219,9 +222,14 @@ export function openUploadPage({
     const page = openPage(inLanguage(fixture, language), {
         path,
         clipboard,
-        edit: (html) => (sharesPerPage
-            ? replaceInFixture(html, 'id="shared-files-list" role="rowgroup" data-page-size="25"',
-                `id="shared-files-list" role="rowgroup" data-page-size="${sharesPerPage}"`) : html),
+        edit: (html) => {
+            const paged = sharesPerPage
+                ? replaceInFixture(html, 'id="shared-files-list" role="rowgroup" data-page-size="25"',
+                    `id="shared-files-list" role="rowgroup" data-page-size="${sharesPerPage}"`) : html;
+            return dropzone === 'ready'
+                ? replaceInFixture(paged, '"link_consumed_at": null', `"link_consumed_at": "${DROPZONE.createdAt}"`)
+                : paged;
+        },
     });
     const { window, screen, user } = page;
     const { service: cryptoService, timeout } = cryptoFor(crypto);
@@ -524,6 +532,13 @@ export function openUploadPage({
             await waitUntil(() => expect(screen.queryByText(dropzoneWords.created) !== null
                 || screen.queryAllByRole('alert').some((region) => region.textContent?.trim())).toBe(true), timeout);
         },
+        /** Copy the new dropzone's request link; what was copied is clipboardText(). */
+        copyRequestLink: () => user.click(screen.getByRole('button', { name: 'Copy request link' })),
+        /** Press Collect on a dropzone with a submission. */
+        collectDropzone: (/** @type {string} */ memo) => user.click(
+            within(/** @type {HTMLElement} */ (zoneRow(memo))).getByRole('button', { name: 'Collect' })),
+        /** The ids of the dropzones the server holds, oldest first. */
+        dropzoneIds: () => [...server.state.dropzones.keys()],
         /** Whether the page says the dropzone was created. */
         dropzoneCreated: () => screen.queryByText(dropzoneWords.created) !== null,
         /** The passwords handed to the dropzone crypto, in order. */

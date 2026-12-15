@@ -1,4 +1,5 @@
-// The dropzone list on the index page. The server sends the zones as JSON;
+// The dropzone list on the index page. The server sends the zones as JSON,
+// the page adds one when the form makes it, and Delete takes one out;
 // each row is the template's #dropzone-row-template, filled in. Search,
 // filter, sort and paging are the list table's (features/list-table), which
 // the page passes in.
@@ -30,7 +31,9 @@ import { required, requiredData } from '../../lib/required.js';
  *   strings' 'dropzones' section (templates/_dropzones_strings.html)
  * @property {{ setRows: (rows: HTMLElement[]) => void }} table
  * @property {(zone: Zone) => void} onCollect
- * @property {(zone: Zone, row: HTMLTableRowElement) => void} onDelete
+ * @property {(row: HTMLTableRowElement) => Promise<boolean>} confirmDelete - asks before a delete
+ * @property {(zone: Zone) => Promise<{ kind: 'deleted' } | { kind: 'refused', code: string | undefined }>} deleteZone
+ * @property {(count: number) => void} onCount - the list's length, each time it is shown
  */
 
 /**
@@ -48,16 +51,19 @@ export function zoneState(zone) {
 
 /**
  * @param {Document} root
+ * @param {Zone[]} initialZones - as the server sent them
  * @param {DropzoneListDeps} deps
- * @returns {{ show: (zones: Zone[]) => void }}
+ * @returns {{ add: (zone: Zone) => void }}
  */
-export function initDropzoneList(root, { now, strings, table, onCollect, onDelete }) {
+export function initDropzoneList(root, initialZones, { now, strings, table, onCollect, confirmDelete, deleteZone, onCount }) {
+    const zones = [...initialZones];
     const locale = root.documentElement.lang || 'en';
     const statuses = strings.section('statuses');
     const template = required(root, '#dropzone-row-template', 'template');
     const filled = required(root, '#dz-filled', 'div');
     const empty = required(root, '#dz-empty', 'div');
     const linkNote = required(root, '#dz-link-note', 'p');
+    const error = required(root, '#dz-list-error', 'p');
 
     /** @param {Zone} zone */
     function rowFor(zone) {
@@ -98,7 +104,7 @@ export function initDropzoneList(root, { now, strings, table, onCollect, onDelet
         const collect = required(row, '[data-zone-collect]', 'button');
         collect.hidden = state !== 'ready';
         collect.addEventListener('click', () => onCollect(zone));
-        required(row, '[data-zone-delete]', 'button').addEventListener('click', () => onDelete(zone, row));
+        required(row, '[data-zone-delete]', 'button').addEventListener('click', () => remove(zone, row));
 
         Object.assign(row.dataset, {
             name,
@@ -114,13 +120,36 @@ export function initDropzoneList(root, { now, strings, table, onCollect, onDelet
         return row;
     }
 
+    function show() {
+        filled.hidden = zones.length === 0;
+        empty.hidden = zones.length > 0;
+        // Only a zone still waiting needs its link.
+        linkNote.hidden = !zones.some((zone) => zoneState(zone) === 'awaiting');
+        table.setRows(zones.map(rowFor));
+        onCount(zones.length);
+    }
+
+    /**
+     * @param {Zone} zone
+     * @param {HTMLTableRowElement} row
+     */
+    async function remove(zone, row) {
+        if (!await confirmDelete(row)) return;
+        error.textContent = '';
+        const result = await deleteZone(zone);
+        if (result.kind === 'deleted') {
+            zones.splice(zones.indexOf(zone), 1);
+            show();
+        } else if (result.code === 'login_required') {
+            error.textContent = strings.section('refusals').text('login_required');
+        }
+    }
+
+    show();
     return {
-        show(zones) {
-            filled.hidden = zones.length === 0;
-            empty.hidden = zones.length > 0;
-            // Only a zone still waiting needs its link.
-            linkNote.hidden = !zones.some((zone) => zoneState(zone) === 'awaiting');
-            table.setRows(zones.map(rowFor));
+        add(zone) {
+            zones.push(zone);
+            show();
         },
     };
 }

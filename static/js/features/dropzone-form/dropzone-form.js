@@ -1,0 +1,85 @@
+// The New dropzone form on the index page: its password (which passes the
+// same gate as a drop's), expiry, memo and notification, and the request link
+// it shows once. The link carries the dropzone's secret, so the server can't
+// show it again.
+
+import { bytesToHex } from '../../lib/hex.js';
+import { required, requiredWindow } from '../../lib/required.js';
+
+/** @typedef {import('../../lib/hex.js').Bytes} Bytes */
+
+/**
+ * A dropzone just made, as the index route would list it.
+ * @typedef {object} CreatedDropzone
+ * @property {string} id
+ * @property {'active'} status
+ * @property {string | null} memo
+ * @property {string} created_at
+ * @property {string | null} expiry_at
+ */
+
+/**
+ * @typedef {object} DropzoneFormDeps
+ * @property {import('../../lib/strings.js').Strings} strings - the page
+ *   strings' 'dropzones' section (templates/_dropzones_strings.html)
+ * @property {{ input: HTMLInputElement, accept: (password: string) => boolean }} passwordGate
+ * @property {(password: string, options: { expiry: string | null, memo: string | null, notifyOnSubmission: boolean }) => Promise<{ dropzoneId: string, s: Bytes }>} create -
+ *   rejects with the refusal's `code`
+ * @property {string} respondBase - the request link up to the dropzone's id
+ * @property {() => number} now - epoch milliseconds
+ * @property {(zone: CreatedDropzone) => void} onCreated
+ */
+
+/**
+ * @param {Document} root
+ * @param {DropzoneFormDeps} deps
+ */
+export function initDropzoneForm(root, { strings, passwordGate, create, respondBase, now, onCreated }) {
+    const refusals = strings.section('refusals');
+    const createBtn = required(root, '#dz-create-btn', 'button');
+    const expiryInput = required(root, '#dz-expiry', 'input');
+    const memoInput = required(root, '#dz-memo', 'input');
+    const notifyInput = required(root, '#dz-notify', 'input');
+    const errorEl = required(root, '#dz-error', 'p');
+    const linkOut = required(root, '#dz-link-out', 'div');
+    const linkInput = required(root, '#dz-link', 'input');
+    const linkStatus = required(root, '#dz-link-status', 'p');
+    const copyBtn = required(root, '#dz-copy-btn', 'button');
+
+    /**
+     * Words for a refusal's code; one the page can't explain gets the
+     * general refusal.
+     * @param {string} code
+     */
+    function refusalMessage(code) {
+        try { return refusals.text(code); } catch { return refusals.text('create_failed'); }
+    }
+
+    copyBtn.addEventListener('click', async () => {
+        await requiredWindow(root).navigator.clipboard.writeText(linkInput.value);
+        linkStatus.textContent = strings.text('copied');
+    });
+
+    createBtn.addEventListener('click', async () => {
+        errorEl.textContent = '';
+        const password = passwordGate.input.value;
+        if (!passwordGate.accept(password)) return;
+        createBtn.disabled = true;
+        try {
+            const expiry = expiryInput.value ? new Date(expiryInput.value).toISOString() : null;
+            const memo = memoInput.value || null;
+            const { dropzoneId, s } = await create(password, { expiry, memo, notifyOnSubmission: notifyInput.checked });
+            linkInput.value = respondBase + dropzoneId + '#s=' + bytesToHex(s);
+            linkStatus.textContent = strings.text('created');
+            linkOut.hidden = false;
+            onCreated({
+                id: dropzoneId, status: 'active', memo,
+                created_at: new Date(now()).toISOString(), expiry_at: expiry,
+            });
+        } catch (err) {
+            errorEl.textContent = refusalMessage(/** @type {any} */ (err)?.code || 'create_failed');
+        } finally {
+            createBtn.disabled = false;
+        }
+    });
+}
