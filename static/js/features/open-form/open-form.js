@@ -142,6 +142,8 @@ export function initOpenForm(root, { form, button, strings, salt, unseal, attemp
 
         const outcome = await attempt(sealed, password);
         if (outcome.kind === 'opened') {
+            // If showing or saving it throws, an earlier try's message must not stay.
+            status.textContent = '';
             if (outcome.type === 'text') showNote(outcome.data);
             else saveFile(outcome.data, outcome.name);
             return;
