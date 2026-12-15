@@ -213,6 +213,7 @@ From [Which behaviours and journeys must each layer cover?](https://github.com/b
 9. The language menu (#287): Tab, Enter and the arrows pick Polski, Space opens it too, and the choice holds on the next page; Escape gives focus back to the button; with JavaScript off the menu still switches the language.
 10. Polish (#294, §7c): under a `pl-PL` browser, a note makes its round trip with the Polish UI checked at each step, the recipient's confirm and view pages have no language menu, and a switch to English in the menu holds across pages.
 11. API token (#299): the admin labels a token and generates it on `/users` against the real `POST /api/token` and reads it from the page; an upload with it as `Authorization: Bearer` succeeds (through Playwright's `request` fixture, with no session cookie, as the CLI sends it), and once the admin has revoked it on `/users`, after the table and the revoke question have named it by its label (#368), the same upload is refused (401). Each browser gives its token to its own user (`tokenHolder`), as the three run it at once against one database.
+12. Font (#510): in English and in Polish the page loads Inter from the App's own `static/fonts/`, only the files it preloads, and asks no other host for anything.
 
 Hard-to-produce failures (410 edge cases, 429) are mocked per test with `page.route()`. There is no separate mocked-server E2E mode.
 

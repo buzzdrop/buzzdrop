@@ -66,3 +66,15 @@ test('switching to English with the menu holds across pages', async ({ page, con
     await page.goto('/does-not-exist');
     await expect(languageButton(page)).toHaveAccessibleName('Language: English');
 });
+
+// The page clips what runs past its edge, so a sideways-scroll check can't
+// see this (#510). Polish labels are the widest.
+test('the password buttons of a new drop fit a 375px phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await logIn(page, USER, PL);
+    for (const name of ['Wygeneruj', 'Pokaż hasło', 'Skopiuj hasło']) {
+        const box = await page.getByRole('button', { name }).filter({ visible: true }).boundingBox();
+        if (!box) throw new Error(`${name} is not rendered`);
+        expect(box.x + box.width, name).toBeLessThanOrEqual(375);
+    }
+});

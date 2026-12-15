@@ -11,6 +11,13 @@
     <title>{{ _('Buzzdrop: Secure, One-Time File Sharing') }}</title>
     <script type="importmap">{{ module_import_map()|safe }}</script>
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    {# Preloaded, so text doesn't start in the system font and then jump. The
+       URLs must match app.css's, so they carry no version. Only Polish needs
+       the accented letters of latin-ext on every page. #}
+    <link rel="preload" as="font" type="font/woff2" href="{{ url_for('static', filename='fonts/inter-latin-wght-normal.woff2') }}" crossorigin="anonymous">
+    {% if page_language == 'pl' -%}
+    <link rel="preload" as="font" type="font/woff2" href="{{ url_for('static', filename='fonts/inter-latin-ext-wght-normal.woff2') }}" crossorigin="anonymous">
+    {% endif -%}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=sri_hash('css/app.css')) }}">
     {# What every page shares (pages/base): the flash toasts and the language
        menu. A module, so it runs once the page is parsed. #}

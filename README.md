@@ -150,4 +150,6 @@ Copyright (c) 2025 Łukasz Przybył
 
 Buzzdrop is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License, version 3 only](LICENSE) as published by the Free Software Foundation.
 
+The Inter font in `static/fonts/` is licensed separately, under the [SIL Open Font License 1.1](static/fonts/OFL.txt).
+
 If you run a modified version of Buzzdrop as a network service, AGPL §13 requires offering its users the corresponding source — set `SOURCE_CODE_URL` so the footer link points at it.
