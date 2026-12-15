@@ -83,6 +83,20 @@ def test_login_flash_is_a_toast_outside_the_page_content(client):
     assert 'section' in parser.found['toast']
     assert 'main' not in parser.found['toast']
 
+
+@pytest.mark.parametrize('password, role, timeout', [
+    ('password', 'status', '6000'),
+    ('wrong', 'alert', '10000'),
+])
+def test_a_flash_carries_how_long_its_toast_stays(client, password, role, timeout):
+    """What the page script counts down (tests/js/dom/toasts.test.js)."""
+    response = client.post(url_for('login'), data={
+        'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': password,
+    }, follow_redirects=True)
+
+    assert f'role="{role}" data-toast data-toast-timeout="{timeout}"' in response.get_data(as_text=True)
+
+
 def test_login_successful_admin_user(client, app):
     # 'adminuser:adminpass:true'
     response = client.post(url_for('login'), data={

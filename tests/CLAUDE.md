@@ -21,6 +21,7 @@ Write test times with `timestamps.utcnow()`.
 When behaviour turns on a specific value (a time, a length, a size, a count, a minimum or maximum), test at that value's boundaries, in every tier: the last value on one side and the first on the other, one smallest unit apart. A value well inside or well past the limit doesn't count, since it passes with the limit off by one or missing.
 
 - Auto-hide after 5000 ms: still shown at 4999, hidden at 5000 (`js/dom/success.test.js`).
+- A drop that expires at a given moment: the `clock` fixture (`conftest.py`) stops the app's clock, and `TICK` is its smallest step. The link works at `clock.iso(TICK)` and is gone at `clock.iso()`.
 - At most 255 characters: 255 accepted, 256 refused. A range needs both ends: for 1 to 10, test 0, 1, 10 and 11.
 
 ## Browser-JS tests (`js/`)

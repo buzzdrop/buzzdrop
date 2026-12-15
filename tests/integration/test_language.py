@@ -55,7 +55,8 @@ def test_accept_language_picks_polish(client):
     ('pl-PL,en;q=0.5', 'pl'),
     ('en-GB,pl;q=0.5', 'en'),
     ('de,pl-PL;q=0.8,en;q=0.5', 'pl'),
-    ('pl-PL;q=0,en-US', 'en'),
+    ('pl-PL;q=0', 'en'),  # refused, so the default
+    ('pl-PL;q=0.001', 'pl'),
 ])
 def test_a_regional_tag_matches_by_base_language_in_preference_order(client, header, expected):
     assert _language_of(_login_page(client, **{'Accept-Language': header})) == expected
@@ -216,6 +217,8 @@ def test_an_unknown_language_sets_no_cookie(client, lang):
     'evil.example',
     '/\t/evil.example',
     '/x\r\nLocation: https://evil.example',
+    '/x\x1f',  # the last control character below the space
+    '/x\x7f',
     '',
 ])
 def test_next_must_be_a_local_path(client, next_path):
@@ -223,6 +226,14 @@ def test_next_must_be_a_local_path(client, next_path):
 
     assert response.status_code == 303
     assert response.headers['Location'] == '/'
+
+
+@pytest.mark.parametrize('next_path, location', [
+    ('/x y', '/x%20y'),  # the first character past the control ones
+    ('/x~', '/x~'),      # the last one before DEL
+])
+def test_next_may_hold_the_characters_beside_the_control_ones(client, next_path, location):
+    assert _choose(client, 'pl', next_path).headers['Location'] == location
 
 
 def test_missing_next_goes_home(client):

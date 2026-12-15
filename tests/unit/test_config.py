@@ -231,11 +231,43 @@ def test_validate_refuses_a_header_that_cannot_be_trusted(monkeypatch, header, m
         Config.validate()
 
 
-def test_validate_refuses_negative_hops(monkeypatch):
-    monkeypatch.setattr(Config, 'TRUSTED_PROXY_HOPS', -1)
+# --- the lowest value each number may have ----------------------------------
 
-    with pytest.raises(ValueError, match='TRUSTED_PROXY_HOPS must be 0 or greater'):
+MINIMUMS = [
+    ('PERMANENT_SESSION_LIFETIME', 60, 'must be at least 60 seconds'),
+    ('MAX_CONTENT_LENGTH', 1024, 'must be at least 1024 bytes'),
+    ('SMTP_PORT', 1, 'must be greater than 0'),
+    ('SMTP_TIMEOUT_SECONDS', 1, 'must be greater than 0'),
+    ('KEY_RELEASE_MAX_ATTEMPTS', 1, 'must be at least 1'),
+    ('KEY_RELEASE_DOWNLOAD_TTL_SECONDS', 1, 'must be at least 1'),
+    ('DROPZONE_MAX_ATTEMPTS', 1, 'must be at least 1'),
+    ('DROPZONE_COLLECT_TTL_SECONDS', 1, 'must be at least 1'),
+    ('EXPIRY_SWEEP_INTERVAL_SECONDS', 0, 'must be 0 or greater'),
+    ('TRUSTED_PROXY_HOPS', 0, 'must be 0 or greater'),
+]
+
+
+@pytest.mark.parametrize('name, minimum, message', MINIMUMS)
+def test_validate_accepts_a_number_at_its_minimum(monkeypatch, name, minimum, message):
+    monkeypatch.setattr(Config, name, minimum)
+
+    Config.validate()
+
+
+@pytest.mark.parametrize('name, minimum, message', MINIMUMS)
+def test_validate_refuses_a_number_below_its_minimum(monkeypatch, name, minimum, message):
+    monkeypatch.setattr(Config, name, minimum - 1)
+
+    with pytest.raises(ValueError, match=f'{name} {message}'):
         Config.validate()
+
+
+def test_validate_accepts_a_client_ip_header_with_no_hops(monkeypatch):
+    """One hop is already too many beside it (test_validate_refuses_both_settings)."""
+    monkeypatch.setattr(Config, 'TRUSTED_PROXY_HOPS', 0)
+    monkeypatch.setattr(Config, 'CLIENT_IP_HEADER', 'True-Client-IP')
+
+    Config.validate()
 
 
 def test_runtime_config_check_passes_on_the_shipped_config(app):

@@ -5,6 +5,8 @@ The session lives in the cookie, so a response that started before a
 logout and ends after it would put the signed-in session back. Files never
 send it, and background requests send it only when they change the session.
 """
+import time
+
 import pytest
 from flask import url_for
 
@@ -56,6 +58,22 @@ def test_page_still_extends_the_session(signed_in):
 
     [cookie] = _session_cookies(response)
     assert 'Expires=' in cookie
+
+
+def test_the_session_ends_when_its_lifetime_has_passed(app, signed_in, monkeypatch):
+    """Signed cookies are dated in whole seconds: the last one, then the next."""
+    started = int(time.time())
+    monkeypatch.setattr(time, 'time', lambda: started)
+    signed_in.get(url_for('new_drop'))  # a page dates the session from now
+    lifetime = app.config['PERMANENT_SESSION_LIFETIME']
+    # JSON, so that asking doesn't extend the session.
+    statuses = url_for('user_file_statuses')
+
+    monkeypatch.setattr(time, 'time', lambda: started + lifetime)
+    assert signed_in.get(statuses).status_code == 200
+
+    monkeypatch.setattr(time, 'time', lambda: started + lifetime + 1)
+    assert signed_in.get(statuses).status_code == 401
 
 
 def test_static_file_leaves_the_session_usable(signed_in):

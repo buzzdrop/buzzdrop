@@ -6,20 +6,20 @@ in either zone lands hours off.
 """
 import base64
 import io
-from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from conftest import TICK
 from tests.integration.test_files import login_user
 
 WARSAW = ZoneInfo('Europe/Warsaw')
 
 
-def warsaw_time(delta):
+def warsaw_time(moment):
     """What an uploader in Warsaw sends: their wall-clock time as an exact
     moment, with Warsaw's offset."""
-    return (datetime.now(WARSAW) + delta).isoformat(timespec='minutes')
+    return moment.astimezone(WARSAW).isoformat()
 
 
 def test_an_expiry_is_stored_as_the_instant_it_names(client, files_store, key_release_upload):
@@ -32,11 +32,11 @@ def test_an_expiry_is_stored_as_the_instant_it_names(client, files_store, key_re
     assert files_store.get_by_id(file_id)['expiry_at'] == '2026-10-08T19:00:00.000000+00:00'
 
 
-def test_an_expiry_a_minute_ago_in_warsaw_has_passed_on_this_host(client, files_store, key_release_upload):
+def test_an_expiry_now_in_warsaw_has_passed_on_this_host(client, files_store, key_release_upload, clock):
     login_user(client, 'testuser', 'password')
 
     file_id, _h, _rcpt, response = key_release_upload(
-        data={'expiry': warsaw_time(-timedelta(minutes=1))})
+        data={'expiry': warsaw_time(clock.now)})
     assert response.status_code == 200
 
     view = client.get(f'/view/{file_id}')
@@ -45,11 +45,11 @@ def test_an_expiry_a_minute_ago_in_warsaw_has_passed_on_this_host(client, files_
     assert files_store.get_by_id(file_id)['status'] == 'expired'
 
 
-def test_an_expiry_a_minute_ahead_in_warsaw_has_not_passed_on_this_host(client, files_store, key_release_upload):
+def test_an_expiry_a_moment_ahead_in_warsaw_has_not_passed_on_this_host(client, files_store, key_release_upload, clock):
     login_user(client, 'testuser', 'password')
 
     file_id, _h, _rcpt, response = key_release_upload(
-        data={'expiry': warsaw_time(timedelta(minutes=2))})
+        data={'expiry': warsaw_time(clock.now + TICK)})
     assert response.status_code == 200
 
     assert client.get(f'/view/{file_id}').status_code == 200

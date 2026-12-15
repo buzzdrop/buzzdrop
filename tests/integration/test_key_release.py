@@ -8,13 +8,12 @@ binding, and expiry destroying the share.
 """
 import io
 import os
-from datetime import datetime, timedelta
-from timestamps import to_utc_iso, utcnow
+from datetime import timedelta
 
 import pytest
 from flask import url_for
 
-from conftest import import_buzz
+from conftest import TICK, import_buzz
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -201,6 +200,11 @@ def test_key_release_upload_rejects_partial_handshake(client):
          'csrf_token': csrf},
         {'file': (io.BytesIO(b'b'), 'x.txt'),
          'file_id': 'abc', 'key_verifier': 'not-hex', 'csrf_token': csrf},
+        # Key material is 64 hex characters, no fewer and no more.
+        *({'file': (io.BytesIO(b'b'), 'x.txt'), 'file_id': 'abc',
+           'key_verifier': 'c' * verifier, 'receipt_hash': 'd' * receipt_hash,
+           'csrf_token': csrf}
+          for verifier, receipt_hash in ((63, 64), (65, 64), (64, 63), (64, 65))),
     ):
         response = client.post(
             url_for('upload_file'),
@@ -428,7 +432,8 @@ def test_release_missing_file_is_404(client):
 
 @pytest.mark.parametrize('body', [
     {},
-    {'v': 'short'},
+    {'v': 'b' * 63},
+    {'v': 'b' * 65},
     {'v': 'zz' * 32},
     {'v': 123},
     {'v': None},
@@ -444,8 +449,16 @@ def test_release_requires_valid_verifier(client, files_store, file_record, body)
     assert files_store.get_key_share('fmt-1')['attempts'] == 0
 
 
-def test_release_expired_file_is_410(client, files_store, file_record):
-    past = to_utc_iso(utcnow() - timedelta(minutes=5))
+def test_release_works_until_the_expiry(client, files_store, file_record, clock):
+    _bound_share(files_store, file_record, file_id='live-1', v='bb' * 32)
+    files_store.update_fields('live-1', {'expiry_at': clock.iso(TICK)})
+
+    assert client.post(
+        url_for('release_key', file_id='live-1'), json={'v': 'bb' * 32}).status_code == 200
+
+
+def test_release_expired_file_is_410(client, files_store, file_record, clock):
+    past = clock.iso()
     _bound_share(files_store, file_record, file_id='exp-1', v='bb' * 32)
     files_store.update_fields('exp-1', {'expiry_at': past})
 
@@ -490,9 +503,22 @@ def test_release_then_ticketed_download(client, files_store, app):
     assert again.status_code == 403
 
 
-def test_ticket_refused_after_download_window(client, files_store,
-                                              key_release_settings):
-    """Past KEY_RELEASE_DOWNLOAD_TTL_SECONDS the winner's own ticket no
+def test_ticket_works_until_the_download_window_closes(app, client, clock):
+    from conftest import download_ticket
+    login_user(client)
+    file_id, _h, _rcpt, _finish = _key_release_upload(client)
+    release = client.post(
+        url_for('release_key', file_id=file_id), json={'v': 'cc' * 32})
+
+    clock.advance(timedelta(seconds=app.config['KEY_RELEASE_DOWNLOAD_TTL_SECONDS']) - TICK)
+    assert client.get(
+        url_for('download_file', file_id=file_id),
+        headers={'X-Download-Ticket': download_ticket(release.get_json()['h'])}
+    ).status_code == 200
+
+
+def test_ticket_refused_after_download_window(app, client, files_store, clock):
+    """Once KEY_RELEASE_DOWNLOAD_TTL_SECONDS pass, the winner's own ticket no
     longer opens the blob: the drop expires and the blob is deleted."""
     login_user(client)
     file_id, _h, _rcpt, finish = _key_release_upload(client)
@@ -504,8 +530,7 @@ def test_ticket_refused_after_download_window(client, files_store,
         url_for('release_key', file_id=file_id), json={'v': 'cc' * 32})
     assert release.status_code == 200
 
-    # A zero window: the release is stale the moment it lands.
-    key_release_settings['KEY_RELEASE_DOWNLOAD_TTL_SECONDS'] = 0
+    clock.advance(timedelta(seconds=app.config['KEY_RELEASE_DOWNLOAD_TTL_SECONDS']))
     from conftest import download_ticket
     download = client.get(
         url_for('download_file', file_id=file_id),

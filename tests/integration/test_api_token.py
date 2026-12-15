@@ -1,6 +1,7 @@
 """Integration tests for API token authentication and the /api/token endpoint."""
 import io
 import os
+from datetime import timedelta
 import pytest
 
 
@@ -110,6 +111,12 @@ def test_create_token_rejects_invalid_expiry(user_client):
     resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': 0})
     assert resp.status_code == 400
     assert resp.get_json()['error'] == 'expires_in_days must be a positive integer'
+
+
+def test_create_token_accepts_an_expiry_of_one_day(user_client, db_instance, clock):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': 1})
+    assert resp.status_code == 201
+    assert resp.get_json()['expires_at'] == clock.iso(timedelta(days=1))
 
 
 @pytest.mark.parametrize('expires_in_days', [1.5, True, float('inf')])

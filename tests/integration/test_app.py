@@ -195,6 +195,20 @@ def test_a_collect_link_survives_the_login_hop(client):
     assert _view_panels(html)['new-dropzone'] == {'selected': True, 'hidden': False}
 
 
+@pytest.mark.parametrize('path, label, longest', [
+    ('/dropzones/new', 'id="dz-memo"', 200),
+    ('/users', 'aria-label="Token label"', 64),
+])
+def test_a_field_takes_no_more_than_the_server_keeps(client, path, label, longest):
+    """The server's own limits: test_dropzones.py and test_api_token.py."""
+    login_user(client, 'adminuser', 'adminpass')
+    html = client.get(path).get_data(as_text=True)
+
+    fields = [tag for tag in re.findall(r'<input\b[^>]*>', html) if label in tag]
+    assert fields
+    assert all(f'maxlength="{longest}"' in tag for tag in fields)
+
+
 def test_login_ignores_a_next_that_leaves_the_site(client):
     response = client.post('/login?next=//evil.example/', data={'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'password'})
     assert response.status_code == 302

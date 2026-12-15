@@ -3,8 +3,7 @@ Pages for links that lead nowhere (#228): a drop link that was already
 opened, expired or never existed gets one uniform "gone" page, and unknown
 URLs get a themed 404 instead of Werkzeug's default.
 """
-from datetime import datetime, timedelta
-from timestamps import now_iso, to_utc_iso, utcnow
+from timestamps import now_iso
 
 from markupsafe import escape
 import pytest
@@ -16,12 +15,12 @@ from app import handle_server_error
 GONE_HEADING = str(escape("There's no drop at this link"))
 
 
-def _gone_drops(file_record):
+def _gone_drops(file_record, clock):
     """One id per way a drop can be gone, plus one that never existed."""
     file_record('opened-file', downloaded_at=now_iso())
     file_record('opened-note', type='text', downloaded_at=now_iso())
     file_record('expired-file',
-                expiry_at=to_utc_iso(utcnow() - timedelta(minutes=1)))
+                expiry_at=clock.iso())
     return ['opened-file', 'opened-note', 'expired-file', 'never-existed']
 
 
@@ -32,8 +31,8 @@ def _open_link(client, csrf_form_data, file_id, step):
 
 
 @pytest.mark.parametrize('step', ['view', 'confirm'])
-def test_gone_drop_renders_its_own_page(client, file_record, csrf_form_data, step):
-    for file_id in _gone_drops(file_record):
+def test_gone_drop_renders_its_own_page(client, file_record, csrf_form_data, step, clock):
+    for file_id in _gone_drops(file_record, clock):
         response = _open_link(client, csrf_form_data, file_id, step)
 
         assert response.status_code == 404, file_id
@@ -44,9 +43,9 @@ def test_gone_drop_renders_its_own_page(client, file_record, csrf_form_data, ste
 
 
 @pytest.mark.parametrize('step', ['view', 'confirm'])
-def test_gone_page_does_not_reveal_why(client, file_record, csrf_form_data, step):
+def test_gone_page_does_not_reveal_why(client, file_record, csrf_form_data, step, clock):
     bodies = {file_id: _open_link(client, csrf_form_data, file_id, step).get_data()
-              for file_id in _gone_drops(file_record)}
+              for file_id in _gone_drops(file_record, clock)}
 
     assert len(set(bodies.values())) == 1, sorted(bodies)
 
@@ -66,10 +65,10 @@ def test_released_drop_renders_the_gone_page(
     assert GONE_HEADING in response.get_data(as_text=True)
 
 
-def test_gone_page_is_the_same_logged_in(client, file_record):
+def test_gone_page_is_the_same_logged_in(client, file_record, clock):
     with client.session_transaction() as session:
         session['username'] = 'testuser'
-    _gone_drops(file_record)
+    _gone_drops(file_record, clock)
 
     response = client.get(url_for('view_file', file_id='opened-note'))
 

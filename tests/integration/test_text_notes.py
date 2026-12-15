@@ -1,5 +1,6 @@
 import base64
 from markupsafe import escape
+import pytest
 from flask import url_for
 
 from unittest import mock
@@ -116,6 +117,20 @@ def test_upload_text_note_stores_private_note(client, files_store):
     note_info = files_store.get_by_id(response.get_json()['file_id'])
     assert note_info is not None
     assert note_info['private_note'] == 'Password for the ZIP'
+
+@pytest.mark.parametrize('salt_length, stored', [(15, None), (16, 'ab' * 16)])
+def test_upload_keeps_the_salt_of_a_whole_envelope_prefix(client, files_store, salt_length, stored):
+    """The salt is 16 bytes after the BKV3 magic; a byte short is no envelope."""
+    login_user(client, 'testuser', 'password')
+    blob = b'BKV3' + b'\xab' * salt_length
+
+    response = upload_note(client, files_store,
+                           data={'note_text': base64.b64encode(blob).decode()})
+
+    assert response.status_code == 200
+    share = files_store.get_key_share(response.get_json()['file_id'])
+    assert share['salt'] == stored
+
 
 def test_view_text_note_shows_correct_template(client, app, files_store):
     """Test that viewing a text note shows the correct template with text type."""

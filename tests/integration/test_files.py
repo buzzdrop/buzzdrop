@@ -6,8 +6,9 @@ from flask import url_for, session, current_app
 
 import io # For creating dummy file content for uploads
 from datetime import datetime, timedelta
-from timestamps import parse_timestamp, utcnow
+from timestamps import parse_timestamp
 from auth import get_users
+from conftest import TICK, multipart_request
 import i18n
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -139,20 +140,16 @@ def test_upload_file_disallowed_extension(client, app, key_share):
     assert b'That file type is not allowed.' in response.data
     assert url_for('new_drop') in response.request.path
 
-def test_upload_file_too_large(client, app):
+def test_upload_file_too_large(client, app, monkeypatch):
+    """One byte over the limit, measured on the whole request body."""
     login_user(client, 'testuser', 'password')
-    original_max_length = app.config['MAX_CONTENT_LENGTH']
-    app.config['MAX_CONTENT_LENGTH'] = 10 # Set a very small limit for testing
+    body = multipart_request({'file': (io.BytesIO(b'content'), 'large_file.txt'),
+                              'csrf_token': 'test-csrf-token'})
+    monkeypatch.setitem(app.config, 'MAX_CONTENT_LENGTH', len(body['data']) - 1)
 
-    file_content = b"This content is larger than 10 bytes."
-    data = {'file': (io.BytesIO(file_content), "large_file.txt"),
-            'csrf_token': 'test-csrf-token'}
-
-    response = client.post(url_for('upload_file'), data=data, content_type='multipart/form-data', follow_redirects=True)
+    response = client.post(url_for('upload_file'), **body, follow_redirects=True)
     assert b'Drop too large' in response.data
     assert url_for('new_drop') in response.request.path
-
-    app.config['MAX_CONTENT_LENGTH'] = original_max_length # Reset
 
 def test_download_file_success(client, app, files_store, key_release_upload, claim_ticket):
     login_user(client, 'testuser', 'password')
@@ -253,11 +250,11 @@ def test_download_with_another_ticket_is_the_same_403(
 
 
 def test_download_when_the_download_window_has_passed(
-        client, key_release_upload, claim_ticket, key_release_settings):
+        app, client, key_release_upload, claim_ticket, clock):
     login_user(client, 'testuser', 'password')
     file_id, _h, _rcpt, _resp = key_release_upload()
     ticket = claim_ticket(file_id)
-    key_release_settings['KEY_RELEASE_DOWNLOAD_TTL_SECONDS'] = 0
+    clock.advance(timedelta(seconds=app.config['KEY_RELEASE_DOWNLOAD_TTL_SECONDS']))
 
     response = client.get(url_for('download_file', file_id=file_id),
                           headers={'X-Download-Ticket': ticket})
@@ -393,16 +390,18 @@ def test_delete_file_after_download(client, app, files_store, csrf_form_data, cl
     assert files_store.get_by_id(file_id) is None
 
 
-def test_view_file_expired(client, app, files_store, key_release_upload):
+def test_view_file_expired(client, app, files_store, key_release_upload, clock):
+    """The link works until the last microsecond before the expiry."""
     login_user(client, 'testuser', 'password')
 
-    expiry = (utcnow() - timedelta(minutes=1)).isoformat(timespec='minutes')
     file_data = {
         'file': (io.BytesIO(b'expired'), 'exp.txt'),
-        'expiry': expiry
+        'expiry': clock.iso(TICK),
     }
     file_id, _h, _rcpt, _resp = key_release_upload(data=file_data)
+    assert client.get(url_for('view_file', file_id=file_id)).status_code == 200
 
+    clock.advance(TICK)
     response = client.get(url_for('view_file', file_id=file_id))
     assert response.status_code == 404
     assert str(escape("There's no drop at this link")) in response.get_data(as_text=True)

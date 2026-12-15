@@ -10,7 +10,7 @@ from flask import url_for
 
 import app as app_module
 from auth import get_users
-from conftest import CSRF_TOKEN
+from conftest import CSRF_TOKEN, multipart_request
 
 
 def login(client, username='testuser', password='password'):
@@ -96,10 +96,27 @@ def test_upload_that_fails_to_store(client, key_release_upload, monkeypatch):
     assert_refused(response, 500, 'upload_failed', 'Upload failed')
 
 
-def test_upload_too_large(client, app, key_release_upload, restore_config):
+def upload_body(file_id):
+    return multipart_request({
+        'file': (io.BytesIO(b'x'), 'a.txt'), 'file_id': file_id,
+        'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
+        'csrf_token': CSRF_TOKEN})
+
+
+def test_upload_as_large_as_the_limit(client, app, key_share, restore_config):
+    """The limit is on the whole request body, not the file alone."""
     login(client)
-    app.config['MAX_CONTENT_LENGTH'] = 64
-    _id, _h, _r, response = key_release_upload(content=b'x' * 128)
+    body = upload_body(key_share()[0])
+    app.config['MAX_CONTENT_LENGTH'] = len(body['data'])
+    response = client.post('/upload', **body, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+
+
+def test_upload_too_large(client, app, key_share, restore_config):
+    login(client)
+    body = upload_body(key_share()[0])
+    app.config['MAX_CONTENT_LENGTH'] = len(body['data']) - 1
+    response = client.post('/upload', **body, headers={'X-Requested-With': 'XMLHttpRequest'})
     assert_refused(response, 413, 'file_too_large', 'File too large')
 
 
@@ -107,10 +124,9 @@ def test_upload_too_large_from_an_api_client(app, client, restore_config):
     with app.app_context():
         from tokens import generate_api_token
         token = generate_api_token('testuser')
-    app.config['MAX_CONTENT_LENGTH'] = 64
-    response = client.post('/upload', data={'file': (io.BytesIO(b'x' * 128), 'big.bin')},
-                           headers={'Authorization': f'Bearer {token}'},
-                           content_type='multipart/form-data')
+    body = multipart_request({'file': (io.BytesIO(b'x'), 'big.bin')})
+    app.config['MAX_CONTENT_LENGTH'] = len(body['data']) - 1
+    response = client.post('/upload', **body, headers={'Authorization': f'Bearer {token}'})
     assert_refused(response, 413, 'file_too_large', 'File too large')
 
 
@@ -260,6 +276,21 @@ def test_drop_statuses_without_a_session(client):
                           headers={'X-Requested-With': 'XMLHttpRequest'})
     assert_refused(response, 401, 'login_required', 'Login required')
     assert flashed(client) == []
+
+
+def test_drop_statuses_of_50_drops_at_once(client, file_record):
+    login(client)
+    ids = [file_record(f'file-{i}') for i in range(50)]
+    response = client.get(url_for('user_file_statuses', id=ids))
+    assert response.status_code == 200
+    assert len(response.get_json()['files']) == 50
+
+
+def test_drop_statuses_of_51_drops_at_once(client):
+    login(client)
+    response = client.get(url_for('user_file_statuses', id=[f'file-{i}' for i in range(51)]))
+    assert response.status_code == 400
+    assert response.get_json() == {'error': 'Too many file IDs'}
 
 
 # --- @api_auth_required, with no Bearer token and no session ----------------

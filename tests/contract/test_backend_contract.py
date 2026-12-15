@@ -20,7 +20,12 @@ from timestamps import now_iso, to_utc_iso, utcnow
 
 import pytest
 
+from conftest import TICK
 from db import create_backend
+
+# How long a release may wait for its download or collection here.
+WINDOW_SECONDS = 3600
+WINDOW = timedelta(seconds=WINDOW_SECONDS)
 
 _EXTRA_DSNS = (
     ('postgresql', 'BUZZDROP_TEST_PG_DSN'),
@@ -322,7 +327,7 @@ def test_claim_download_with_ticket_honours_the_download_window(backend):
     _bound_share(backend, 'fresh')
     backend.files.attempt_key_release('fresh', _V, 3, False)
     assert backend.files.claim_download_with_ticket(
-        'fresh', _download_ticket(_H), '1.2.3.4', 3600)['status'] == 'ok'
+        'fresh', _download_ticket(_H), '1.2.3.4', WINDOW_SECONDS)['status'] == 'ok'
 
     _bound_share(backend, 'stale')
     backend.files.attempt_key_release('stale', _V, 3, False)
@@ -346,7 +351,7 @@ def test_expire_unclaimed_releases(backend):
     _bound_share(backend, 'unreleased')
 
     # Inside the window nothing is touched.
-    assert backend.files.expire_unclaimed_releases(3600) == []
+    assert backend.files.expire_unclaimed_releases(WINDOW_SECONDS) == []
     assert backend.files.get_key_share('unclaimed') is not None
 
     expired = backend.files.expire_unclaimed_releases(0)
@@ -454,10 +459,15 @@ def test_attempt_key_release_burn_on_lockout(backend):
     assert result['status'] == 'missing_share'
 
 
-def test_attempt_key_release_expired(backend):
+def test_attempt_key_release_just_before_expiry(backend, clock):
+    _bound_share(backend, expiry_at=clock.iso(TICK))
+
+    assert backend.files.attempt_key_release('f1', _V, 3, False)['status'] == 'ok'
+
+
+def test_attempt_key_release_expired(backend, clock):
     """Expiry is decided inside the same transaction — and destroys H."""
-    past = to_utc_iso(utcnow() - timedelta(minutes=5))
-    _bound_share(backend, expiry_at=past)
+    _bound_share(backend, expiry_at=clock.iso())
 
     result = backend.files.attempt_key_release('f1', _V, 3, False)
     assert result['status'] == 'expired'
@@ -523,11 +533,14 @@ def test_attempt_key_release_race_never_exceeds_max(backend):
     assert backend.files.get_key_share('f1')['attempts'] == 1
 
 
-def test_purge_stale_key_shares(backend):
-    """Pending shares past the TTL are swept; bound shares are not."""
-    old = to_utc_iso(utcnow() - timedelta(hours=2))
+def test_purge_stale_key_shares(backend, clock):
+    """Pending shares older than the TTL are swept; bound shares are not."""
+    ttl = timedelta(seconds=3600)
+    old = clock.iso(-ttl - TICK)
     backend.files.create_key_share('old-pending', _H, created_at=old)
-    backend.files.create_key_share('fresh-pending', 'cc' * 32)
+    # Exactly as old as the TTL is not yet older than it.
+    backend.files.create_key_share('fresh-pending', 'cc' * 32,
+                                   created_at=clock.iso(-ttl))
     # A bound share is not pending even if its row is old.
     backend.files.insert(_file_doc('bound'))
     backend.files.create_key_share('bound', 'dd' * 32, created_at=old)
@@ -749,10 +762,16 @@ def test_consume_for_submission_consumed_and_missing(backend):
         'ghost', _DZ_SV, _submission_doc('ghost'))['status'] == 'missing'
 
 
-def test_consume_for_submission_expired_wipes_secrets(backend):
+def test_consume_for_submission_just_before_expiry(backend, clock):
+    _zone(backend, expiry_at=clock.iso(TICK))
+
+    assert backend.files.consume_for_submission(
+        'dz-1', _DZ_SV, _submission_doc())['status'] == 'ok'
+
+
+def test_consume_for_submission_expired_wipes_secrets(backend, clock):
     """An expired zone dies on touch: marked expired, v/ws/sv wiped."""
-    past = to_utc_iso(utcnow() - timedelta(minutes=5))
-    _zone(backend, expiry_at=past)
+    _zone(backend, expiry_at=clock.iso())
 
     result = backend.files.consume_for_submission(
         'dz-1', _DZ_SV, _submission_doc())
@@ -857,12 +876,20 @@ def test_attempt_dropzone_release_burn_on_lockout(backend):
         'dz-1', _DZ_V, 1, True)['status'] == 'locked'
 
 
-def test_attempt_dropzone_release_expired(backend):
+def test_attempt_dropzone_release_just_before_expiry(backend, clock):
+    """Not expired yet, so the zone only lacks its submission."""
+    _zone(backend, expiry_at=clock.iso(TICK))
+
+    assert backend.files.attempt_dropzone_release(
+        'dz-1', _DZ_V, 3, False)['status'] == 'no_submission'
+
+
+def test_attempt_dropzone_release_expired(backend, clock):
     """Expiry is decided inside the same transaction — and shreds the
     secrets; the submission path comes back for blob cleanup. But it
     only applies while no submission landed: expiry bounds the submit
     window, not collection."""
-    past = to_utc_iso(utcnow() - timedelta(minutes=5))
+    past = clock.iso()
     _zone(backend)
     backend.files.update_dropzone_fields('dz-1', {'expiry_at': past})
 
@@ -955,21 +982,97 @@ def test_collect_dropzone_submission_guards(backend):
         'dz-orphan', '1.2.3.4')['status'] == 'no_submission'
 
 
-def test_collect_dropzone_submission_honours_the_collect_window(backend):
-    """A release left uncollected past the TTL expires in the claim's
+def test_collect_dropzone_submission_honours_the_collect_window(backend, clock):
+    """A release left uncollected for the TTL expires in the claim's
     transaction — the blob comes back for the caller to delete."""
     _released_zone(backend, 'fresh')
-    assert backend.files.collect_dropzone_submission(
-        'fresh', '1.2.3.4', _dz_collect_ticket(_DZ_WS), 3600)['status'] == 'ok'
-
     _released_zone(backend, 'stale')
+
+    clock.advance(WINDOW - TICK)
+    assert backend.files.collect_dropzone_submission(
+        'fresh', '1.2.3.4', _dz_collect_ticket(_DZ_WS), WINDOW_SECONDS)['status'] == 'ok'
+
+    clock.advance(TICK)
     result = backend.files.collect_dropzone_submission(
-        'stale', '1.2.3.4', _dz_collect_ticket(_DZ_WS), 0)
+        'stale', '1.2.3.4', _dz_collect_ticket(_DZ_WS), WINDOW_SECONDS)
     assert result == {'status': 'expired', 'path': 'uploads/sub-stale'}
     zone = backend.files.get_dropzone('stale')
     assert zone['status'] == 'expired'
     assert zone['collected_at'] is None
     assert zone['v'] is None and zone['ws'] is None and zone['sv'] is None
+
+
+def test_collect_dropzone_submission_empty_zone_at_its_expiry(backend, clock):
+    """With no submission landed, the zone dies at expiry_at."""
+    _zone(backend, 'live', expiry_at=clock.iso(TICK))
+    _zone(backend, 'expired', expiry_at=clock.iso())
+
+    assert backend.files.collect_dropzone_submission(
+        'live', '1.2.3.4')['status'] == 'not_released'
+    assert backend.files.collect_dropzone_submission(
+        'expired', '1.2.3.4')['status'] == 'expired'
+
+
+def test_expire_uncollected_dropzone_releases_at_the_window(backend, clock):
+    """The sweep closes the collect window at the same moment the claim does."""
+    _released_zone(backend)
+
+    clock.advance(WINDOW - TICK)
+    assert backend.files.expire_uncollected_dropzone_releases(WINDOW_SECONDS) == []
+    assert backend.files.get_dropzone('dz-1')['status'] == 'active'
+
+    clock.advance(TICK)
+    assert backend.files.expire_uncollected_dropzone_releases(WINDOW_SECONDS) == [
+        {'id': 'dz-1', 'path': 'uploads/sub-dz-1'}]
+    assert backend.files.get_dropzone('dz-1')['status'] == 'expired'
+
+
+def test_claim_download_honours_the_download_window(backend, clock):
+    """The winner's ticket opens the blob until the TTL has passed."""
+    for file_id in ('fresh', 'stale'):
+        _bound_share(backend, file_id)
+        assert backend.files.attempt_key_release(
+            file_id, _V, 1, True)['status'] == 'ok'
+
+    clock.advance(WINDOW - TICK)
+    assert backend.files.claim_download_with_ticket(
+        'fresh', _download_ticket(_H), '1.2.3.4', WINDOW_SECONDS)['status'] == 'ok'
+
+    clock.advance(TICK)
+    assert backend.files.claim_download_with_ticket(
+        'stale', _download_ticket(_H), '1.2.3.4', WINDOW_SECONDS) == {
+            'status': 'expired', 'path': 'uploads/stale'}
+
+
+def test_claim_download_at_the_files_expiry(backend, clock):
+    """A released drop still dies at its own expiry_at."""
+    for file_id in ('live', 'expired'):
+        _bound_share(backend, file_id, expiry_at=clock.iso(2 * TICK))
+        assert backend.files.attempt_key_release(
+            file_id, _V, 1, True)['status'] == 'ok'
+
+    clock.advance(TICK)
+    assert backend.files.claim_download_with_ticket(
+        'live', _download_ticket(_H), '1.2.3.4', WINDOW_SECONDS)['status'] == 'ok'
+
+    clock.advance(TICK)
+    assert backend.files.claim_download_with_ticket(
+        'expired', _download_ticket(_H), '1.2.3.4', WINDOW_SECONDS)['status'] == 'expired'
+
+
+def test_expire_unclaimed_releases_at_the_window(backend, clock):
+    """The sweep closes the download window at the same moment the claim does."""
+    _bound_share(backend)
+    assert backend.files.attempt_key_release('f1', _V, 1, True)['status'] == 'ok'
+
+    clock.advance(WINDOW - TICK)
+    assert backend.files.expire_unclaimed_releases(WINDOW_SECONDS) == []
+    assert backend.files.get_by_id('f1')['status'] == 'active'
+
+    clock.advance(TICK)
+    assert backend.files.expire_unclaimed_releases(WINDOW_SECONDS) == [
+        {'id': 'f1', 'path': 'uploads/f1'}]
+    assert backend.files.get_by_id('f1')['status'] == 'expired'
 
 
 def test_collect_dropzone_submission_zone_expired(backend):
@@ -1000,17 +1103,18 @@ def test_delete_dropzone(backend):
     assert backend.files.list_dropzone_submissions() == []
 
 
-def test_purge_expired_dropzones(backend):
+def test_purge_expired_dropzones(backend, clock):
     """Zones past expiry_at are marked expired and shredded — but only
     while no submission landed: expiry bounds the submit window, not
     collection, so a consumed zone outlives its deadline. Active zones
     untouched."""
-    past = to_utc_iso(utcnow() - timedelta(minutes=5))
+    past = clock.iso()
     _consumed_zone(backend, 'dz-expired')
     backend.files.update_dropzone_fields('dz-expired', {'expiry_at': past})
     _zone(backend, 'dz-expired-empty', expiry_at=past)
     _consumed_zone(backend, 'dz-live')
     _zone(backend, 'dz-no-expiry', expiry_at=None)
+    _zone(backend, 'dz-last-moment', expiry_at=clock.iso(TICK))
 
     expired = backend.files.purge_expired_dropzones()
     assert expired == []
@@ -1024,6 +1128,7 @@ def test_purge_expired_dropzones(backend):
         zone = backend.files.get_dropzone(dropzone_id)
         assert zone['status'] == 'active'
         assert backend.files.get_dropzone_submission(dropzone_id) is not None
+    assert backend.files.get_dropzone('dz-last-moment')['status'] == 'active'
 
     # idempotent: a second pass finds nothing left
     assert backend.files.purge_expired_dropzones() == []
@@ -1089,7 +1194,7 @@ def test_expire_uncollected_dropzone_releases(backend):
     _consumed_zone(backend, 'unreleased')
 
     # inside the window nothing is touched
-    assert backend.files.expire_uncollected_dropzone_releases(3600) == []
+    assert backend.files.expire_uncollected_dropzone_releases(WINDOW_SECONDS) == []
 
     expired = backend.files.expire_uncollected_dropzone_releases(0)
     assert expired == [{'id': 'unclaimed', 'path': 'uploads/sub-unclaimed'}]
@@ -1203,6 +1308,16 @@ def test_token_remove_by_id_and_ids(backend):
     assert backend.tokens.all() == []
 
 
+@pytest.mark.parametrize('count', [500, 501, 1000, 1001])
+def test_token_remove_by_ids_around_a_full_statement(backend, count):
+    """SQLite deletes 500 ids per statement; none may fall between two."""
+    ids = [backend.tokens.insert(_token_doc(token_hash=f'hash-{i}'))
+           for i in range(count)]
+
+    assert backend.tokens.remove_by_ids(ids) == count
+    assert backend.tokens.all() == []
+
+
 def test_token_remove_by_hash(backend):
     backend.tokens.insert(_token_doc(token_hash='tok-hash-1'))
     backend.tokens.insert(_token_doc(token_hash='tok-hash-2'))
@@ -1212,9 +1327,11 @@ def test_token_remove_by_hash(backend):
     assert [t['token_hash'] for t in backend.tokens.all()] == ['tok-hash-2']
 
 
-def test_token_purge_expired(backend):
-    past = to_utc_iso(utcnow() - timedelta(hours=1))
-    future = to_utc_iso(utcnow() + timedelta(hours=1))
+def test_token_purge_expired(backend, clock):
+    """Tokens with an expiry earlier than the cutoff go; one at it stays
+    (tokens.py refuses that one itself)."""
+    past = clock.iso(-TICK)
+    future = clock.iso()
     backend.tokens.insert(_token_doc(expires_at=past))
     backend.tokens.insert(_token_doc(expires_at=future))
     backend.tokens.insert(_token_doc(expires_at=None))  # legacy: no stored expiry
