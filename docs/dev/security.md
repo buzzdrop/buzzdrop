@@ -32,6 +32,11 @@ Those attributes cover only entry files. So `base.html` also renders a `<script 
   Outside production a half-set or empty admin is ignored, the half-set one with a warning. A malformed `FLASK_USER_N` is always only a warning. There is no password policy beyond "not empty".
 
 
+**The session is the cookie** (#520). It is Flask's signed client-side session, with nothing kept on the server, so the last `Set-Cookie` the browser gets wins. A response that started before `POST /logout` and ended after it would sign the user back in, so `auth.session.SessionInterface` limits which ones send it:
+- **Files** (`/static/*`, `/favicon.ico`): never.
+- **Other background responses** (JSON, downloads): only when they changed the session. So write to `session` only when a value changes: any write counts.
+- **Pages and redirects** (HTML): always, which makes `PERMANENT_SESSION_LIFETIME` count from the last page opened. A page that loads during a logout, e.g. in another tab, can still undo it.
+
 Decorators:
 - `@login_required`: checks the session for a username and redirects to `/login` without one
 - `@json_login_required`: the same check for session-only routes the browser calls with `fetch` (`POST /api/token`, `/api/user/files/status`). Without a session it answers 401 JSON with `code: 'login_required'`, with no redirect and no flash. A route a form posts to keeps `@login_required`, even under `/api/`.

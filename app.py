@@ -39,6 +39,7 @@ load_dotenv(dotenv_path=env_path)
 # Import new modules AFTER loading .env
 from config import get_config, is_production, check_runtime_config
 from storage import get_storage_backend, print_backend_info, StorageError
+from auth.session import SessionInterface
 from auth import login_required, json_login_required, admin_required, api_auth_required, bearer_token, get_users, get_current_user, get_auth_backend, start_session, logout_user
 from timestamps import now_iso, parse_expiry, parse_timestamp, to_utc_iso, utcnow
 from utils import (
@@ -80,6 +81,7 @@ config_class.validate()
 get_auth_backend().validate(is_production())
 
 app.secret_key = app.config['SECRET_KEY']
+app.session_interface = SessionInterface()
 # The real client IP and scheme behind a host's proxy (proxy.py).
 app.wsgi_app = proxy.wrap(
     app.wsgi_app, app.config['TRUSTED_PROXY_HOPS'],

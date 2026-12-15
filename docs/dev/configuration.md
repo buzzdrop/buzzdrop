@@ -18,7 +18,7 @@
   - `SESSION_COOKIE_SECURE`: default true, but false in development/testing, since dev runs over HTTP
   - `SESSION_COOKIE_HTTPONLY`: default true
   - `SESSION_COOKIE_SAMESITE`: default `Lax`
-  - `PERMANENT_SESSION_LIFETIME`: seconds, default 28800
+  - `PERMANENT_SESSION_LIFETIME`: seconds from the last page opened, default 28800
 - **Secrets:** `TOKEN_HASH_SECRET` is required in `FLASK_ENV=production` and must differ from `FLASK_SECRET_KEY`. Dev falls back to `FLASK_SECRET_KEY`.
 - **Database:** `DATABASE_URL`. The deprecated `DATABASE_PATH` maps to a `sqlite:///` fallback.
 - **Languages:** `DEFAULT_LANGUAGE` (default `en`) and `LANGUAGES` (default `en,pl`). Startup fails if the default isn't listed, or if a listed language other than `en` has no compiled catalog.
