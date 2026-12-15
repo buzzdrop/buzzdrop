@@ -4,7 +4,7 @@ The locked test strategy for Buzzdrop's browser JS (`static/js/`). The code itse
 
 ## 1. Layers
 
-Each behaviour is tested **once**, at the **lowest layer that can show it**.
+Each behaviour is tested **once**, at the **lowest layer that can show it**. One that turns on a specific value is tested on both sides of it, with the value named: `tests/CLAUDE.md` §Boundaries.
 
 | Layer | What it tests | Runner | Environment |
 |---|---|---|---|

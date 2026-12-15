@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COPIED_FLASH_MS, FAILED_FLASH_MS, settleClipboard } from '../support/clipboard.js';
 import { PAGE_PATH, SHARE_LINK, openSuccessPage, screen } from '../support/pages/success.js';
 
+/** How long a revealed password stays shown (pages/success). */
+const REVEAL_MS = 5000;
 const PAGE_URL = `http://localhost${PAGE_PATH}`;
 const copyLinkButton = () => screen.getByRole('button', { name: 'Copy link' });
 const copyOneClickButton = () => screen.getByRole('button', { name: 'Copy one-click link' });
@@ -138,11 +140,11 @@ describe('success page', () => {
         expect(passwordToggle()).toHaveTextContent('Show');
     });
 
-    it('a revealed password hides itself after five seconds', async () => {
+    it('a revealed password hides itself after a while', async () => {
         const success = openSuccessPage({ link: 'one-click' });
 
         await success.revealPassword();
-        vi.advanceTimersByTime(4999);
+        vi.advanceTimersByTime(REVEAL_MS - 1);
 
         expect(passwordField()).toHaveAttribute('type', 'text');
         expect(passwordToggle()).toHaveAttribute('aria-pressed', 'true');
@@ -153,20 +155,20 @@ describe('success page', () => {
         expect(passwordToggle()).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('showing the password again restarts the five seconds', async () => {
+    it('showing the password again starts its time again', async () => {
         const success = openSuccessPage({ link: 'one-click' });
 
         await success.revealPassword();
-        vi.advanceTimersByTime(4999);
+        vi.advanceTimersByTime(REVEAL_MS - 1);
         await success.hidePassword();
         await success.revealPassword();
 
-        // The first reveal's five seconds are up.
+        // The first reveal's time is up.
         vi.advanceTimersByTime(1);
         expect(passwordField()).toHaveAttribute('type', 'text');
 
         // The last moment of the second's, then its end.
-        vi.advanceTimersByTime(4998);
+        vi.advanceTimersByTime(REVEAL_MS - 2);
         expect(passwordField()).toHaveAttribute('type', 'text');
         expect(passwordToggle()).toHaveAttribute('aria-pressed', 'true');
 
