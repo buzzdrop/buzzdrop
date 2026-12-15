@@ -167,6 +167,7 @@ From [Which behaviours and journeys must each layer cover?](https://github.com/b
 - `required.test.js`: the element lookups (§3) return the match, and throw on a missing element, a wrong tag or a windowless document.
 - `strings.test.js` (#286): the page-strings reader throws on an unknown key, a section or plural read as a string, and a placeholder without a value; `%(name)s` fill and `%%`; the plural helper picks the CLDR form with `Intl.PluralRules` (`pl`: 1, 2, 5, 12, 22, 25, and a fraction), falling back to `other`.
 - `format.test.js` (#286, #289): `lib/format.js` numbers and whole percentages per language (`en`, `pl`, `de`), and the drop list's relative, full and clock times.
+- `password-toggle.test.js` (#477): a reveal from code outlasts the auto-hide of an earlier click, which no page combines; the rest of the toggle is DOM-tested through the index and success pages.
 - `js-literals.test.js` (#268, #286): see §7c.
 
 ### DOM (Vitest + happy-dom, against the template fixtures)
