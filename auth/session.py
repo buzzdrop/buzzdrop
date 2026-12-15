@@ -8,7 +8,33 @@ the configured one is dropped.
 import os
 import secrets
 
-from flask import session
+from flask import request, session
+from flask.sessions import SecureCookieSessionInterface
+
+
+# Endpoints that serve files and never change the session.
+_FILE_ENDPOINTS = frozenset({'static', 'favicon'})
+
+
+class SessionInterface(SecureCookieSessionInterface):
+    """
+    Flask's signed-cookie session, extended only by opening a page (#520).
+
+    The session is the cookie, so each refresh of it writes the session as
+    it was when that request started: a response that started before
+    ``POST /logout`` and ended after it signs the user back in. So files
+    never send the cookie, and other background responses (JSON, downloads)
+    send it only when they changed the session.
+    """
+
+    def save_session(self, app, session, response):
+        unchanged = session and not session.modified
+        if request.endpoint in _FILE_ENDPOINTS or (
+                unchanged and response.mimetype != 'text/html'):
+            if session.accessed:
+                response.vary.add('Cookie')
+            return
+        super().save_session(app, session, response)
 
 
 def backend_name() -> str:
@@ -91,7 +117,10 @@ def active_session_user():
         logout_user()
         return None, None
 
-    session['is_admin'] = user.get('is_admin', False)
+    # Written only on a change: any write sends the cookie (SessionInterface).
+    is_admin = user.get('is_admin', False)
+    if session.get('is_admin') != is_admin:
+        session['is_admin'] = is_admin
     return username, user
 
 

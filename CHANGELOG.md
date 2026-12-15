@@ -17,6 +17,7 @@ None.
 ### Fixed
 
 - **The Copy button next to a new drop's password is no longer cut off on a narrow phone** (#510). In Polish it ran past the edge of a 375 px screen; the buttons now wrap.
+- **Logging out while a page is still loading no longer leaves you logged in** (#520). A script or a background request that finished just after the logout could bring the session back, with no "Logged out successfully" message. A session now lasts `PERMANENT_SESSION_LIFETIME` (8 hours by default) from the last page you opened; background requests no longer extend it.
 
 ## 0.4.0 — 2026-12-12
 

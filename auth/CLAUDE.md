@@ -4,7 +4,7 @@ Sign-in behind a swappable-backend interface selected by `AUTH_BACKEND` (default
 
 - `base.py` defines the `AuthBackend` contract and the *profile* dict shape.
 - `env_backend.py` is the self-hosted default: `FLASK_USER_*` users, PBKDF2 passwords, the classic form POST on `/login`.
-- `session.py` is the backend-agnostic half: `start_session`/`logout_user`, the per-request `active_session_user`, `get_current_user`, `get_users()`.
+- `session.py` is the backend-agnostic half: `SessionInterface` (which responses send the cookie: `docs/dev/security.md` §Authentication), `start_session`/`logout_user`, the per-request `active_session_user`, `get_current_user`, `get_users()`.
 - `decorators.py` is `login_required`, `admin_required`, `api_auth_required` (+ `bearer_token`).
 - `auth.create_backend(name)`/`get_auth_backend()` picks the backend — one instance per name, like `get_backend()` is per `DATABASE_URL`.
 
