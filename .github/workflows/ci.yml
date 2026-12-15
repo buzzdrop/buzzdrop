@@ -228,13 +228,14 @@ jobs:
           exit 1
       # Host networking, so the browsers reach the App on 127.0.0.1. The
       # runner's user keeps the report and traces in the workspace readable.
-      # The image has no pnpm, so corepack fetches the packageManager one.
+      # The image has neither pnpm nor corepack, so this runs the Playwright
+      # that "Install dependencies" put in node_modules.
       - name: Run E2E tests
         run: |
           docker run --rm --init --ipc=host --network host \
             --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
             -e E2E_BASE_URL="http://127.0.0.1:${E2E_PORT}" \
-            -v "$PWD:/work" -w /work "$PLAYWRIGHT_IMAGE" corepack pnpm exec playwright test
+            -v "$PWD:/work" -w /work "$PLAYWRIGHT_IMAGE" node_modules/.bin/playwright test
       - name: Show the App's log
         if: failure()
         run: docker logs buzzdrop-e2e
