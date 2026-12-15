@@ -17,26 +17,26 @@
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.66.0",
     "@stryker-mutator/api": "^10.1.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
-    "@tailwindcss/cli": "^4.3.3",
+    "@tailwindcss/cli": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^7.0.1",
-    "@testing-library/user-event": "^14.6.7",
-    "@types/node": "^26.6.4",
-    "@vitest/coverage-v8": "^5.0.3",
-    "acorn": "^8.19.0",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "acorn": "^8.19.2",
     "acorn-walk": "^8.3.5",
     "dom-accessibility-api": "^0.7.1",
     "happy-dom": "^21.0.4",
-    "mutation-testing-elements": "^3.8.4",
-    "mutation-testing-metrics": "^3.8.4",
-    "mutation-testing-report-schema": "^3.8.4",
-    "tailwindcss": "^4.3.3",
+    "mutation-testing-elements": "^3.9.0",
+    "mutation-testing-metrics": "^3.9.0",
+    "mutation-testing-report-schema": "^3.9.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   },
   "pnpm": {
     "ignoredBuiltDependencies": [

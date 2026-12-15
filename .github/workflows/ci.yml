@@ -192,7 +192,7 @@ jobs:
       # no apt install or browser download. It must match @playwright/test
       # (tests/js/ci.test.js); a container: job can't be used, because the
       # App runs as a sibling container on the runner's Docker.
-      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.63.0-noble
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.0-noble
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -228,13 +228,14 @@ jobs:
           exit 1
       # Host networking, so the browsers reach the App on 127.0.0.1. The
       # runner's user keeps the report and traces in the workspace readable.
-      # The image has no pnpm, so corepack fetches the packageManager one.
+      # The image has neither pnpm nor corepack, so this runs the Playwright
+      # that "Install dependencies" put in node_modules.
       - name: Run E2E tests
         run: |
           docker run --rm --init --ipc=host --network host \
             --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
             -e E2E_BASE_URL="http://127.0.0.1:${E2E_PORT}" \
-            -v "$PWD:/work" -w /work "$PLAYWRIGHT_IMAGE" corepack pnpm exec playwright test
+            -v "$PWD:/work" -w /work "$PLAYWRIGHT_IMAGE" node_modules/.bin/playwright test
       - name: Show the App's log
         if: failure()
         run: docker logs buzzdrop-e2e

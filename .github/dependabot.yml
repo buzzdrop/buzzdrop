@@ -19,3 +19,14 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # The JS tooling (package.json). "npm" also covers pnpm-lock.yaml (#523).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Minor and patch updates come as one PR; each major gets its own. A bump
+    # of @playwright/test also needs the image tag in ci.yml moved by hand
+    # (tests/js/ci.test.js fails until they match).
+    groups:
+      js-minor-and-patch:
+        update-types: ["minor", "patch"]
