@@ -51,6 +51,21 @@ export async function createDropzone(endpoints, fetchFn, crypto, password, optio
 }
 
 /**
+ * Delete a dropzone.
+ * @param {string} deleteUrl
+ * @param {typeof fetch} fetchFn
+ * @param {string} csrfToken
+ * @returns {Promise<{ kind: 'deleted' } | { kind: 'refused', code: string | undefined }>}
+ *   a refusal carries the server's `code`, when its answer has one
+ */
+export async function deleteDropzone(deleteUrl, fetchFn, csrfToken) {
+    const response = await fetchFn(deleteUrl, { method: 'POST', headers: { 'X-CSRF-Token': csrfToken } });
+    if (response.ok) return { kind: 'deleted' };
+    const body = await response.json().catch(() => ({}));
+    return { kind: 'refused', code: body.code };
+}
+
+/**
  * The steps of a collection, in order: deriving the verifier from the
  * password (PBKDF2), proving it to the release route, fetching the
  * submission ciphertext, unwrapping s → K and decrypting.

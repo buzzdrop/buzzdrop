@@ -5,7 +5,7 @@
 // is real.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDropzone, collectDropzone, submitToDropzone } from '../../static/js/features/dropzone/index.js';
+import { createDropzone, collectDropzone, deleteDropzone, submitToDropzone } from '../../static/js/features/dropzone/index.js';
 import { createDropzoneSecrets, openDropzone, sealSubmission } from '../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
@@ -103,6 +103,24 @@ test('createDropzone sends no CSRF header without a token and surfaces codes', a
     const sent = JSON.parse(/** @type {string} */ (calls[0].init.body));
     assert.equal(sent.notify_on_submission, false);
     assert.equal(sent.expiry, null);
+});
+
+test('deleteDropzone posts with the CSRF token and says it is deleted', async () => {
+    const { fetch, calls } = stubFetch({ '/delete': () => jsonResponse({}) });
+
+    assert.deepEqual(await deleteDropzone('/dropzones/dz-1/delete', fetch, 'csrf-1'), { kind: 'deleted' });
+
+    assert.equal(calls[0].url, '/dropzones/dz-1/delete');
+    assert.equal(calls[0].init.method, 'POST');
+    assert.deepEqual(calls[0].init.headers, { 'X-CSRF-Token': 'csrf-1' });
+});
+
+test('a refused delete carries the server code, when the answer has one', async () => {
+    const refused = stubFetch({ '/delete': () => jsonResponse({ code: 'login_required' }, 401) });
+    const notJson = stubFetch({ '/delete': () => Promise.resolve(new Response('Bad Gateway', { status: 502 })) });
+
+    assert.deepEqual(await deleteDropzone('/d/delete', refused.fetch, 't'), { kind: 'refused', code: 'login_required' });
+    assert.deepEqual(await deleteDropzone('/d/delete', notJson.fetch, 't'), { kind: 'refused', code: undefined });
 });
 
 test('collectDropzone runs the whole collection: release, fetch, unwrap, report', async () => {

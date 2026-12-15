@@ -1,6 +1,6 @@
-// The dropzone protocol (docs/adr/0001): the requester creates a dropzone and
-// collects from it, the responder submits into it.
-export { createDropzone, collectDropzone } from './dropzone.js';
+// The dropzone protocol (docs/adr/0001): the requester creates a dropzone,
+// collects from it or deletes it, the responder submits into it.
+export { createDropzone, collectDropzone, deleteDropzone } from './dropzone.js';
 export { submitToDropzone } from './submit.js';
 
 /**
