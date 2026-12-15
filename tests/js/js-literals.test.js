@@ -20,6 +20,7 @@ const CONVERTED_MODULES = [
     'features/composer/composer.js',
     'features/confirm-dialog/confirm-dialog.js',
     'features/dropzone-list/dropzone-list.js',
+    'features/dropzone/submit.js',
     'features/language-menu/language-menu.js',
     'features/list-table/list-table.js',
     'features/list-table/rows.js',

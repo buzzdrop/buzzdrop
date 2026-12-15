@@ -208,5 +208,17 @@ describe('respond page', () => {
             expect(page.requestsSent()).toEqual([]);
             expect(submitButton()).toBeEnabled();
         });
+
+        it('an upload that can\'t start leaves no progress bar beside the refusal', async () => {
+            const page = await openRespondPage({ upload: 'never-starts' });
+
+            await page.submitNote('hello');
+
+            expect(page.progressShown()).toEqual(['0%']);
+            expect(screen.queryByRole('progressbar')).toBeNull();
+            expect(refusalsShown()).toHaveLength(1);
+            expect(page.requestsSent()).toEqual([]);
+            expect(submitButton()).toBeEnabled();
+        });
     });
 });

@@ -1,14 +1,14 @@
-// The responder's page (/dropzone/<id>#s=<s>): encrypt a file or note
-// under a fresh random K, wrap K under the link's s (BKD1), and POST it
-// with sv = HKDF(s,'submit') — the proof of link possession. The page
-// never sends s itself; everything the server stores is ciphertext or
-// one-way material. The composer itself (tabs, drop zone, file chip,
-// note panel) is the feature the index page shares (features/composer).
+// The responder's page (/dropzone/<id>#s=<s>): takes the link's secret from
+// the fragment, and submits a file or note into the dropzone, once. The
+// sealing and the upload are the dropzone protocol's (features/dropzone); the
+// composer (tabs, drop zone, file chip, note panel) is the feature the index
+// page shares (features/composer).
 
 import { required, requiredWindow } from '../../lib/required.js';
 import * as dropzoneCrypto from '../../lib/dropzone-crypto.js';
 import { restoreFragmentAfterLanguageSwitch, stashFragmentForLanguageSwitch } from '../../lib/one-click-link.js';
 import { initComposer } from '../../features/composer/index.js';
+import { submitToDropzone } from '../../features/dropzone/index.js';
 import { createProgressBar } from '../../features/progress-bar/index.js';
 import { readStrings } from '../../lib/strings.js';
 import { hexToBytes } from '../../lib/hex.js';
@@ -86,6 +86,15 @@ export function initRespond(root, deps) {
         submitBtn.disabled = false;
     }
 
+    /**
+     * Words for a refusal's code; one the page can't explain gets the
+     * general refusal.
+     * @param {string | undefined} code
+     */
+    function refusalMessage(code) {
+        try { return refusals.text(code || 'invalid_submission'); } catch { return refusals.text('invalid_submission'); }
+    }
+
     submitBtn.addEventListener('click', async () => {
         errorEl.hidden = true;
         const payload = composer.getPayload();
@@ -105,82 +114,44 @@ export function initRespond(root, deps) {
             fail(strings.text('readFailed'));
             return;
         }
-        /** @type {{ blob: Bytes, wk: string, receiptHash: string, sv: string }} */
-        let sealed;
+        /** @type {import('../../features/dropzone/index.js').SubmitResult} */
+        let result;
         try {
-            sealed = await deps.crypto.sealSubmission(
-                plaintext, payload.kind === 'text' ? '' : payload.file.name, s);
+            result = await submitToDropzone(
+                payload.kind === 'text'
+                    ? { kind: 'text', bytes: plaintext }
+                    : { kind: 'file', name: payload.file.name, bytes: plaintext },
+                s, {
+                    XMLHttpRequest: deps.XMLHttpRequest,
+                    crypto: deps.crypto,
+                    url: config.submitUrl,
+                    onSealed: () => { statusEl.textContent = strings.text('submitting'); },
+                    onProgress: (percent) => progress.show(percent),
+                });
         } catch {
             // e.g. crypto.subtle missing on an insecure origin — surface it.
+            progress.hide();
             fail(strings.text('encryptFailed'));
             return;
         }
-        const { blob, wk, receiptHash, sv } = sealed;
-
-        const form = new FormData();
-        form.append('sv', sv);
-        form.append('wk', wk);
-        form.append('receipt_hash', receiptHash);
-        form.append('type', payload.kind);
-        if (payload.kind === 'text') {
-            let binary = '';
-            for (const byte of blob) binary += String.fromCharCode(byte);
-            form.append('note_text', btoa(binary));
-        } else {
-            form.append('file', new Blob([blob]), 'submission');
-        }
-
-        statusEl.textContent = strings.text('submitting');
-        progress.show(0);
-        const result = await postForm(deps.XMLHttpRequest, config.submitUrl, form,
-            (percent) => progress.show(percent));
         progress.hide();
-        if (result.status === null) { fail(strings.text('unreachable')); return; }
-        if (result.status === 429) { fail(strings.text('throttled')); return; }
-        if (result.status < 200 || result.status >= 300) {
-            const code = result.code || 'invalid_submission';
-            let message;
-            try { message = refusals.text(code); } catch { message = refusals.text('invalid_submission'); }
-            fail(message);
+        if (result.kind === 'refused') {
+            fail(refusalMessage(result.code));
+            return;
+        }
+        if (result.kind !== 'submitted') {
+            fail(strings.text(result.kind));
             return;
         }
         // Scrub the fragment like takeFragmentPassword does — no extra
-    // history entry, no back-button landmine.
-    window.history.replaceState(
-        null, '', window.location.pathname + window.location.search);
+        // history entry, no back-button landmine.
+        window.history.replaceState(
+            null, '', window.location.pathname + window.location.search);
         // Scrub the plaintext and hide the composer — the zone is spent,
         // a second submit can only bounce off 'consumed'.
         composer.reset();
         statusEl.textContent = strings.text('submitted');
         submitBtn.hidden = true;
         composerEl.hidden = true;
-    });
-}
-
-/**
- * POST a FormData by XHR for upload.onprogress — fetch reports no upload
- * progress. Resolves { status, code } (status null on a network failure).
- * @param {typeof globalThis.XMLHttpRequest} XhrCtor
- * @param {string} url
- * @param {FormData} form
- * @param {(percent: number) => void} onProgress
- * @returns {Promise<{ status: number | null, code?: string }>}
- */
-function postForm(XhrCtor, url, form, onProgress) {
-    return new Promise((resolve) => {
-        const xhr = new XhrCtor();
-        xhr.open('POST', url, true);
-        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-        xhr.upload.onprogress = (/** @type {ProgressEvent} */ e) => {
-            if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-        };
-        xhr.onload = () => {
-            /** @type {{ code?: string } | null} */
-            let body = null;
-            try { body = JSON.parse(xhr.responseText); } catch { /* keep null */ }
-            resolve({ status: xhr.status, code: body?.code });
-        };
-        xhr.onerror = () => resolve({ status: null });
-        xhr.send(form);
     });
 }

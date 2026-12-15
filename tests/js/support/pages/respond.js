@@ -39,6 +39,7 @@ const WORDS = {
  *   code the page has no words for; not-json: an answer that isn't the
  *   server's own, as from a proxy
  * @property {'ok' | 'unavailable'} [encryption] - unavailable: the browser can't encrypt
+ * @property {'ok' | 'never-starts'} [upload] - never-starts: the browser throws on sending it
  * @property {number} [maxBytes] - the server's size cap, when it matters
  */
 
@@ -51,6 +52,7 @@ export async function openRespondPage({
     link = 'whole',
     server = 'ok',
     encryption = 'ok',
+    upload = 'ok',
     maxBytes,
 } = {}) {
     const crypto = makeStubDropzoneCrypto({ sealingFails: encryption === 'unavailable' });
@@ -77,7 +79,12 @@ export async function openRespondPage({
     const words = WORDS[language];
     const progressShown = recordProgress(page);
 
-    initRespond(window.document, { XMLHttpRequest: backend.XMLHttpRequest, crypto });
+    const XMLHttpRequest = upload === 'ok' ? backend.XMLHttpRequest
+        : class extends backend.XMLHttpRequest {
+            /** @override */
+            send() { throw new Error('The upload could not start'); }
+        };
+    initRespond(window.document, { XMLHttpRequest, crypto });
 
     const queryButton = () => screen.queryByRole('button', { name: words.submit });
     /** The page is done with a press once its button is back, or gone for good. */

@@ -66,7 +66,7 @@ The steps under *Client-side encryption* are the flow. This is the state each on
 
 ## Dropzone protocol
 
-The reversed flow (`docs/adr/0001-dropzone-reverse-flow.md`): a requester creates a one-time dropzone, an anonymous responder submits into it, the requester proves the dropzone password and collects once. There is no server-held key share like `H`; the server only stores wrapped secrets. The crypto lives in `static/js/lib/dropzone-crypto.js` (driven by `pages/respond/` for the responder and the dropzones section of `pages/index/` for the requester).
+The reversed flow (`docs/adr/0001-dropzone-reverse-flow.md`): a requester creates a one-time dropzone, an anonymous responder submits into it, the requester proves the dropzone password and collects once. There is no server-held key share like `H`; the server only stores wrapped secrets. The crypto lives in `static/js/lib/dropzone-crypto.js` (driven by `static/js/features/dropzone/`, for the responder on `pages/respond/` and for the requester on `pages/index/` and `pages/collect/`).
 
 ### Creation (requester)
 
