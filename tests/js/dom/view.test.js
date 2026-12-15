@@ -91,6 +91,8 @@ describe('view page', () => {
         vi.advanceTimersByTime(2000);
 
         expect(copy).toHaveTextContent('Copy');
+        // The status line isn't only for copies, so its message stays.
+        expect(screen.getByRole('status')).toHaveTextContent('Text copied to clipboard.');
     });
 
     it('a second Copy mid-flash still returns the button to "Copy"', async () => {
@@ -177,6 +179,18 @@ describe('view page', () => {
 
     // The warning counts the attempts before the first one; afterwards the
     // status line reports what is left, or that the share is gone.
+    it('a wrong password\'s message goes once the right one opens a file the browser can\'t save', async () => {
+        const share = await openShare({ type: 'file', maxAttempts: 3 });
+        await share.decryptWithPassword(WRONG_PASSWORD);
+        vi.spyOn(URL, 'createObjectURL').mockImplementation(() => { throw new Error('no object URLs'); });
+
+        await share.decryptWithPassword(DEFAULT_PASSWORD);
+
+        expect(screen.getByRole('status')).toBeEmptyDOMElement();
+        expect(passwordField()).toBeDisabled();
+        expect(decryptButton()).toBeDisabled();
+    });
+
     it('the attempts warning goes once a password has been tried', async () => {
         const share = await openShare({ maxAttempts: 3 });
         expect(screen.getByText(/^You have 3 attempts/)).toBeVisible();

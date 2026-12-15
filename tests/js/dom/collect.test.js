@@ -155,6 +155,18 @@ describe('collect page', () => {
             expect(decryptedText()).toHaveTextContent(DEFAULT_NOTE);
         });
 
+        it('a wrong password\'s message goes once the right one opens a file the browser can\'t save', async () => {
+            const page = await openCollectPage({ submission: 'file', maxAttempts: 3 });
+            await page.collectWith(WRONG_PASSWORD);
+            vi.spyOn(URL, 'createObjectURL').mockImplementation(() => { throw new Error('no object URLs'); });
+
+            await page.collectWith(DEFAULT_PASSWORD);
+
+            expect(status()).toBeEmptyDOMElement();
+            expect(passwordField()).toBeDisabled();
+            expect(collectButton()).toBeDisabled();
+        });
+
         it('the last wrong password locks the page for good', async () => {
             const page = await openCollectPage({ maxAttempts: 1 });
 
