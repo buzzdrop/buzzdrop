@@ -238,6 +238,8 @@ export function openUploadPage({
     const issued = [];
     /** @type {string[][]} */
     const statusChecks = [];
+    /** Settles when a create may reach the server (createDropzone's `meanwhile`). */
+    let createHeldBack = Promise.resolve();
     /** @type {typeof globalThis.fetch} */
     const fetch = async (input, init) => {
         const url = String(input);
@@ -255,6 +257,7 @@ export function openUploadPage({
             }));
             return new window.Response(JSON.stringify({ files }));
         }
+        if (url === '/api/dropzones') await createHeldBack;
         const response = await server.fetch(input, init);
         if (response.ok && url.endsWith('/upload/begin')) issued.push(await response.clone().json());
         return response;
@@ -522,13 +525,37 @@ export function openUploadPage({
             if (text) await user.type(field, typeable(text));
         },
         /**
+         * The optional dropzone settings. An expiry or memo replaces what
+         * the field held.
+         * @param {{ expiry?: string, memo?: string, notify?: boolean }} options
+         */
+        async setDropzoneOptions({ expiry, memo, notify }) {
+            const panel = within(screen.getByRole('tabpanel', { name: words.views.new_dropzone }));
+            for (const [label, text] of /** @type {const} */ ([[/^Expiry/, expiry], [/^Memo/, memo]])) {
+                if (text === undefined) continue;
+                const field = panel.getByLabelText(label);
+                await user.clear(field);
+                await user.type(field, typeable(text));
+            }
+            if (notify) await user.click(panel.getByRole('checkbox', { name: 'Email me when a submission lands' }));
+        },
+        /**
          * Press Create dropzone and wait for the outcome: the request link
          * is shown, or the form says why not.
-         * @param {{ server?: DropzoneServer }} [options]
+         * @param {{ server?: DropzoneServer, meanwhile?: () => void | Promise<void> }} [options] -
+         *   meanwhile: what the user does, or sees, before the server answers
          */
-        async createDropzone({ server: situation = 'ok' } = {}) {
+        async createDropzone({ server: situation = 'ok', meanwhile } = {}) {
             DROPZONE_SITUATIONS[situation]?.(server);
-            await user.click(screen.getByRole('button', { name: dropzoneWords.create }));
+            const button = screen.getByRole('button', { name: dropzoneWords.create });
+            if (meanwhile) {
+                let letThrough = () => {};
+                createHeldBack = new Promise((resolve) => { letThrough = resolve; });
+                await user.click(button);
+                try { await meanwhile(); } finally { letThrough(); }
+            } else {
+                await user.click(button);
+            }
             await waitUntil(() => expect(screen.queryByText(dropzoneWords.created) !== null
                 || screen.queryAllByRole('alert').some((region) => region.textContent?.trim())).toBe(true), timeout);
         },
@@ -543,6 +570,13 @@ export function openUploadPage({
         dropzoneCreated: () => screen.queryByText(dropzoneWords.created) !== null,
         /** The passwords handed to the dropzone crypto, in order. */
         dropzonePasswordsUsed: () => [...dropzonePasswords],
+        /** What each create sent about the dropzone, in order, its key material left out. */
+        dropzoneOptionsSent: () => server.log
+            .filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/dropzones')
+            .map((r) => {
+                const { expiry, memo, notify_on_submission: notify } = JSON.parse(String(r.body));
+                return { expiry, memo, notify };
+            }),
         /** How many creates reached the server. */
         dropzoneCreates: () => server.log
             .filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/dropzones').length,

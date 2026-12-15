@@ -9,6 +9,7 @@ const SEVEN_WORDS = `${SIX_WORDS}-ablaze`;
 
 const passwordField = () => screen.getByLabelText('Password');
 const dropzonePasswordField = () => screen.getByLabelText('Dropzone password');
+const createDropzoneButton = () => screen.getByRole('button', { name: 'Create dropzone' });
 const passwordToggle = () => screen.getByRole('button', { name: 'Show password' });
 const fileField = () => screen.getByLabelText('Drop a file here, or browse');
 const strengthMeter = () => screen.getByRole('meter', { name: 'Password strength' });
@@ -724,6 +725,51 @@ describe('index page', () => {
             expect(upload.dropzoneCreates()).toBe(1);
         });
 
+        it('sends the expiry, the memo and the wish to be notified', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'with-email' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ expiry: '2099-01-31T12:00', memo: 'Signed contract', notify: true });
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(true);
+            // Typed as New York wall-clock time (vitest.config.js pins the
+            // zone), sent as the exact moment (#250).
+            expect(upload.dropzoneOptionsSent())
+                .toEqual([{ expiry: '2099-01-31T17:00:00.000Z', memo: 'Signed contract', notify: true }]);
+        });
+
+        it('sends none of the options when they are left alone', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'with-email' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneOptionsSent()).toEqual([{ expiry: null, memo: null, notify: false }]);
+        });
+
+        it('can\'t be pressed again until the server answers', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+
+            await upload.createDropzone({ meanwhile: () => { expect(createDropzoneButton()).toBeDisabled(); } });
+
+            expect(upload.dropzoneCreated()).toBe(true);
+            expect(createDropzoneButton()).toBeEnabled();
+        });
+
+        it('creates the dropzone on a second try after a refusal', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.createDropzone({ server: 'rate-limited' });
+            expect(upload.dropzoneCreated()).toBe(false);
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(true);
+            expect(screen.queryByText('Too many tries in a short time — wait a minute and try again.')).toBeNull();
+        });
+
         it('hands out the request link, its secret in the fragment, through Copy', async () => {
             const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
             await upload.enterDropzonePassword({ strength: 'strong' });
@@ -1086,6 +1132,17 @@ describe('index page', () => {
 
             expect(upload.dropzonesShown()).toHaveLength(2);
             expect(upload.dropzonesShown()[1]).toBe('Tax documents');
+        });
+
+        it('lists a new dropzone by the memo that was sent, not one typed since', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ memo: 'Signed contract' });
+            await upload.createDropzone({ meanwhile: () => upload.setDropzoneOptions({ memo: 'Payslips' }) });
+
+            await upload.chooseView('dropzone_list');
+
+            expect(upload.dropzonesShown()).toEqual(['Signed contract', 'Tax documents']);
         });
 
         it('searches and filters, kept in the URL apart from the drop list\'s', async () => {
