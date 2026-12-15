@@ -9,6 +9,9 @@
     <meta property="og:locale" content="pl_PL">
     <title>Buzzdrop: bezpieczne, jednorazowe przesyłanie plików</title>
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    
+    <link rel="preload" as="font" type="font/woff2" href="/static/fonts/inter-latin-wght-normal.woff2" crossorigin="anonymous">
+    <link rel="preload" as="font" type="font/woff2" href="/static/fonts/inter-latin-ext-wght-normal.woff2" crossorigin="anonymous">
     <link rel="stylesheet" href="/static/css/app.css?v=sha384-FIXTURE">
     
 </head>
@@ -252,7 +255,8 @@
                 <label for="shared-password" class="field-label">Hasło</label>
                 <div class="flex flex-col gap-2 lg:flex-row lg:items-stretch">
                     <input id="shared-password" type="password" class="field-input min-w-0 font-mono text-[0.8rem]" placeholder="Wpisz silne hasło" aria-describedby="password-error" required autocomplete="new-password" spellcheck="false" autocapitalize="off">
-                    <div class="flex shrink-0 gap-2">
+                    
+                    <div class="flex shrink-0 flex-wrap gap-2 lg:flex-nowrap">
                         <button id="generate-password-btn" type="button" class="btn-secondary flex-1 whitespace-nowrap px-4 py-3 text-xs lg:flex-none" title="Wygeneruj hasło z 6 słów (ok. 77 bitów entropii)">
     <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.451a.75.75 0 0 0 0-1.5H4.5a.75.75 0 0 0-.75.75v3.75a.75.75 0 0 0 1.5 0v-2.033l.364.363a7 7 0 0 0 11.712-3.15.75.75 0 0 0-1.449-.388 5.51 5.51 0 0 1-.435 1.063ZM8.858 8.576a5.5 5.5 0 0 1 9.201-2.466l.312.311H15.92a.75.75 0 0 0 0 1.5h3.75a.75.75 0 0 0 .75-.75V3.421a.75.75 0 0 0-1.5 0v2.033l-.364-.363A7 7 0 0 0 6.894 8.24a.75.75 0 0 0 1.449.388c.14-.021.28-.042.415-.052Z" clip-rule="evenodd"/>

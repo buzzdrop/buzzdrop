@@ -10,6 +10,14 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 None.
 
+### Changed
+
+- **Pages look the same on every device: the App now serves its own font, Inter** (#510). Until now only people with Inter installed saw it, and everyone else got their system's font. The files are part of the image and come from your instance, never from another host.
+
+### Fixed
+
+- **The Copy button next to a new drop's password is no longer cut off on a narrow phone** (#510). In Polish it ran past the edge of a 375 px screen; the buttons now wrap.
+
 ## 0.4.0 — 2026-12-12
 
 The image is ghcr.io/buzzdrop/buzzdrop:0.4.0 (amd64, arm64).
