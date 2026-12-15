@@ -20,9 +20,12 @@ test('a reveal from code outlasts the auto-hide of an earlier click', (t) => {
     });
 
     button.dispatchEvent(new Event('click'));
-    t.mock.timers.tick(3000);
+    t.mock.timers.tick(4999);
     setVisible(true);
-    t.mock.timers.tick(60_000);
 
-    assert.equal(input.type, 'text');
+    t.mock.timers.tick(1);
+    assert.equal(input.type, 'text', 'when the click\'s auto-hide was due');
+
+    t.mock.timers.tick(4999);
+    assert.equal(input.type, 'text', 'hideAfterMs after the reveal from code, which has no auto-hide');
 });
