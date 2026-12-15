@@ -32,8 +32,9 @@
  */
 
 /**
- * Seal `submission` under the link's secret and upload it. Rejects only when
- * sealing itself fails.
+ * Seal `submission` under the link's secret and upload it. Rejects when
+ * sealing fails or the upload can't start; once it has started, every ending
+ * is a SubmitResult.
  * @param {Submission} submission
  * @param {Bytes} s - the request link's secret
  * @param {SubmitDeps} deps

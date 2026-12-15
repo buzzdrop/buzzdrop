@@ -130,6 +130,7 @@ export function initRespond(root, deps) {
                 });
         } catch {
             // e.g. crypto.subtle missing on an insecure origin — surface it.
+            progress.hide();
             fail(strings.text('encryptFailed'));
             return;
         }
