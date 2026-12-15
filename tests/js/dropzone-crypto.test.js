@@ -15,6 +15,20 @@ const HEX64 = /^[0-9a-f]{64}$/;
 // A wrapped key travels as iv(12) ‖ AES-GCM ct (32B + tag) — 120 hex.
 const HEX120 = /^[0-9a-f]{120}$/;
 
+// The sizes stored dropzones and the server rely on: with another one, what is
+// already stored no longer opens. Every other test imports the constant.
+test('a dropzone salt is 16 bytes', () => {
+    assert.equal(SALT_LENGTH, 16);
+});
+
+test('a wrapped key is 60 bytes: iv (12), key (32) and tag (16)', () => {
+    assert.equal(WRAPPED_LENGTH, 60);
+});
+
+test("the shortest submission is 32 bytes: 'BKD1' (4), iv (12) and tag (16)", () => {
+    assert.equal(MIN_SUBMISSION_LENGTH, 32);
+});
+
 test('createDropzoneSecrets hands the server only derived, one-way material', async () => {
     const secrets = await createDropzoneSecrets(PASSWORD);
 

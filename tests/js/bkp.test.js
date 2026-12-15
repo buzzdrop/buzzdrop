@@ -5,6 +5,15 @@ import { MAX_NAME_BYTES, MIN_PLAINTEXT_LENGTH, packPayload, parsePayload } from 
 const encoder = new TextEncoder();
 const CORRUPT = { message: 'Invalid password or corrupted data' };
 
+// The sizes stored drops rely on. Every other test imports the constant.
+test('the shortest plaintext is 42 bytes: header (8), receipt (32) and name length (2)', () => {
+    assert.equal(MIN_PLAINTEXT_LENGTH, 42);
+});
+
+test('the longest name is 65535 bytes, all its two length bytes can count', () => {
+    assert.equal(MAX_NAME_BYTES, 65535);
+});
+
 test('a payload round-trips its data, receipt and name', () => {
     const data = encoder.encode('payload \x00\x01');
     const { plain, receipt } = packPayload(data, 'notes.txt');

@@ -49,6 +49,20 @@ const bkv3Blob = (length) => {
  */
 const saltOf = (blob) => blob.slice(4, 4 + 16);
 
+// The sizes stored drops and the server rely on: with another one, what is
+// already stored no longer opens. Every other test imports the constant.
+test('a drop salt is 16 bytes', () => {
+    assert.equal(SALT_LENGTH, 16);
+});
+
+test('the server share H is 32 bytes', () => {
+    assert.equal(SHARE_LENGTH, 32);
+});
+
+test('the shortest drop is 90 bytes: its envelope (48) around an empty plaintext (42)', () => {
+    assert.equal(MIN_BLOB_LENGTH, 90);
+});
+
 test('seal produces a BKV3 envelope with a verifier and a receipt', async () => {
     const { blob, verifier, receipt } = await seal(encoder.encode('secret'), 'pw', randomShare());
     assert.deepEqual([...blob.slice(0, 4)], [...encoder.encode('BKV3')]);

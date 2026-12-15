@@ -65,6 +65,32 @@ V3_FIXTURE_RECEIPT = bytes.fromhex(
 )
 
 
+# The sizes stored drops, the server and the browser rely on: with another one,
+# what is already stored no longer opens. Every other test uses the constant.
+
+def test_a_salt_is_16_bytes():
+    assert import_buzz()._SALT_LEN == 16
+
+
+def test_the_server_share_is_32_bytes():
+    assert import_buzz()._H_LEN == 32
+
+
+def test_a_wrapped_key_is_60_bytes():
+    """iv (12), key (32) and tag (16)."""
+    assert import_buzz()._WRAPPED_KEY_LEN == 60
+
+
+def test_the_shortest_submission_is_32_bytes():
+    """'BKD1' (4), iv (12) and tag (16)."""
+    assert import_buzz()._MIN_SUBMISSION_LEN == 32
+
+
+def test_the_longest_name_is_65535_bytes():
+    """All its two length bytes can count."""
+    assert import_buzz()._MAX_NAME_BYTES == 65535
+
+
 @requires_cryptography
 def test_encrypt_output_length():
     buzz = import_buzz()

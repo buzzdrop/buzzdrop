@@ -33,7 +33,7 @@ When behaviour turns on a specific value (a time, a length, a size, a count, a m
 
 Don't give an imported constant another name in the test.
 
-**The value itself gets one test, and only where changing it by accident would do harm:** it breaks a format (`unit/test_format_sizes.py`, `js/format-sizes.test.js`), weakens security (`MIN_ENTROPY_BITS`, `MIN_SECRET_LENGTH`) or puts two copies out of step (the CLI's label limit and the server's). That test is the only place that writes the number down, so that changing it takes a second, deliberate edit. Tuning, such as how long "Copied!" shows, needs none.
+**The value itself gets one test, and only where changing it by accident would do harm:** it breaks a format (`SALT_LENGTH` in `js/dropzone-crypto.test.js`), weakens security (`MIN_ENTROPY_BITS`, `MIN_SECRET_LENGTH`) or puts two copies out of step (the CLI's label limit and the server's). Put it in the test file of the module that owns the value, one test per value, with the number in its name. It is the only place that writes the number down, so that changing it takes a second, deliberate edit. Tuning, such as how long "Copied!" shows, needs none.
 
 Prove a boundary test before you commit it: move the limit in the code by one unit, see the test fail, and put it back. When the limit in the code turns out to be wrong, open an issue for it rather than pinning the wrong value.
 
