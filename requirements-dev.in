@@ -1,6 +1,8 @@
 # Test dependencies, on top of the runtime ones. The Docker image's test
 # stage installs this; the published runtime image doesn't. Hashed lock:
-# uv pip compile --generate-hashes requirements-dev.in -o requirements-dev.txt
+# uv pip compile --generate-hashes --universal requirements-dev.in -o requirements-dev.txt
 -r requirements.txt
+# The CLI's, at the versions it ships with: its tests run its crypto (#530).
+-r requirements-cli.txt
 pytest==9.2.0
 pytest-flask==1.3.0

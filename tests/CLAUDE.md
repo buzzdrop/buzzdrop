@@ -16,6 +16,10 @@ The clocks are pinned away from UTC and Warsaw, so a naive or wrong-zone timesta
 
 Write test times with `timestamps.utcnow()`.
 
+## Skipped tests
+
+CI runs `pytest --fail-on-skip` (`conftest.py`), so a skipped test fails there. A test that needs a package gets it from `requirements-dev.in`, which includes the runtime's and the CLI's locks.
+
 ## Boundaries
 
 When behaviour turns on a specific value (a time, a length, a size, a count, a minimum or maximum), test at that value's boundaries, in every tier: the last value on one side and the first on the other, one smallest unit apart. A value well inside or well past the limit doesn't count, since it passes with the limit off by one or missing.

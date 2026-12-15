@@ -162,8 +162,10 @@ jobs:
           path: ${{ runner.temp }}
       - name: Load Docker image
         run: docker load -i ${{ runner.temp }}/buzzdrop-test.tar
+      # The image has every test dependency, so a skip means one went
+      # missing and part of the suite stopped running (#530).
       - name: Run pytest in Docker container
-        run: docker run --rm -v ${{ github.workspace }}/uploads:/app/uploads buzzdrop-test pytest
+        run: docker run --rm -v ${{ github.workspace }}/uploads:/app/uploads buzzdrop-test pytest --fail-on-skip
       - name: Smoke-test db.json migration
         run: docker run --rm buzzdrop-test sh -c "echo '{\"files\":{\"1\":{\"id\":\"smoke-1\",\"original_name\":\"a.txt\",\"path\":\"uploads/smoke-1\"}},\"api_tokens\":{}}' > /tmp/db.json && python migrate_db.py --source /tmp/db.json --target /tmp/migrated.db"
       # Fixtures are rendered from the checked-out code (the same commit

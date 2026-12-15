@@ -61,7 +61,7 @@
   - It runs as the non-root `app` user (uid 10001) and defaults to `FLASK_ENV=production`, `PORT=5000` and `DATABASE_URL=sqlite:///data/buzzdrop.db`. Without `FLASK_SECRET_KEY` and `TOKEN_HASH_SECRET` it refuses to start.
   - Its `HEALTHCHECK` polls `GET /healthz`, which answers `ok`, or 503 when the database doesn't answer.
   - It copies an **allowlist**: the root modules except `passenger_wsgi.py`, `db/`, `templates/`, `static/`, `translations/`, `gunicorn.conf.py` and `LICENSE`. A new root module must be added to the Dockerfile's `COPY` line, or the image fails to start (CI's E2E catches it).
-- **`test`** is `runtime` plus `requirements-dev.txt`, `tests/`, `cli/` and what the tests read. It runs as root with `FLASK_ENV` empty. CI runs pytest, the DOM fixtures and the protocol contract in it.
+- **`test`** is `runtime` plus `requirements-dev.txt`, `tests/`, `cli/` and what the tests read. It runs as root with `FLASK_ENV` empty. `requirements-dev.txt` includes the CLI's locked dependencies, for its tests. CI runs pytest, the DOM fixtures and the protocol contract in it.
 - **More workers:** `workers` in `gunicorn.conf.py` outranks a host's `WEB_CONCURRENCY`. `GUNICORN_CMD_ARGS=--workers N` overrides it, but multiplies every rate limit by up to N.
 - **Disk:** keep `data/` on a local disk, not NFS or another network filesystem. One-time release relies on SQLite's locking.
 

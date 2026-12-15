@@ -50,6 +50,32 @@ from timestamps import now_iso, to_utc_iso
 from app import app as flask_app, get_backend, get_files_store, limiter # Import necessary items from your app
 from auth import get_users
 
+
+def pytest_addoption(parser):
+    parser.addoption('--fail-on-skip', action='store_true',
+                     help='fail the run when a test is skipped (CI, #530)')
+
+
+def _refused_skips(config):
+    """The skipped tests and modules, when --fail-on-skip refuses them."""
+    if not config.getoption('--fail-on-skip'):
+        return []
+    return config.pluginmanager.get_plugin('terminalreporter').stats.get('skipped', [])
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if exitstatus == pytest.ExitCode.OK and _refused_skips(session.config):
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_terminal_summary(terminalreporter, config):
+    skips = _refused_skips(config)
+    if skips:
+        terminalreporter.section('skipped under --fail-on-skip', red=True)
+        for report in skips:
+            terminalreporter.line(f'{report.nodeid}: {report.longrepr[2]}')
+
+
 @pytest.fixture(scope='session')
 def app():
     """Create and configure a new app instance for each test session."""
