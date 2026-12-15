@@ -192,7 +192,7 @@ jobs:
       # no apt install or browser download. It must match @playwright/test
       # (tests/js/ci.test.js); a container: job can't be used, because the
       # App runs as a sibling container on the runner's Docker.
-      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.63.0-noble
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.0-noble
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
