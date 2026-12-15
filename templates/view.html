@@ -37,7 +37,7 @@
                 {{ ngettext('You have one attempt — check the password before you continue.',
                             'You have %(num)s attempts — check the password before you continue.', max_attempts) }}
             </p>
-            {# Disabled until pages/view/view-page.js handles submit: a
+            {# Disabled until features/open-form handles submit: a
                native submit would GET this POST-only page. With the default
                button disabled, Enter in the field does nothing either. #}
             <button id="decrypt-btn" type="submit" class="btn-primary w-full" disabled>

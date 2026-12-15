@@ -9,18 +9,21 @@
 // 3. features/dropzone's collectDropzone runs the attempt end to end
 // 4. Save the file (or display the note) — the receipt report is
 //    fire-and-forget inside collectDropzone
+// The form itself, and what it shows, are features/open-form.
 
 import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
 import { csrfToken } from '../../features/csrf/index.js';
 import { collectDropzone } from '../../features/dropzone/index.js';
+import { initOpenForm } from '../../features/open-form/index.js';
 import { createProgressBar } from '../../features/progress-bar/index.js';
-import { hexToBytes } from '../../lib/hex.js';
 import * as dropzoneCrypto from '../../lib/dropzone-crypto.js';
-import { formatNumber } from '../../lib/format.js';
 import { required } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
 
-/** @typedef {import('../../lib/hex.js').Bytes} Bytes */
+/**
+ * @typedef {import('../../features/open-form/index.js').Opened} Opened
+ * @typedef {import('../../features/open-form/index.js').Outcome} Outcome
+ */
 
 /**
  * @typedef {object} CollectDeps
@@ -48,10 +51,33 @@ export function browserDeps() {
 }
 
 /**
- * What a failed attempt turned into, for the page to word: `message` is
- * the status line's next text, `retryable` whether the form reopens.
- * @typedef {{ message: string, retryable: boolean }} CollectFailure
+ * How the attempt ended, from the error collectDropzone throws: a wrong
+ * password with attempts left, a throttle or a missing submission can be
+ * retried; everything else means this zone is spent.
+ * @param {unknown} err
+ * @returns {Exclude<Outcome, Opened>}
  */
+function failureOutcome(err) {
+    const e = /** @type {{ status?: number, code?: string, serverCode?: string, attemptsRemaining?: number } | null} */ (
+        err instanceof Error ? err : null);
+    const code = e && (e.serverCode || e.code);
+    if (e && typeof e.attemptsRemaining === 'number') return { kind: 'retry', remaining: e.attemptsRemaining };
+    // Before the bare 403 below: a CSRF refusal never looked at the password.
+    if (code === 'login_required' || code === 'csrf_failed') return { kind: 'sessionExpired' };
+    if (e && e.status === 403) return { kind: 'retry', remaining: null };
+    if (code === 'no_submission') return { kind: 'noSubmission' };
+    if (code === 'rate_limited') return { kind: 'throttled' };
+    // The rate limit answers 429 too, but only it carries a code; a bare
+    // 429 is this zone's own wrong-password lockout.
+    if (e && e.status === 429) return { kind: 'gone', reason: 'locked' };
+    if (code === 'expired') return { kind: 'gone', reason: 'missing' };
+    if (code === 'collected' || (e && e.status === 410)) return { kind: 'gone', reason: 'collected' };
+    if (e && e.status === 404) return { kind: 'gone', reason: 'missing' };
+    if (code === 'decrypt_failed') return { kind: 'gone', reason: 'corrupted' };
+    if (e && e.status !== undefined) return { kind: 'gone', reason: 'refused' };
+    // A fetch rejection carries neither status nor code — the network went.
+    return { kind: 'unreachable' };
+}
 
 /**
  * Wires up collection against the injected config.
@@ -65,112 +91,13 @@ export function initCollect(root, deps) {
 
     // A locked zone renders no form — the page is already the locked
     // notice, so there is nothing to wire.
-    const collectFormEl = /** @type {HTMLFormElement | null} */ (
-        root.querySelector('#collect-form'));
-    if (!collectFormEl) return;
-    const collectForm = /** @type {HTMLFormElement} */ (collectFormEl);
+    const collectForm = /** @type {HTMLFormElement | null} */ (root.querySelector('#collect-form'));
+    if (!collectForm) return;
 
-    const collectBtn = required(root, '#collect-btn', 'button');
-    const passInput = required(root, '#password-input', 'input');
-    const status = required(root, '#status', 'p');
     const pageStrings = readStrings(required(root, '#page-strings-json', 'script'));
     const strings = pageStrings.section('collect');
     const clipboardStrings = pageStrings.section('clipboard-feedback');
-    // For the numbers in its words, like the plural forms readStrings picks.
-    const lang = root.documentElement.lang || 'en';
     const progress = createProgressBar(required(root, '#collect-progress', 'div'));
-    const attemptsWarning = required(root, '#attempts-warning', 'p');
-
-    // Shuts the password step while a try is in flight, or for good when the
-    // zone can't be collected; the attempts warning doesn't come back either
-    // way. The field stops pointing at it too: a description reference reads
-    // even hidden text, so it would keep announcing the count it no longer shows.
-    function lockForm() {
-        collectBtn.disabled = true;
-        passInput.disabled = true;
-        attemptsWarning.hidden = true;
-        passInput.removeAttribute('aria-describedby');
-    }
-
-    // A zone whose salt can't feed the KDF was never created by this app —
-    // same early-out as the view page's unsupported-format check. The opened
-    // dropzone goes to collectDropzone per attempt.
-    /** @type {import('../../lib/dropzone-crypto.js').OpenedDropzone} */
-    let dropzone;
-    try {
-        dropzone = deps.crypto.openDropzone(hexToBytes(typeof salt === 'string' ? salt : ''));
-    } catch {
-        lockForm();
-        status.textContent = strings.text('unsupported');
-        return;
-    }
-
-    /**
-     * @param {Bytes} data
-     * @param {string} name - the filename recovered from the ciphertext;
-     *   a note was sealed with none
-     */
-    function showPlaintext(data, name) {
-        if (!name) {
-            const text = new TextDecoder().decode(data);
-            required(root, '#text-content', 'pre').textContent = text;
-            required(root, '#text-display', 'div').style.display = 'block';
-            status.textContent = strings.text('textDecrypted');
-            collectForm.style.display = 'none';
-
-            const btn = required(root, '#copy-text-btn', 'button');
-            btn.addEventListener('click', () => copyWithFeedback(btn, text, {
-                status, keepStatus: true, strings: clipboardStrings, subject: 'text',
-            }));
-        } else {
-            const blob = new Blob([data], { type: 'application/octet-stream' });
-            const a = root.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = name;
-            root.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(a.href);
-            status.textContent = strings.text('downloadComplete');
-        }
-    }
-
-    /**
-     * Words for the error collectDropzone throws: a wrong password with
-     * attempts left, a throttle or a missing submission can be retried;
-     * everything else means this zone is spent.
-     * @param {unknown} err
-     * @returns {CollectFailure}
-     */
-    function failureMessage(err) {
-        const e = /** @type {{ status?: number, code?: string, serverCode?: string, attemptsRemaining?: number } | null} */ (
-            err instanceof Error ? err : null);
-        const code = e && (e.serverCode || e.code);
-        if (e && typeof e.attemptsRemaining === 'number') {
-            return {
-                message: strings.plural('attemptsRemaining', e.attemptsRemaining,
-                    { count: formatNumber(e.attemptsRemaining, lang) }),
-                retryable: true,
-            };
-        }
-        // Before the bare 403 below: a CSRF refusal never looked at the password.
-        if (code === 'login_required' || code === 'csrf_failed') return { message: strings.text('sessionExpired'), retryable: true };
-        if (e && e.status === 403) return { message: strings.text('incorrectPassword'), retryable: true };
-        if (code === 'no_submission') return { message: strings.text('noSubmission'), retryable: true };
-        if (code === 'rate_limited') return { message: strings.text('throttled'), retryable: true };
-        // The rate limit answers 429 too, but only it carries a code; a bare
-        // 429 is this zone's own wrong-password lockout.
-        if (e && e.status === 429) return { message: strings.section('gone').text('locked'), retryable: false };
-        if (code === 'expired' || code === 'collected' || (e && e.status === 410)) {
-            const reason = code === 'expired' ? 'missing' : 'collected';
-            return { message: strings.section('gone').text(reason), retryable: false };
-        }
-        if (e && e.status === 404) return { message: strings.section('gone').text('missing'), retryable: false };
-        if (code === 'decrypt_failed') return { message: strings.section('gone').text('corrupted'), retryable: false };
-        if (e && e.status !== undefined) return { message: strings.section('gone').text('refused'), retryable: false };
-        // A fetch rejection carries neither status nor code — the network went.
-        return { message: strings.text('unreachable'), retryable: true };
-    }
 
     /**
      * What the progress bar calls a step of collecting.
@@ -178,38 +105,35 @@ export function initCollect(root, deps) {
      */
     const stepName = (step) => strings.section('steps').text(step);
 
-    // Submitting the form (the Collect button or Enter in the field) attempts
-    // the collection in place; the form never navigates.
-    collectForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const password = passInput.value;
-        if (!password) return;
-        lockForm();
-
-        try {
-            const opened = await collectDropzone(
-                { zoneUrl, releaseUrl, submissionUrl, reportUrl },
-                deps.fetch,
-                dropzone,
-                password,
-                csrfToken(root),
-                { onStep: (step) => progress.busy(stepName(step)) },
-            );
-            progress.hide();
-            showPlaintext(opened.data, opened.name);
-        } catch (err) {
-            progress.hide();
-            const failure = failureMessage(err);
-            status.textContent = failure.message;
-            if (failure.retryable) {
-                collectBtn.disabled = false;
-                passInput.disabled = false;
-                passInput.select();
+    const passInput = initOpenForm(root, {
+        form: collectForm,
+        button: required(root, '#collect-btn', 'button'),
+        strings,
+        salt,
+        unseal: (bytes) => deps.crypto.openDropzone(bytes),
+        attempt: async (dropzone, password) => {
+            try {
+                const { data, name } = await collectDropzone(
+                    { zoneUrl, releaseUrl, submissionUrl, reportUrl },
+                    deps.fetch,
+                    dropzone,
+                    password,
+                    csrfToken(root),
+                    { onStep: (step) => progress.busy(stepName(step)) },
+                );
+                // A note was sealed with no name.
+                return { kind: 'opened', type: name ? 'file' : 'text', data, name };
+            } catch (err) {
+                return failureOutcome(err);
+            } finally {
+                progress.hide();
             }
-        }
+        },
+        // The status line also reports the decryption, so the copy's
+        // message stays on it after the flash.
+        copyNote: (button, text, status) => copyWithFeedback(button, text, {
+            status, keepStatus: true, strings: clipboardStrings, subject: 'text',
+        }),
     });
-    // The template renders the button disabled so nothing submits natively
-    // before this listener exists; only now does submit stay on the page.
-    collectBtn.disabled = false;
-    passInput.focus();
+    passInput?.focus();
 }

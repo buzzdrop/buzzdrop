@@ -23,6 +23,7 @@ const CONVERTED_MODULES = [
     'features/language-menu/language-menu.js',
     'features/list-table/list-table.js',
     'features/list-table/rows.js',
+    'features/open-form/open-form.js',
     'features/password-gate/password-gate.js',
     'features/share-protocol/share-protocol.js',
     'features/shared-files/list.js',

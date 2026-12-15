@@ -91,6 +91,8 @@ describe('view page', () => {
         vi.advanceTimersByTime(2000);
 
         expect(copy).toHaveTextContent('Copy');
+        // The status line isn't only for copies, so its message stays.
+        expect(screen.getByRole('status')).toHaveTextContent('Text copied to clipboard.');
     });
 
     it('a second Copy mid-flash still returns the button to "Copy"', async () => {

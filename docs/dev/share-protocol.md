@@ -17,7 +17,7 @@ Files are encrypted in the browser with the Web Crypto API (`static/js/lib/crypt
 
 ### Decryption: password first, ciphertext second
 
-In `static/js/pages/view/view-page.js` (`initView`), through `features/share-protocol` (`claimShare`); see `docs/true-one-time.md` §6.4.
+In `static/js/pages/view/view-page.js` (`initView`), through `features/share-protocol` (`claimShare`) and the password form in `features/open-form`; see `docs/true-one-time.md` §6.4.
 
 The server renders the BKV3 envelope salt into the view page config, so nothing is downloaded up front. The salt is stored on the `file_keys` row at `/upload`; shares bound before that fall back to `storage.read_prefix` of the blob.
 
