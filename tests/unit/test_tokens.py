@@ -1,9 +1,14 @@
 """Unit tests for API token generation and validation."""
 import hashlib
 from datetime import datetime, timedelta
-from timestamps import now_iso, to_utc_iso, utcnow
+from timestamps import now_iso
 
 import pytest
+
+from conftest import TICK
+from tokens import DEFAULT_TOKEN_EXPIRY_DAYS
+
+DEFAULT_LIFETIME = timedelta(days=DEFAULT_TOKEN_EXPIRY_DAYS)
 
 
 def _historical_legacy_token_hash(raw_token: str) -> str:
@@ -47,14 +52,49 @@ def test_validate_api_token_invalid(app):
         assert validate_api_token('0' * 64) is None
 
 
-def test_validate_api_token_expired(app, db_instance):
+def test_validate_api_token_expired(app, db_instance, clock):
+    """Valid until the last microsecond before expires_at, refused at it."""
     with app.app_context():
         from app import get_backend
         from tokens import generate_api_token, validate_api_token
 
-        token = generate_api_token('testuser', expires_at=utcnow() - timedelta(minutes=1))
+        token = generate_api_token('testuser', expires_at=clock.now + TICK)
+        assert validate_api_token(token) == 'testuser'
+
+        clock.advance(TICK)
         assert validate_api_token(token) is None
         assert get_backend().tokens.all() == []
+
+
+def test_get_api_token_drops_a_token_at_its_expiry(app, db_instance, clock):
+    with app.app_context():
+        from app import get_backend
+        from tokens import generate_api_token, get_api_token
+
+        generate_api_token('testuser', expires_at=clock.now + TICK)
+        [entry] = get_backend().tokens.all()
+        assert get_api_token(entry['doc_id'])['username'] == 'testuser'
+
+        clock.advance(TICK)
+        assert get_api_token(entry['doc_id']) is None
+        assert get_backend().tokens.all() == []
+
+
+def test_the_default_token_lifetime_is_30_days():
+    """A longer one would leave a lost token working for longer."""
+    assert DEFAULT_TOKEN_EXPIRY_DAYS == 30
+
+
+def test_a_token_without_a_given_expiry_lives_the_default_lifetime(app, db_instance, clock):
+    with app.app_context():
+        from tokens import generate_api_token, validate_api_token
+
+        token = generate_api_token('testuser')
+        clock.advance(DEFAULT_LIFETIME - TICK)
+        assert validate_api_token(token) == 'testuser'
+
+        clock.advance(TICK)
+        assert validate_api_token(token) is None
 
 
 def test_validate_api_token_rejects_removed_user(app, monkeypatch, clear_user_cache):
@@ -226,7 +266,21 @@ def test_revoke_nonexistent_token(app):
         assert revoke_api_token('0' * 64) is False
 
 
-def test_list_api_tokens_filters_expired_and_legacy_tokens(app, db_instance):
+def test_list_api_tokens_drops_a_token_at_its_expiry(app, db_instance, clock):
+    with app.app_context():
+        from app import get_backend
+        from tokens import generate_api_token, list_api_tokens
+
+        generate_api_token('testuser', expires_at=clock.now + TICK)
+        assert len(list_api_tokens('testuser')) == 1
+
+        clock.advance(TICK)
+        assert list_api_tokens('testuser') == []
+        assert get_backend().tokens.all() == []
+
+
+def test_list_api_tokens_filters_expired_and_legacy_tokens(app, db_instance, clock):
+    """A legacy token, stored with no expiry, lives the default lifetime from its creation."""
     with app.app_context():
         from app import get_backend
         from tokens import list_api_tokens
@@ -235,13 +289,13 @@ def test_list_api_tokens_filters_expired_and_legacy_tokens(app, db_instance):
         table.insert({
             'token_hash': 'legacy-active',
             'username': 'testuser',
-            'created_at': now_iso(),
+            'created_at': clock.iso(-DEFAULT_LIFETIME + TICK),
             'last_used_at': None,
         })
         table.insert({
             'token_hash': 'legacy-expired',
             'username': 'testuser',
-            'created_at': to_utc_iso(utcnow() - timedelta(days=31)),
+            'created_at': clock.iso(-DEFAULT_LIFETIME),
             'last_used_at': None,
         })
 

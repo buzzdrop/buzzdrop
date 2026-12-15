@@ -272,18 +272,53 @@ def test_status_labels_cover_every_status_key():
         'downloaded': 'OPENED', 'expired': 'EXPIRED'}
 
 
-def test_cleanup_orphaned_files_skips_young_files(tmp_path):
+# How old an untracked file must be, in these tests, before it is removed.
+MIN_AGE_SECONDS = 3600
+MICROSECOND_NS = 1000
+
+
+def test_cleanup_script_skips_young_blobs(tmp_path, monkeypatch):
+    """cleanup_orphans.py draws the line where the startup cleanup does."""
+    import os, time
+    import cleanup_orphans
+    from config import get_config
+    uploads = tmp_path / 'uploads'
+    uploads.mkdir()
+    config = get_config()
+    monkeypatch.setattr(config, 'UPLOAD_FOLDER', str(uploads))
+    monkeypatch.setattr(config, 'STORAGE_BACKEND', 'local')
+    monkeypatch.setattr(config, 'KEY_SHARE_PENDING_TTL_SECONDS', MIN_AGE_SECONDS)
+    monkeypatch.setattr(config, 'get_database_url',
+                        classmethod(lambda cls: f'sqlite:///{tmp_path}/orphans.db'))
+    monkeypatch.setattr('sys.argv', ['cleanup_orphans.py'])
+    now = 1_750_000_000
+    monkeypatch.setattr(time, 'time', lambda: float(now))
+    old_ns = (now - MIN_AGE_SECONDS) * 10**9
+    for name, mtime in (('young', old_ns + MICROSECOND_NS), ('old', old_ns)):
+        (uploads / name).write_bytes(b'x')
+        os.utime(uploads / name, ns=(mtime, mtime))
+
+    assert cleanup_orphans.main() == 0
+
+    assert os.listdir(uploads) == ['young']
+
+
+def test_cleanup_orphaned_files_skips_young_files(tmp_path, monkeypatch):
+    """A file exactly min_age_seconds old goes; a microsecond younger stays."""
     import os, time
     from utils import cleanup_orphaned_files
     young = tmp_path / 'in-flight'
     young.write_bytes(b'x')
     old = tmp_path / 'stale-orphan'
     old.write_bytes(b'x')
-    old_mtime = time.time() - 7200
-    os.utime(old, (old_mtime, old_mtime))
+    now = 1_750_000_000
+    monkeypatch.setattr(time, 'time', lambda: float(now))
+    old_ns = (now - MIN_AGE_SECONDS) * 10**9
+    os.utime(old, ns=(old_ns, old_ns))
+    os.utime(young, ns=(old_ns + MICROSECOND_NS, old_ns + MICROSECOND_NS))
 
     removed = cleanup_orphaned_files(
-        str(tmp_path), tracked_files=set(), min_age_seconds=3600)
+        str(tmp_path), tracked_files=set(), min_age_seconds=MIN_AGE_SECONDS)
 
     assert removed == 1
     assert young.exists() and not old.exists()

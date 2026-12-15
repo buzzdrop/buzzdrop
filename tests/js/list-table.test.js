@@ -14,6 +14,22 @@ test('selects the requested page of filtered rows', () => {
     assert.deepEqual(page.visibleRows, rows.slice(5, 10));
 });
 
+test('a page takes exactly its size, and one row more starts another', () => {
+    /** @param {number} count @param {number} requested */
+    const page = (count, requested) => getTablePage(rows.slice(0, count), { search: '', status: '' }, 5, requested);
+
+    assert.equal(page(5, 1).totalPages, 1);
+    assert.equal(page(6, 1).totalPages, 2);
+    assert.deepEqual(page(6, 2).visibleRows, [rows[5]]);
+});
+
+test('a page outside the table becomes its first or last', () => {
+    /** @param {number} requested */
+    const shown = (requested) => getTablePage(rows, { search: '', status: '' }, 5, requested).currentPage;
+
+    assert.deepEqual([0, 1, 3, 4].map(shown), [1, 1, 3, 3]);
+});
+
 test('a status narrows what the search found', () => {
     const page = getTablePage(rows, { search: 'file-1', status: 'active' }, 5, 1);
 

@@ -5,7 +5,9 @@ import { EFF_WORDLIST } from '../../static/js/lib/eff-wordlist.js';
 import {
     assessPassword,
     generatePassphrase,
+    MAX_PASSPHRASE_WORDS,
     MIN_ENTROPY_BITS,
+    MIN_PASSPHRASE_WORDS,
     STRONG_ENTROPY_BITS,
 } from '../../static/js/lib/passphrase.js';
 
@@ -108,6 +110,81 @@ test('typed EFF passphrase gets exact word-count credit', () => {
     assert.equal(result.blocked, false);
     assert.equal(result.strength, 'fair');
     assert.ok(Math.abs(result.bits - 4 * Math.log2(7776)) < 0.01);
+});
+
+// The estimate moves in steps of whole characters and character kinds, so
+// these score as near to each limit as a password gets.
+test('a password needs at least 45 bits: lowering that weakens every drop', () => {
+    assert.equal(MIN_ENTROPY_BITS, 45);
+});
+
+test('weak gives way to fair, and fair to strong, at their limits', () => {
+    for (const [password, bits, strength] of /** @type {const} */ ([
+        ['qM#xK%w', 44.87, 'weak'],
+        ['qmxkwtzbn27', 45.50, 'fair'],
+        ['qmxkwtzbnphvrj27', 74.72, 'fair'],
+        ['qmxkwtzbnphvrjdy', 75.21, 'strong'],
+    ])) {
+        const result = assessPassword(password);
+        assert.ok(Math.abs(result.bits - bits) < 0.01, `${password} scores ${result.bits}`);
+        assert.equal(result.strength, strength);
+        assert.equal(result.blocked, strength === 'weak');
+    }
+});
+
+test('too few or too many words are scored by their characters, not as a passphrase', () => {
+    /** @param {number} count */
+    const isByWords = (count) => {
+        const { bits } = assessPassword(EFF_WORDLIST.slice(0, count).join('-'));
+        return Math.abs(bits - count * Math.log2(7776)) < 0.01;
+    };
+    assert.deepEqual([
+        MIN_PASSPHRASE_WORDS - 1, MIN_PASSPHRASE_WORDS, MAX_PASSPHRASE_WORDS, MAX_PASSPHRASE_WORDS + 1,
+    ].map(isByWords), [false, true, true, false]);
+});
+
+/** @param {string} password @param {number} pool - how many characters it draws from */
+const creditPerCharacter = (password, pool) => assessPassword(password).bits / (password.length * Math.log2(pool));
+
+test('one kind of character earns four fifths below 12 characters', () => {
+    assert.ok(Math.abs(creditPerCharacter('qmxkwtzbnph', 26) - 0.8) < 0.001);
+    assert.ok(Math.abs(creditPerCharacter('qmxkwtzbnphv', 26) - 1) < 0.001);
+    // 36 characters, letters and digits, still count as one kind; 43 don't.
+    assert.ok(Math.abs(creditPerCharacter('q7mx2kw9tz4', 36) - 0.8) < 0.001);
+    assert.ok(Math.abs(creditPerCharacter('7#2%9&4*8!3', 43) - 1) < 0.001);
+});
+
+test('fewer than four different characters are capped at 20 bits', () => {
+    assert.equal(assessPassword('qmxqqmxxmqxmmq').bits, 20);
+    assert.ok(assessPassword('qmxkqmxxmqxmmq').bits > 20);
+});
+
+test('a token written twice is already a repetition, capped at 20 bits', () => {
+    assert.equal(assessPassword('q#mx%kwq#mx%kw').bits, 20);
+    assert.ok(assessPassword('q#mx%kwq#mx%kt').bits > 20);
+});
+
+test('input is sequential when more than 6 in 10 of its steps are', () => {
+    // 15 steps each: 9 sequential (exactly 0.6), then 10.
+    assert.ok(assessPassword('abcdefghijmxtkwr').bits > 30);
+    assert.equal(assessPassword('abcdefghijkxtmwr').bits, 30);
+});
+
+test('two digits at the end cost 8 bits, one does not', () => {
+    assert.ok(Math.abs(assessPassword('qmxkwtzbnphv7').bits - 13 * Math.log2(36)) < 0.001);
+    assert.ok(Math.abs(assessPassword('qmxkwtzbnphv27').bits - (14 * Math.log2(36) - 8)) < 0.001);
+});
+
+test('a draw past the last whole run of the wordlist is thrown away', (t) => {
+    const limit = 2 ** 32 - (2 ** 32 % 7776);
+    const draws = [limit, limit - 1];
+    t.mock.method(globalThis.crypto, 'getRandomValues', (/** @type {Uint32Array} */ buffer) => {
+        buffer[0] = /** @type {number} */ (draws.shift());
+        return buffer;
+    });
+
+    assert.equal(generatePassphrase(1), EFF_WORDLIST[7775]);
+    assert.deepEqual(draws, []);
 });
 
 test('empty password is not blocked but reports empty', () => {

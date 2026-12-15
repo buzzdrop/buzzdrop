@@ -133,11 +133,22 @@ def test_first_run_setup_labels_the_token_with_this_machine(
     assert _token_labels(app) == ['buzz CLI on work-laptop']
 
 
-def test_a_long_hostname_is_cut_to_the_label_limit(app, run_setup, monkeypatch):
-    monkeypatch.setattr(buzz.socket, 'gethostname', lambda: 'h' * 200)
+# The longest hostname the default label holds whole.
+HOSTNAME_ROOM = buzz.TOKEN_LABEL_MAX_LENGTH - len('buzz CLI on ')
+
+
+@pytest.mark.parametrize('hostname_length', [HOSTNAME_ROOM, HOSTNAME_ROOM + 1])
+def test_a_long_hostname_is_cut_to_the_label_limit(app, run_setup, monkeypatch, hostname_length):
+    monkeypatch.setattr(buzz.socket, 'gethostname', lambda: 'h' * hostname_length)
     run_setup('testuser', 'password')
 
-    assert _token_labels(app) == [('buzz CLI on ' + 'h' * 200)[:buzz.TOKEN_LABEL_MAX_LENGTH]]
+    assert _token_labels(app) == ['buzz CLI on ' + 'h' * HOSTNAME_ROOM]
+
+
+def test_a_typed_label_of_the_maximum_length_is_kept(app, run_setup):
+    run_setup('testuser', 'password', label='x' * buzz.TOKEN_LABEL_MAX_LENGTH)
+
+    assert _token_labels(app) == ['x' * buzz.TOKEN_LABEL_MAX_LENGTH]
 
 
 def test_first_run_setup_takes_the_label_typed_at_its_prompt(app, run_setup):
@@ -156,7 +167,7 @@ def test_a_label_over_the_limit_stops_setup_before_logging_in(
     with pytest.raises(SystemExit):
         run_setup('testuser', 'password', transport=Offline(app), label=too_long)
 
-    assert 'at most 64 characters' in capsys.readouterr().err
+    assert f'at most {buzz.TOKEN_LABEL_MAX_LENGTH} characters' in capsys.readouterr().err
     assert not run_setup.token_file.exists()
     assert _token_labels(app) == []
 

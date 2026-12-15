@@ -13,7 +13,7 @@ import { required, requiredWindow } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
 
 /** How long Show leaves the password on screen. */
-const REVEAL_MS = 5000;
+export const REVEAL_MS = 5000;
 
 /**
  * @typedef {Record<string, never>} SuccessDeps

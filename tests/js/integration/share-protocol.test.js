@@ -167,9 +167,9 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
         expect(opened.kind === 'opened' && opened.data).toEqual(bytes);
     });
 
-    it('a server share of the wrong length is a refused handshake', async () => {
+    it.each([shareCrypto.SHARE_LENGTH - 1, shareCrypto.SHARE_LENGTH + 1])('a server share of %i bytes is a refused handshake', async (length) => {
         const fake = makeProtocolFake({ csrfToken: CSRF_TOKEN });
-        fake.failNext('/upload/begin', { status: 200, body: { file_id: crypto.randomUUID(), h: 'ab'.repeat(16) } });
+        fake.failNext('/upload/begin', { status: 200, body: { file_id: crypto.randomUUID(), h: 'ab'.repeat(length) } });
 
         const result = await createShare({ kind: 'text', bytes: new Uint8Array([1]) }, PASSWORD, NO_OPTIONS, createDeps(fake));
 
@@ -190,6 +190,18 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
         const result = await createShare({ kind: 'text', bytes: new Uint8Array([1]) }, PASSWORD, NO_OPTIONS, createDeps(fake));
 
         expect(result).toEqual({ kind: 'refused', reason });
+    });
+
+    it.each([
+        [299, { kind: 'created', fileId: 'file-1' }],
+        [300, { kind: 'refused', reason: 'send_failed' }],
+    ])('an upload answered %i, at the edge of the successes', async (status, expected) => {
+        const fake = makeProtocolFake({ csrfToken: CSRF_TOKEN });
+        fake.failNext('/upload', { status, body: { file_id: 'file-1' } });
+
+        const result = await createShare({ kind: 'text', bytes: new Uint8Array([1]) }, PASSWORD, NO_OPTIONS, createDeps(fake));
+
+        expect(result).toEqual(expected);
     });
 
     // The refusal is mapped like /upload's: a rate limit or an expired

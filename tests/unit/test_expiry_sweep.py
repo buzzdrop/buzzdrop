@@ -11,6 +11,7 @@ import time
 from datetime import datetime, timedelta
 from timestamps import to_utc_iso, utcnow
 
+from conftest import TICK
 from app import (
     sweep_expired_files,
     start_expiry_sweep_thread,
@@ -18,11 +19,9 @@ from app import (
 )
 
 
-def test_sweep_expires_past_due_drop(files_store, file_record):
+def test_sweep_expires_past_due_drop(files_store, file_record, clock):
     """An expired drop nobody opened is destroyed: blob + share + status."""
-    file_id = file_record(
-        expiry_at=to_utc_iso(utcnow() - timedelta(minutes=1)),
-    )
+    file_id = file_record(expiry_at=clock.iso())
     path = storage.save(file_id, b'ciphertext')
     files_store.update_fields(file_id, {'path': path})
     files_store.create_key_share(
@@ -39,10 +38,8 @@ def test_sweep_expires_past_due_drop(files_store, file_record):
     assert files_store.get_key_share(file_id) is None
 
 
-def test_sweep_leaves_unexpired_drop_alone(files_store, file_record):
-    file_id = file_record(
-        expiry_at=to_utc_iso(utcnow() + timedelta(hours=1)),
-    )
+def test_sweep_leaves_unexpired_drop_alone(files_store, file_record, clock):
+    file_id = file_record(expiry_at=clock.iso(TICK))
     path = storage.save(file_id, b'ciphertext')
     files_store.update_fields(file_id, {'path': path})
 
@@ -106,9 +103,9 @@ def test_sweep_survives_one_bad_row(files_store, file_record):
     assert files_store.get_by_id(good_id)['status'] == 'expired'
 
 
-def test_sweep_expires_unclaimed_release(app, files_store, file_record):
+def test_sweep_expires_unclaimed_release(app, files_store, file_record, clock):
     """A release nobody downloaded within the window loses its blob and
-    share; a fresh release is left alone."""
+    share; until the window closes it is left alone."""
     file_id = file_record()
     path = storage.save(file_id, b'ciphertext')
     files_store.update_fields(file_id, {'path': path})
@@ -118,15 +115,13 @@ def test_sweep_expires_unclaimed_release(app, files_store, file_record):
     assert files_store.attempt_key_release(
         file_id, 'cc' * 32, 1, True)['status'] == 'ok'
 
-    original = app.config['KEY_RELEASE_DOWNLOAD_TTL_SECONDS']
-    try:
-        assert sweep_expired_files() == 0
-        assert os.path.exists(path)
+    window = timedelta(seconds=app.config['KEY_RELEASE_DOWNLOAD_TTL_SECONDS'])
+    clock.advance(window - TICK)
+    assert sweep_expired_files() == 0
+    assert os.path.exists(path)
 
-        app.config['KEY_RELEASE_DOWNLOAD_TTL_SECONDS'] = 0
-        assert sweep_expired_files() == 1
-    finally:
-        app.config['KEY_RELEASE_DOWNLOAD_TTL_SECONDS'] = original
+    clock.advance(TICK)
+    assert sweep_expired_files() == 1
 
     assert files_store.get_by_id(file_id)['status'] == 'expired'
     assert files_store.get_key_share(file_id) is None
@@ -134,8 +129,9 @@ def test_sweep_expires_unclaimed_release(app, files_store, file_record):
 
 
 def test_sweep_thread_disabled_returns_none():
+    # 0 is the last interval that disables it; the next test runs a short one.
     assert start_expiry_sweep_thread(0) is None
-    assert start_expiry_sweep_thread(-5) is None
+    assert start_expiry_sweep_thread(-1) is None
 
 
 def test_sweep_thread_expires_drop_on_interval(files_store, file_record):

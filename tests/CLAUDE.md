@@ -20,8 +20,22 @@ Write test times with `timestamps.utcnow()`.
 
 When behaviour turns on a specific value (a time, a length, a size, a count, a minimum or maximum), test at that value's boundaries, in every tier: the last value on one side and the first on the other, one smallest unit apart. A value well inside or well past the limit doesn't count, since it passes with the limit off by one or missing.
 
-- Auto-hide after 5000 ms: still shown at 4999, hidden at 5000 (`js/dom/success.test.js`).
+- A password that hides itself after `REVEAL_MS`: still shown at `REVEAL_MS - 1`, hidden 1 ms later (`js/dom/success.test.js`).
+- A drop that expires at a given moment: the `clock` fixture (`conftest.py`) stops the app's clock, and `TICK` is its smallest step. The link works at `clock.iso(TICK)` and is gone at `clock.iso()`.
 - At most 255 characters: 255 accepted, 256 refused. A range needs both ends: for 1 to 10, test 0, 1, 10 and 11.
+
+**A test never keeps its own copy of a limit.** It imports the one the code uses, with `+ 1` or `- 1` for the other side (`TOKEN_LABEL_MAX_LENGTH + 1`). The import is the reference to the real value: it can't go stale the way a copy, or a comment saying where a copy came from, can.
+
+- **The code has a bare number:** give it a name there first (`MAX_STATUS_IDS` in `app.py`), and use the name in both places.
+- **The code has a constant it doesn't export:** export it (a feature's through its `index.js`, as `COPIED_FLASH_MS`).
+- **The limit is in a template:** pass it in from a constant (`DROPZONE_MEMO_MAX_LENGTH`), or have the test read it off the page (`timeoutOf` in `js/support/pages/toasts.js`).
+- **The limit is configuration:** read it from the config, or set one in the test. Never test the value itself, since whoever runs the server chooses it. Test the range `Config.validate()` allows, and a default only when we promise it.
+
+Don't give an imported constant another name in the test.
+
+**The value itself gets one test, and only where changing it by accident would do harm:** it breaks a format (`SALT_LENGTH` in `js/dropzone-crypto.test.js`), weakens security (`MIN_ENTROPY_BITS`, `MIN_SECRET_LENGTH`) or puts two copies out of step (the CLI's label limit and the server's). Put it in the test file of the module that owns the value, one test per value, with the number in its name. It is the only place that writes the number down, so that changing it takes a second, deliberate edit. Tuning, such as how long "Copied!" shows, needs none.
+
+Prove a boundary test before you commit it: move the limit in the code by one unit, see the test fail, and put it back. When the limit in the code turns out to be wrong, open an issue for it rather than pinning the wrong value.
 
 ## Browser-JS tests (`js/`)
 

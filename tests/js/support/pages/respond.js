@@ -29,8 +29,8 @@ const WORDS = {
 /**
  * @typedef {object} RespondOptions
  * @property {'en' | 'pl'} [language] - the language the browser asked for
- * @property {'whole' | 'no-secret' | 'malformed-secret' | 'wrong-secret'} [link] -
- *   no-secret: the part after # got lost; malformed-secret: it was cut short;
+ * @property {'whole' | 'no-secret' | 'short-secret' | 'long-secret' | 'wrong-secret'} [link] -
+ *   no-secret: the part after # got lost; short-secret and long-secret: a character is missing or added;
  *   wrong-secret: well formed, but not this zone's
  * @property {'ok' | 'used' | 'expired' | 'gone' | 'too-large' | 'rate-limited' | 'proxy-throttled' | 'error' | 'unknown-refusal' | 'not-json' | 'unreachable'} [server] -
  *   used: someone already submitted; gone: the requester deleted the zone;
@@ -64,7 +64,8 @@ export async function openRespondPage({
     const fragment = {
         whole: `#s=${secret}`,
         'no-secret': '',
-        'malformed-secret': `#s=${secret.slice(0, 20)}`,
+        'short-secret': `#s=${secret.slice(0, -1)}`,
+        'long-secret': `#s=${secret}0`,
         'wrong-secret': `#s=${'0'.repeat(64)}`,
     }[link];
     const page = openPage(inLanguage('respond--open', language), {

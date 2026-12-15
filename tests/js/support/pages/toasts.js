@@ -65,6 +65,8 @@ export function openToastsPage({ language = 'en', flashed, tabHidden = false } =
     return {
         /** Let `ms` milliseconds pass. */
         wait: (/** @type {number} */ ms) => { vi.advanceTimersByTime(ms); },
+        /** How long the server has the toast showing `message` stay, in milliseconds. */
+        timeoutOf: (/** @type {string} */ message) => Number(toast(message).dataset.toastTimeout),
         /** Move the pointer onto the toast showing `message`. */
         pointAt: (/** @type {string} */ message) => user.hover(toast(message)),
         /** Move the pointer off the toast showing `message`. */

@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    createDropzoneSecrets, deriveSubmitVerifier, openDropzone, sealSubmission,
+    createDropzoneSecrets, deriveSubmitVerifier, MIN_SUBMISSION_LENGTH, openDropzone, SALT_LENGTH, sealSubmission,
+    WRAPPED_LENGTH,
 } from '../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
@@ -13,6 +14,20 @@ const PASSWORD = 'alamakota123#$';
 const HEX64 = /^[0-9a-f]{64}$/;
 // A wrapped key travels as iv(12) ‖ AES-GCM ct (32B + tag) — 120 hex.
 const HEX120 = /^[0-9a-f]{120}$/;
+
+// The sizes stored dropzones and the server rely on: with another one, what is
+// already stored no longer opens. Every other test imports the constant.
+test('a dropzone salt is 16 bytes', () => {
+    assert.equal(SALT_LENGTH, 16);
+});
+
+test('a wrapped key is 60 bytes: iv (12), key (32) and tag (16)', () => {
+    assert.equal(WRAPPED_LENGTH, 60);
+});
+
+test("the shortest submission is 32 bytes: 'BKD1' (4), iv (12) and tag (16)", () => {
+    assert.equal(MIN_SUBMISSION_LENGTH, 32);
+});
 
 test('createDropzoneSecrets hands the server only derived, one-way material', async () => {
     const secrets = await createDropzoneSecrets(PASSWORD);
@@ -92,8 +107,10 @@ test('tampered key material fails the unwrap', async () => {
     await assert.rejects(attempt.finish(secrets.ws, badWk, sealed.blob));
     await assert.rejects(attempt.finish(badWs, sealed.wk, sealed.blob));
     // a wrapped key of the wrong length is refused before any decrypt
-    await assert.rejects(
-        attempt.finish(secrets.ws, 'aa'.repeat(32), sealed.blob), /Invalid wrapped key/);
+    for (const length of [WRAPPED_LENGTH - 1, WRAPPED_LENGTH + 1]) {
+        await assert.rejects(
+            attempt.finish(secrets.ws, 'aa'.repeat(length), sealed.blob), /Invalid wrapped key/);
+    }
 });
 
 test('a tampered or malformed blob is refused', async () => {
@@ -109,22 +126,27 @@ test('a tampered or malformed blob is refused', async () => {
     bkv3[3] = '3'.charCodeAt(0); // 'BKD3'
     await assert.rejects(
         attempt.finish(secrets.ws, sealed.wk, bkv3), /Unsupported share format/);
+    // An envelope with nothing in it is one still, though it doesn't
+    // decrypt; a byte less isn't.
     await assert.rejects(
-        attempt.finish(secrets.ws, sealed.wk, new Uint8Array(8)),
+        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, MIN_SUBMISSION_LENGTH - 1)),
         /Unsupported share format/);
+    await assert.rejects(
+        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, MIN_SUBMISSION_LENGTH)),
+        { name: 'OperationError' });
     // a non-bytes blob must hit the runtime guard too
     await assert.rejects(attempt.finish(secrets.ws, sealed.wk,
         /** @type {any} */ ('not-bytes')));
 });
 
-test('openDropzone takes a 16-byte salt and nothing else', async () => {
-    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(8))),
+test('openDropzone takes a salt of its size and nothing else', async () => {
+    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(SALT_LENGTH - 1))),
         /Unsupported dropzone format/);
-    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(32))),
+    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(SALT_LENGTH + 1))),
         /Unsupported dropzone format/);
     // @ts-expect-error -- a non-bytes salt must hit the runtime guard
     assert.throws(() => openDropzone('aabbccdd'));
-    assert.doesNotThrow(() => openDropzone(crypto.getRandomValues(new Uint8Array(16))));
+    assert.doesNotThrow(() => openDropzone(crypto.getRandomValues(new Uint8Array(SALT_LENGTH))));
 });
 
 test('unlock derives the master key once per attempt', async () => {

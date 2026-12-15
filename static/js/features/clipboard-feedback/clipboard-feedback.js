@@ -7,8 +7,8 @@
 // announcement pair for each thing a page copies, which the page names by
 // its key.
 
-const COPIED_FLASH_MS = 2000;
-const FAILED_FLASH_MS = 4000;
+export const COPIED_FLASH_MS = 2000;
+export const FAILED_FLASH_MS = 4000;
 
 /**
  * A flash still on screen: its timer, and the label text it returns to.

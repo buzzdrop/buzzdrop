@@ -8,8 +8,10 @@ import sys
 import tempfile
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 import dotenv
 import pytest
+from werkzeug.test import EnvironBuilder
 
 # Run on a host clock that is neither UTC nor Warsaw time, so a timestamp
 # written or compared in the host's zone shows up as a failure (#250).
@@ -43,7 +45,8 @@ for _var in ('ADMIN_USERNAME', 'ADMIN_PASSWORD', 'ADMIN_EMAIL'):
 # Add parent directory to sys.path to allow direct import of 'app'
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from timestamps import now_iso
+import timestamps
+from timestamps import now_iso, to_utc_iso
 from app import app as flask_app, get_backend, get_files_store, limiter # Import necessary items from your app
 from auth import get_users
 
@@ -166,6 +169,43 @@ def reset_user_cache():
     get_users.cache_clear()
     yield
     get_users.cache_clear()
+
+# The smallest step between two stored times: a limit is tested with one
+# instant a TICK before it and one at it (tests/CLAUDE.md §Boundaries).
+TICK = timedelta(microseconds=1)
+
+
+class StoppedClock:
+    """The app's clock, standing still until a test moves it."""
+
+    def __init__(self):
+        self.now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
+
+    def iso(self, offset=timedelta(0)):
+        """The stored form of the moment ``offset`` from now."""
+        return to_utc_iso(self.now + offset)
+
+    def advance(self, step):
+        self.now += step
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """
+    Stop ``timestamps.utcnow()``, which every stored time and every expiry
+    check reads, so that a test can stand exactly at a limit. Sessions,
+    cookies and rate limits keep the real time.
+    """
+    stopped = StoppedClock()
+
+    class StoppedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return stopped.now.astimezone(tz)
+
+    monkeypatch.setattr(timestamps, 'datetime', StoppedDatetime)
+    return stopped
+
 
 @pytest.fixture(scope='function')
 def db_instance(app):
@@ -311,6 +351,20 @@ def claim_ticket(client):
 def ticket_headers(ticket):
     """The headers a page sends on the ticketed ciphertext fetch."""
     return {'X-Requested-With': 'XMLHttpRequest', 'X-Download-Ticket': ticket}
+
+
+def multipart_request(data):
+    """
+    A multipart form as ``client.post`` arguments, encoded once: its size is
+    ``len(request['data'])``, what MAX_CONTENT_LENGTH is compared with.
+    """
+    builder = EnvironBuilder(method='POST', data=data)
+    try:
+        environ = builder.get_environ()
+        return {'data': environ['wsgi.input'].read(),
+                'content_type': environ['CONTENT_TYPE']}
+    finally:
+        builder.close()
 
 
 @pytest.fixture

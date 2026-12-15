@@ -4,6 +4,8 @@ from html.parser import HTMLParser
 
 import pytest
 from flask import session, url_for, get_flashed_messages
+
+from app import ERROR_TOAST_MS, SUCCESS_TOAST_MS
 # Fixtures 'app', 'client' will be injected from conftest.py
 # The 'app' fixture in conftest.py sets up test users:
 # os.environ['FLASK_USER_1'] = 'testuser:password:false'
@@ -82,6 +84,20 @@ def test_login_flash_is_a_toast_outside_the_page_content(client):
     parser.feed(response.get_data(as_text=True))
     assert 'section' in parser.found['toast']
     assert 'main' not in parser.found['toast']
+
+
+@pytest.mark.parametrize('password, role, timeout', [
+    ('password', 'status', SUCCESS_TOAST_MS),
+    ('wrong', 'alert', ERROR_TOAST_MS),
+])
+def test_a_flash_carries_how_long_its_toast_stays(client, password, role, timeout):
+    """What the page script counts down (tests/js/dom/toasts.test.js)."""
+    response = client.post(url_for('login'), data={
+        'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': password,
+    }, follow_redirects=True)
+
+    assert f'role="{role}" data-toast data-toast-timeout="{timeout}"' in response.get_data(as_text=True)
+
 
 def test_login_successful_admin_user(client, app):
     # 'adminuser:adminpass:true'

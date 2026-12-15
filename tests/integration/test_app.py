@@ -5,6 +5,8 @@ from flask import url_for, session
 
 import io
 from urllib.parse import urlparse
+from app import DROPZONE_MEMO_MAX_LENGTH
+from tokens import TOKEN_LABEL_MAX_LENGTH
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
 
@@ -193,6 +195,20 @@ def test_a_collect_link_survives_the_login_hop(client):
 
     html = client.get(response.headers['Location']).data.decode('utf-8')
     assert _view_panels(html)['new-dropzone'] == {'selected': True, 'hidden': False}
+
+
+@pytest.mark.parametrize('path, label, longest', [
+    ('/dropzones/new', 'id="dz-memo"', DROPZONE_MEMO_MAX_LENGTH),
+    ('/users', 'aria-label="Token label"', TOKEN_LABEL_MAX_LENGTH),
+])
+def test_a_field_takes_no_more_than_the_server_keeps(client, path, label, longest):
+    """The server's own limits: test_dropzones.py and test_api_token.py."""
+    login_user(client, 'adminuser', 'adminpass')
+    html = client.get(path).get_data(as_text=True)
+
+    fields = [tag for tag in re.findall(r'<input\b[^>]*>', html) if label in tag]
+    assert fields
+    assert all(f'maxlength="{longest}"' in tag for tag in fields)
 
 
 def test_login_ignores_a_next_that_leaves_the_site(client):

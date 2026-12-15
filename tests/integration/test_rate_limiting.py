@@ -159,6 +159,39 @@ def test_public_file_rate_limit_is_shared_across_view_and_download(client, app, 
     assert b'Too many requests. Please try again later.' in second.data
 
 
+@pytest.mark.parametrize('setting, endpoint, arg, answer', [
+    ('KEY_RELEASE_RATE_LIMIT', 'release_key', 'file_id', 400),
+    ('REPORT_DECRYPTION_RATE_LIMIT', 'report_decryption', 'file_id', 404),
+    ('DROPZONE_SUBMIT_RATE_LIMIT', 'submit_dropzone', 'dropzone_id', 400),
+    ('DROPZONE_RELEASE_RATE_LIMIT', 'release_dropzone', 'dropzone_id', 404),
+    ('REPORT_DECRYPTION_RATE_LIMIT', 'report_dropzone_decryption', 'dropzone_id', 404),
+])
+def test_per_id_rate_limit_refuses_the_first_request_over_it(client, app, monkeypatch, setting, endpoint, arg, answer):
+    """The limit's last request gets the route's own answer, the next a 429,
+    and another id still has its own count."""
+    login_user(client, 'testuser', 'password')
+    monkeypatch.setitem(app.config, setting, '2 per minute')
+
+    def post(target):
+        return client.post(url_for(endpoint, **{arg: target}), json={},
+                           headers={'X-CSRF-Token': 'test-csrf-token'}).status_code
+
+    assert [post('one'), post('one'), post('one')] == [answer, answer, 429]
+    assert post('other') == answer
+
+
+@pytest.mark.parametrize('endpoint, answer', [('upload_begin', 200), ('create_dropzone', 400)])
+def test_upload_rate_limit_covers_every_route_that_starts_one(client, app, monkeypatch, endpoint, answer):
+    login_user(client, 'testuser', 'password')
+    monkeypatch.setitem(app.config, 'UPLOAD_RATE_LIMIT', '2 per minute')
+
+    def post():
+        return client.post(url_for(endpoint), json={},
+                           headers={'X-CSRF-Token': 'test-csrf-token'}).status_code
+
+    assert [post(), post(), post()] == [answer, answer, 429]
+
+
 def test_report_decryption_rate_limit_is_per_file_id(client, app, restore_rate_limits):
     """The endpoint is unauthenticated (the receipt is the credential),
     so it gets the same per-file_id rate limiting as /release."""

@@ -13,13 +13,16 @@ import hashlib
 import io
 import os
 from datetime import timedelta
-from timestamps import to_utc_iso, utcnow
 
 import pytest
 from flask import url_for
 
+from app import (
+    _DROPZONE_SALT_LENGTH, _KEY_MATERIAL_HEX_LENGTH, _WRAPPED_KEY_HEX_LENGTH,
+    DROPZONE_MEMO_MAX_LENGTH,
+)
 from auth import get_users
-from conftest import CSRF_TOKEN, receipt_pair
+from conftest import CSRF_TOKEN, TICK, receipt_pair
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -171,7 +174,7 @@ def test_respond_page_renders_for_a_live_zone(client):
     assert f'/dropzone/{dropzone_id}/submit' in html
 
 
-def test_respond_page_dead_zones_get_the_gone_page(client, files_store):
+def test_respond_page_dead_zones_get_the_gone_page(client, files_store, clock):
     """Missing, consumed and expired zones all answer the same uniform
     dead-link page — it reveals nothing about which. Only the
     page's own address (the language menu's `next`) may differ."""
@@ -179,7 +182,7 @@ def test_respond_page_dead_zones_get_the_gone_page(client, files_store):
     consumed = _submitted_zone(client)
     expired = _create_zone(client)
     files_store.update_dropzone_fields(
-        expired, {'expiry_at': to_utc_iso(utcnow() - timedelta(minutes=5))})
+        expired, {'expiry_at': clock.iso()})
 
     bodies = []
     for dropzone_id in (consumed, expired, 'never-existed'):
@@ -190,6 +193,16 @@ def test_respond_page_dead_zones_get_the_gone_page(client, files_store):
         bodies.append(response.get_data().replace(dropzone_id.encode(), b'<id>'))
 
     assert len(set(bodies)) == 1
+
+
+def test_respond_page_works_until_the_expiry(client, clock):
+    login_user(client)
+    dropzone_id = _create_zone(client, expiry=clock.iso(TICK))
+    page = url_for('respond_dropzone', dropzone_id=dropzone_id)
+    assert client.get(page).status_code == 200
+
+    clock.advance(TICK)
+    assert client.get(page).status_code == 404
 
 
 # ---------------------------------------------------------------------------
@@ -247,12 +260,17 @@ def test_create_dropzone_bearer_exempt_from_csrf(client, app):
 
 
 @pytest.mark.parametrize('field,value', [
-    ('salt', 'aa' * 32),          # salt is 32 hex, not 64
+    ('salt', 'a' * (_DROPZONE_SALT_LENGTH - 1)),
+    ('salt', 'a' * (_DROPZONE_SALT_LENGTH + 1)),
     ('salt', 'zz' * 16),
-    ('ws', 'short'),
-    ('ws', 'zz' * 32),
-    ('ws', 'bb' * 32),            # a bare key: wrapped keys are 120 hex
-    ('v', 'cc' * 31),             # off by a byte
+    ('ws', 'b' * (_WRAPPED_KEY_HEX_LENGTH - 1)),
+    ('ws', 'b' * (_WRAPPED_KEY_HEX_LENGTH + 1)),
+    ('ws', 'zz' * 60),
+    ('ws', 'bb' * 32),            # a bare key
+    ('v', 'c' * (_KEY_MATERIAL_HEX_LENGTH - 1)),
+    ('v', 'c' * (_KEY_MATERIAL_HEX_LENGTH + 1)),
+    ('sv', 'd' * (_KEY_MATERIAL_HEX_LENGTH - 1)),
+    ('sv', 'd' * (_KEY_MATERIAL_HEX_LENGTH + 1)),
     ('sv', None),
 ])
 def test_create_dropzone_rejects_bad_key_material(client, files_store, field, value):
@@ -263,6 +281,15 @@ def test_create_dropzone_rejects_bad_key_material(client, files_store, field, va
     assert response.status_code == 400
     assert response.get_json()['code'] == 'invalid_dropzone'
     assert files_store.list_dropzones('testuser') == []
+
+
+@pytest.mark.parametrize('length', [DROPZONE_MEMO_MAX_LENGTH, DROPZONE_MEMO_MAX_LENGTH + 1])
+def test_create_dropzone_cuts_a_memo_over_the_longest_it_keeps(client, files_store, length):
+    login_user(client)
+    memo = ('ab' * length)[:length]
+    dropzone_id = _create_zone(client, memo=memo)
+
+    assert files_store.get_dropzone(dropzone_id)['memo'] == memo[:DROPZONE_MEMO_MAX_LENGTH]
 
 
 @pytest.mark.parametrize('body', [
@@ -316,7 +343,7 @@ def test_create_dropzone_notify_only_to_the_account_email(client, sent_messages)
 # GET /api/dropzones — the requester's list
 # ---------------------------------------------------------------------------
 
-def test_list_dropzones_shows_only_the_requesters(client):
+def test_list_dropzones_shows_only_the_requesters(client, files_store):
     login_user(client)
     own = _create_zone(client, memo='mine')
     _submitted_zone(client)  # a second zone with a submission
@@ -462,7 +489,7 @@ def test_collect_page_is_owner_only(client):
             == missing.get_data().replace(b'never-existed', b'<id>'))
 
 
-def test_collect_page_for_collected_expired_and_missing(client, files_store):
+def test_collect_page_for_collected_expired_and_missing(client, files_store, clock):
     login_user(client)
     collected = _submitted_zone(client)
     assert _release(client, collected).status_code == 200
@@ -473,7 +500,7 @@ def test_collect_page_for_collected_expired_and_missing(client, files_store):
 
     expired = _submitted_zone(client)
     files_store.update_dropzone_fields(
-        expired, {'expiry_at': to_utc_iso(utcnow() - timedelta(minutes=5))})
+        expired, {'expiry_at': clock.iso()})
 
     # The requester's own collected zone is named for what it is.
     response = client.get(url_for('collect_dropzone', dropzone_id=collected))
@@ -557,11 +584,19 @@ def test_submit_missing_zone_is_404(client):
     assert response.get_json()['code'] == 'not_found'
 
 
-def test_submit_expired_zone_is_410(client, files_store):
+def test_submit_lands_until_the_expiry(client, files_store, clock):
+    login_user(client)
+    dropzone_id = _create_zone(client, expiry=clock.iso(TICK))
+
+    assert _submit(client, dropzone_id).status_code == 200
+    assert files_store.get_dropzone_submission(dropzone_id) is not None
+
+
+def test_submit_expired_zone_is_410(client, files_store, clock):
     login_user(client)
     dropzone_id = _create_zone(client)
     files_store.update_dropzone_fields(
-        dropzone_id, {'expiry_at': to_utc_iso(utcnow() - timedelta(minutes=5))})
+        dropzone_id, {'expiry_at': clock.iso()})
 
     response = _submit(client, dropzone_id)
     assert response.status_code == 410
@@ -575,8 +610,12 @@ def test_submit_expired_zone_is_410(client, files_store):
 @pytest.mark.parametrize('form_overrides', [
     {'type': 'bogus'},
     {'sv': 'zz' * 32},
-    {'sv': 'dd' * 31},
-    {'wk': 'short'},
+    {'sv': 'd' * (_KEY_MATERIAL_HEX_LENGTH - 1)},
+    {'sv': 'd' * (_KEY_MATERIAL_HEX_LENGTH + 1)},
+    {'wk': 'e' * (_WRAPPED_KEY_HEX_LENGTH - 1)},
+    {'wk': 'e' * (_WRAPPED_KEY_HEX_LENGTH + 1)},
+    {'receipt_hash': 'a' * (_KEY_MATERIAL_HEX_LENGTH - 1)},
+    {'receipt_hash': 'a' * (_KEY_MATERIAL_HEX_LENGTH + 1)},
     {'receipt_hash': 'not-hex'},
 ])
 def test_submit_rejects_bad_fields(client, form_overrides):
@@ -740,12 +779,12 @@ def test_release_burn_on_lockout_wipes_secrets(client, dropzone_settings, files_
     assert _release(client, dropzone_id).status_code == 429
 
 
-def test_release_expired_zone_is_410(client, files_store):
+def test_release_expired_zone_is_410(client, files_store, clock):
     login_user(client)
     # Never-submitted: expiry kills the zone outright.
     dropzone_id = _create_zone(client)
     files_store.update_dropzone_fields(
-        dropzone_id, {'expiry_at': to_utc_iso(utcnow() - timedelta(minutes=5))})
+        dropzone_id, {'expiry_at': clock.iso()})
 
     response = _release(client, dropzone_id)
     assert response.status_code == 410
@@ -753,14 +792,23 @@ def test_release_expired_zone_is_410(client, files_store):
     assert files_store.get_dropzone(dropzone_id)['status'] == 'expired'
 
 
-def test_release_expired_zone_with_submission_still_releases(client, files_store):
+def test_release_at_the_last_moment_before_expiry_is_not_expired(client, clock):
+    login_user(client)
+    dropzone_id = _create_zone(client, expiry=clock.iso(TICK))
+
+    response = _release(client, dropzone_id)
+    assert response.status_code == 409
+    assert response.get_json()['code'] == 'no_submission'
+
+
+def test_release_expired_zone_with_submission_still_releases(client, files_store, clock):
     # Expiry bounds the request link, not collection: a submission that
     # landed before the deadline stays collectable.
     login_user(client)
     dropzone_id = _submitted_zone(client)
     path = files_store.get_dropzone_submission(dropzone_id)['path']
     files_store.update_dropzone_fields(
-        dropzone_id, {'expiry_at': to_utc_iso(utcnow() - timedelta(minutes=5))})
+        dropzone_id, {'expiry_at': clock.iso()})
 
     response = _release(client, dropzone_id)
     assert response.status_code == 200
@@ -785,7 +833,8 @@ def test_release_missing_zone_is_404(client):
 
 @pytest.mark.parametrize('body', [
     {},
-    {'v': 'short'},
+    {'v': 'c' * (_KEY_MATERIAL_HEX_LENGTH - 1)},
+    {'v': 'c' * (_KEY_MATERIAL_HEX_LENGTH + 1)},
     {'v': 'zz' * 32},
     {'v': 123},
     {'v': None},
@@ -881,15 +930,26 @@ def test_submission_download_needs_the_collect_ticket(client):
     assert ok.status_code == 200
 
 
-def test_submission_download_window_closes(client, files_store, dropzone_settings):
-    """A release left uncollected past DROPZONE_COLLECT_TTL_SECONDS expires:
+def test_submission_downloads_until_the_window_closes(app, client, clock):
+    login_user(client)
+    dropzone_id = _submitted_zone(client)
+    assert _release(client, dropzone_id).status_code == 200
+
+    clock.advance(timedelta(seconds=app.config['DROPZONE_COLLECT_TTL_SECONDS']) - TICK)
+    assert client.get(
+        url_for('collect_dropzone_submission', dropzone_id=dropzone_id),
+        headers={'X-Collect-Ticket': _collect_ticket()}).status_code == 200
+
+
+def test_submission_download_window_closes(app, client, files_store, clock):
+    """A release left uncollected for DROPZONE_COLLECT_TTL_SECONDS expires:
     the zone dies, the blob is deleted."""
     login_user(client)
     dropzone_id = _submitted_zone(client)
     path = files_store.get_dropzone_submission(dropzone_id)['path']
     assert _release(client, dropzone_id).status_code == 200
 
-    dropzone_settings['DROPZONE_COLLECT_TTL_SECONDS'] = 0
+    clock.advance(timedelta(seconds=app.config['DROPZONE_COLLECT_TTL_SECONDS']))
     download = client.get(
         url_for('collect_dropzone_submission', dropzone_id=dropzone_id))
     assert download.status_code == 410
@@ -967,7 +1027,8 @@ def test_report_needs_a_submission(client):
 @pytest.mark.parametrize('body', [
     {},
     {'success': 'yes', 'receipt': RECEIPT},
-    {'success': True, 'receipt': 'short'},
+    {'success': True, 'receipt': RECEIPT[:-1]},
+    {'success': True, 'receipt': RECEIPT + '0'},
     {'success': True},
     ['not', 'a', 'dict'],
 ])

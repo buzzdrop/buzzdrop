@@ -49,8 +49,17 @@ const NOW = Date.parse('2026-10-06T21:37:00+02:00');
 const ago = (iso) => relativeTime(Date.parse(iso), NOW, WARSAW);
 
 test('calls the minute either side of now "now"', () => {
-    assert.equal(ago('2026-10-06T21:36:30+02:00'), 'now');
-    assert.equal(ago('2026-10-06T21:37:20+02:00'), 'now');
+    assert.equal(ago('2026-10-06T21:36:00.001+02:00'), 'now');
+    assert.equal(ago('2026-10-06T21:36:00.000+02:00'), '1 minute ago');
+    assert.equal(ago('2026-10-06T21:37:59.999+02:00'), 'now');
+    assert.equal(ago('2026-10-06T21:38:00.000+02:00'), 'in 1 minute');
+});
+
+test('a minute or an hour rounds up from its half', () => {
+    assert.equal(ago('2026-10-06T21:35:30.001+02:00'), '1 minute ago');
+    assert.equal(ago('2026-10-06T21:35:30.000+02:00'), '2 minutes ago');
+    assert.equal(ago('2026-10-06T20:07:00.001+02:00'), '1 hour ago');
+    assert.equal(ago('2026-10-06T20:07:00.000+02:00'), '2 hours ago');
 });
 
 test('rounds to the nearest unit, so a time just short of one reads as it', () => {
@@ -63,7 +72,8 @@ test('rounds to the nearest unit, so a time just short of one reads as it', () =
 test('counts minutes, and hours within the day, in the past and the future', () => {
     assert.equal(ago('2026-10-06T21:36:00+02:00'), '1 minute ago');
     // 59½ minutes rounds to an hour, never "60 minutes".
-    assert.equal(ago('2026-10-06T20:37:30+02:00'), '1 hour ago');
+    assert.equal(ago('2026-10-06T20:37:30.001+02:00'), '59 minutes ago');
+    assert.equal(ago('2026-10-06T20:37:30.000+02:00'), '1 hour ago');
     assert.equal(ago('2026-10-06T21:42:00+02:00'), 'in 5 minutes');
     assert.equal(ago('2026-10-06T18:30:00+02:00'), '3 hours ago');
     assert.equal(ago('2026-10-06T23:37:00+02:00'), 'in 2 hours');
@@ -71,9 +81,10 @@ test('counts minutes, and hours within the day, in the past and the future', () 
 
 test('counts days by the calendar in the viewer\'s zone', () => {
     // "yesterday" is the previous calendar day, not about 24 hours ago.
-    assert.equal(ago('2026-10-05T23:59:00+02:00'), 'yesterday');
-    assert.equal(ago('2026-10-05T00:01:00+02:00'), 'yesterday');
-    assert.equal(ago('2026-10-04T23:59:00+02:00'), '2 days ago');
+    assert.equal(ago('2026-10-06T00:00:00.000+02:00'), '22 hours ago');
+    assert.equal(ago('2026-10-05T23:59:59.999+02:00'), 'yesterday');
+    assert.equal(ago('2026-10-05T00:00:00.000+02:00'), 'yesterday');
+    assert.equal(ago('2026-10-04T23:59:59.999+02:00'), '2 days ago');
     // Four hours ahead is past midnight in Warsaw: tomorrow.
     assert.equal(ago('2026-10-07T01:37:00+02:00'), 'tomorrow');
     // Still a minute count across midnight, under an hour away.
@@ -92,6 +103,21 @@ test('counts days, months and years further out', () => {
     assert.equal(ago('2026-12-06T21:37:00+01:00'), 'in 2 months');
     assert.equal(ago('2025-10-01T12:00:00+02:00'), 'last year');
     assert.equal(ago('2099-01-01T00:00:00+01:00'), 'in 72 years');
+});
+
+/** @param {number} days - how many calendar days before now */
+const daysAgo = (days) => relativeTime(Date.UTC(2026, 9, 6 - days, 12), NOW, WARSAW);
+
+test('days give way to months, and months to years', () => {
+    assert.equal(daysAgo(29), '29 days ago');
+    assert.equal(daysAgo(30), 'last month');
+    assert.equal(daysAgo(44), 'last month');
+    assert.equal(daysAgo(45), '2 months ago');
+    // 11.5 months of 30 days rounds to the twelfth, which is a year.
+    assert.equal(daysAgo(344), '11 months ago');
+    assert.equal(daysAgo(345), 'last year');
+    assert.equal(daysAgo(547), 'last year');
+    assert.equal(daysAgo(548), '2 years ago');
 });
 
 test('writes relative times in the page\'s language', () => {

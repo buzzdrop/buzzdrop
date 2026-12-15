@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { COPIED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
+import { settleClipboard } from '../support/clipboard.js';
 import { DEFAULT_MESSAGE, DEFAULT_PASSWORD, openShare, screen } from '../support/pages/view.js';
 
 const WRONG_PASSWORD = 'wrong horse';
@@ -84,12 +86,15 @@ describe('view page', () => {
         await share.copyMessage();
 
         const copy = screen.getByRole('button', { name: 'Copy text' });
-        await vi.waitFor(() => expect(copy).toHaveTextContent('Copied!'));
+        await settleClipboard();
+        expect(copy).toHaveTextContent('Copied!');
         expect(screen.getByRole('status')).toHaveTextContent('Text copied to clipboard.');
         expect(await share.clipboardText()).toBe(DEFAULT_MESSAGE);
 
-        vi.advanceTimersByTime(2000);
+        vi.advanceTimersByTime(COPIED_FLASH_MS - 1);
+        expect(copy).toHaveTextContent('Copied!');
 
+        vi.advanceTimersByTime(1);
         expect(copy).toHaveTextContent('Copy');
         // The status line isn't only for copies, so its message stays.
         expect(screen.getByRole('status')).toHaveTextContent('Text copied to clipboard.');
@@ -102,10 +107,12 @@ describe('view page', () => {
         const copy = screen.getByRole('button', { name: 'Copy text' });
 
         await share.copyMessage();
-        await vi.waitFor(() => expect(copy).toHaveTextContent('Copied!'));
+        await vi.advanceTimersByTimeAsync(COPIED_FLASH_MS - 1);
         await share.copyMessage();
-        vi.advanceTimersByTime(2000);
+        await vi.advanceTimersByTimeAsync(COPIED_FLASH_MS - 1);
+        expect(copy).toHaveTextContent('Copied!');
 
+        vi.advanceTimersByTime(1);
         expect(copy).toHaveTextContent('Copy');
     });
 

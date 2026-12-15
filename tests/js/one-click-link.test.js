@@ -9,6 +9,7 @@ test('reads no password from an empty or bare fragment', () => {
 
 test('reads a plain password from the fragment', () => {
     assert.equal(readFragmentPassword('#abc'), 'abc');
+    assert.equal(readFragmentPassword('#a'), 'a');
 });
 
 test('percent-decodes the fragment', () => {

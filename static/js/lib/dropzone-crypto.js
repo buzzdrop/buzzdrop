@@ -28,15 +28,18 @@ import { hkdf, pbkdf2Master } from './kdf.js';
 /** @typedef {import('./hex.js').Bytes} Bytes */
 
 const encoder = new TextEncoder();
-const SALT_LENGTH = 16;
+export const SALT_LENGTH = 16;
 const IV_LENGTH = 12;
+const TAG_LENGTH = 16; // what AES-GCM adds
 const SECRET_LENGTH = 32;
 const SUBMISSION_MAGIC = encoder.encode('BKD1');
 const INFO_WRAP = encoder.encode('dz-wrap');
 const INFO_VER = encoder.encode('ver');
 const INFO_SUBMIT = encoder.encode('submit');
 const INFO_COLLECT_TICKET = encoder.encode('buzzdrop-collect-ticket');
-const WRAPPED_LENGTH = IV_LENGTH + SECRET_LENGTH + 16; // iv + key + GCM tag
+export const WRAPPED_LENGTH = IV_LENGTH + SECRET_LENGTH + TAG_LENGTH;
+// The shortest submission: an envelope with nothing in it.
+export const MIN_SUBMISSION_LENGTH = SUBMISSION_MAGIC.length + IV_LENGTH + TAG_LENGTH;
 
 /**
  * Everything the requester hands the server at creation (all hex) plus
@@ -174,7 +177,7 @@ export function openDropzone(salt) {
                     const k = await unwrapKey(
                         await aesKey(s, 'decrypt'), hexToBytes(wkHex));
                     if (!(blob instanceof Uint8Array)
-                            || blob.length < SUBMISSION_MAGIC.length + IV_LENGTH + 16
+                            || blob.length < MIN_SUBMISSION_LENGTH
                             || SUBMISSION_MAGIC.some((b, i) => blob[i] !== b)) {
                         throw new Error('Unsupported share format');
                     }

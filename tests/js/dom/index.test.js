@@ -1,5 +1,7 @@
 import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
+import { COPIED_FLASH_MS, FAILED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
+import { settleClipboard } from '../support/clipboard.js';
 import { PASSWORDS, openUploadPage, screen } from '../support/pages/upload.js';
 
 // Six EFF words score ~77.5 bits (strong); seven score ~90.5, past the 90 bits
@@ -271,6 +273,14 @@ describe('index page', () => {
             expect(screen.queryByRole('meter', { name: 'Password strength' })).toBeNull();
         });
 
+        it('is a point short of full just under the bits that round to 90', async () => {
+            const upload = openUploadPage();
+
+            await upload.enterPassword('qmxkwtzbnphvrjdycgf'); // ~89.3 bits
+
+            expect(strengthMeter()).toHaveAttribute('aria-valuenow', '99');
+        });
+
         it('caps the meter at full past 90 bits', async () => {
             const upload = openUploadPage();
 
@@ -295,7 +305,7 @@ describe('index page', () => {
     describe('password field controls', () => {
         it('Copy puts the generated passphrase on the clipboard and flashes "Copied!"', async () => {
             const upload = openUploadPage();
-            vi.useFakeTimers({ shouldAdvanceTime: true });
+            vi.useFakeTimers();
 
             await upload.generatePassword();
             await upload.copyPassword();
@@ -303,30 +313,36 @@ describe('index page', () => {
             // The button keeps its name, so the flash on it is visual; the
             // status region announces the copy.
             const copy = screen.getByRole('button', { name: 'Copy password' });
-            await vi.waitFor(() => expect(copy).toHaveTextContent('Copied!'));
-            expect(passwordCopyStatus()).toHaveTextContent('Password copied to clipboard.');
+            await settleClipboard();
+            expect(copy).toHaveTextContent('Copied!');
             expect(passwordField()).toHaveValue(await upload.clipboardText());
 
-            vi.advanceTimersByTime(2000);
+            vi.advanceTimersByTime(COPIED_FLASH_MS - 1);
+            expect(copy).toHaveTextContent('Copied!');
+            expect(passwordCopyStatus()).toHaveTextContent('Password copied to clipboard.');
 
+            vi.advanceTimersByTime(1);
             expect(copy).toHaveTextContent('Copy');
             expect(passwordCopyStatus()).toBeEmptyDOMElement();
         });
 
         it('flashes "Failed" when the browser blocks the clipboard', async () => {
             const upload = openUploadPage({ clipboard: 'blocked' });
-            vi.useFakeTimers({ shouldAdvanceTime: true });
+            vi.useFakeTimers();
 
             await upload.enterPassword(SIX_WORDS);
             await upload.copyPassword();
 
             const copy = screen.getByRole('button', { name: 'Copy password' });
-            await vi.waitFor(() => expect(copy).toHaveTextContent('Failed'));
+            await settleClipboard();
+            expect(copy).toHaveTextContent('Failed');
             expect(passwordCopyStatus())
                 .toHaveTextContent('Your browser blocked clipboard access, so the password was not copied.');
 
-            vi.advanceTimersByTime(4000);
+            vi.advanceTimersByTime(FAILED_FLASH_MS - 1);
+            expect(copy).toHaveTextContent('Failed');
 
+            vi.advanceTimersByTime(1);
             expect(copy).toHaveTextContent('Copy');
         });
 
@@ -573,14 +589,18 @@ describe('index page', () => {
 
             await upload.copyShareLink('report.pdf');
 
-            await vi.waitFor(() => expect(clipboardStatus()).toHaveTextContent('Drop link copied to clipboard.'));
+            await settleClipboard();
+            expect(clipboardStatus()).toHaveTextContent('Drop link copied to clipboard.');
             expect(await upload.clipboardText()).toBe('http://localhost/view/00000000-0000-4000-8000-000000000001');
             expect(shareRow('report.pdf').getByText('Copied!')).toBeVisible();
             // Where the button is an icon, this is what swaps it.
             expect(copyLinkButton('report.pdf')).toHaveAttribute('data-outcome', 'copied');
 
-            vi.advanceTimersByTime(2000);
+            vi.advanceTimersByTime(COPIED_FLASH_MS - 1);
+            expect(shareRow('report.pdf').getByText('Copied!')).toBeVisible();
+            expect(copyLinkButton('report.pdf')).toHaveAttribute('data-outcome', 'copied');
 
+            vi.advanceTimersByTime(1);
             expect(shareRow('report.pdf').queryByText('Copied!')).toBeNull();
             expect(copyLinkButton('report.pdf')).not.toHaveAttribute('data-outcome');
             expect(shareRow('report.pdf').getByText('Copy link')).toBeVisible();
@@ -958,6 +978,15 @@ describe('index page', () => {
             expect(within(screen.getByRole('tabpanel', { name: /^Your drops/ })).getByText(/^Page \d/)).not.toBeVisible();
             expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
             expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+        });
+
+        it.each([
+            [6, false],
+            [5, true],
+        ])('six drops at %i a page: page controls shown is %s', (sharesPerPage, shown) => {
+            openUploadPage({ path: '/drops', sharesPerPage });
+
+            expect(screen.queryByRole('button', { name: 'Next' }) !== null).toBe(shown);
         });
 
         it('pages through the rows and keeps the page in the URL', async () => {

@@ -19,7 +19,9 @@ const RECEIPT_LENGTH = 32;
 // The filename field's length prefix is 2 bytes big-endian — a name past
 // 65535 utf-8 bytes doesn't survive anyway, so pack() truncates there.
 const NAME_LENGTH_BYTES = 2;
-const MAX_NAME_BYTES = 0xffff;
+export const MAX_NAME_BYTES = 0xffff;
+// The shortest plaintext: no name and no data.
+export const MIN_PLAINTEXT_LENGTH = HEADER.length + RECEIPT_LENGTH + NAME_LENGTH_BYTES;
 
 /**
  * The 'BKP-FIL2' plaintext for `data`, and the fresh random receipt packed
@@ -50,13 +52,12 @@ export function packPayload(data, name) {
  *   mis-headed plaintext
  */
 export function parsePayload(plain) {
-    const fixedLen = HEADER.length + RECEIPT_LENGTH + NAME_LENGTH_BYTES;
-    if (plain.length < fixedLen || HEADER.some((byte, i) => plain[i] !== byte)) {
+    if (plain.length < MIN_PLAINTEXT_LENGTH || HEADER.some((byte, i) => plain[i] !== byte)) {
         throw new Error('Invalid password or corrupted data');
     }
     const nameLen = (plain[HEADER.length + RECEIPT_LENGTH] << 8)
         | plain[HEADER.length + RECEIPT_LENGTH + 1];
-    const headLen = fixedLen + nameLen;
+    const headLen = MIN_PLAINTEXT_LENGTH + nameLen;
     if (plain.length < headLen) {
         throw new Error('Invalid password or corrupted data');
     }

@@ -1,7 +1,10 @@
 """Integration tests for API token authentication and the /api/token endpoint."""
 import io
 import os
+from datetime import timedelta
 import pytest
+
+from tokens import TOKEN_LABEL_MAX_LENGTH
 
 
 def _csrf_headers(client):
@@ -112,6 +115,12 @@ def test_create_token_rejects_invalid_expiry(user_client):
     assert resp.get_json()['error'] == 'expires_in_days must be a positive integer'
 
 
+def test_create_token_accepts_an_expiry_of_one_day(user_client, db_instance, clock):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': 1})
+    assert resp.status_code == 201
+    assert resp.get_json()['expires_at'] == clock.iso(timedelta(days=1))
+
+
 @pytest.mark.parametrize('expires_in_days', [1.5, True, float('inf')])
 def test_create_token_rejects_non_integer_expiry_values(user_client, expires_in_days):
     resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': expires_in_days})
@@ -137,13 +146,13 @@ def test_create_token_without_a_label_stores_none(user_client, db_instance, body
 
 
 def test_create_token_accepts_a_label_of_the_maximum_length(user_client, db_instance):
-    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': 'x' * 64})
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': 'x' * TOKEN_LABEL_MAX_LENGTH})
     assert resp.status_code == 201
-    assert _created_token_labels(user_client) == ['x' * 64]
+    assert _created_token_labels(user_client) == ['x' * TOKEN_LABEL_MAX_LENGTH]
 
 
 @pytest.mark.parametrize('label, error', [
-    ('x' * 65, 'label must be at most 64 characters'),
+    ('x' * (TOKEN_LABEL_MAX_LENGTH + 1), f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters'),
     ('line\nbreak', 'label must not contain control characters'),
     ('line\u2028break', 'label must not contain control characters'),
     ('zero\u200bwidth', 'label must not contain control characters'),

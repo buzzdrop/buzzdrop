@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { downloadTicket, open, openSalted, receiptHash, seal } from '../../static/js/lib/crypto.js';
+import { downloadTicket, MIN_BLOB_LENGTH, open, openSalted, receiptHash, SALT_LENGTH, seal, SHARE_LENGTH } from '../../static/js/lib/crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
 const encoder = new TextEncoder();
@@ -32,11 +32,9 @@ const V3_FIXTURE_RECEIPT = hexToBytes(
 
 const UNSUPPORTED = { message: 'Unsupported share format' };
 const CORRUPT = { message: 'Invalid password or corrupted data' };
-const BAD_SHARE = { message: 'server share H must be 32 bytes' };
-// 'BKV3' ‖ salt (16) ‖ iv (12) ‖ GCM tag (16) ‖ 'BKP-FIL2' ‖ receipt (32) ‖ name_len (2)
-const MIN_BLOB_LENGTH = 4 + 16 + 12 + 16 + 8 + 32 + 2;
+const BAD_SHARE = { message: `server share H must be ${SHARE_LENGTH} bytes` };
 
-const randomShare = () => crypto.getRandomValues(new Uint8Array(32));
+const randomShare = () => crypto.getRandomValues(new Uint8Array(SHARE_LENGTH));
 
 /** @param {number} length */
 const bkv3Blob = (length) => {
@@ -50,6 +48,20 @@ const bkv3Blob = (length) => {
  * @param {Uint8Array} blob
  */
 const saltOf = (blob) => blob.slice(4, 4 + 16);
+
+// The sizes stored drops and the server rely on: with another one, what is
+// already stored no longer opens. Every other test imports the constant.
+test('a drop salt is 16 bytes', () => {
+    assert.equal(SALT_LENGTH, 16);
+});
+
+test('the server share H is 32 bytes', () => {
+    assert.equal(SHARE_LENGTH, 32);
+});
+
+test('the shortest drop is 90 bytes: its envelope (48) around an empty plaintext (42)', () => {
+    assert.equal(MIN_BLOB_LENGTH, 90);
+});
 
 test('seal produces a BKV3 envelope with a verifier and a receipt', async () => {
     const { blob, verifier, receipt } = await seal(encoder.encode('secret'), 'pw', randomShare());
@@ -98,10 +110,11 @@ test('receiptHash is the hex SHA-256 of the receipt', async () => {
 test('seal and finish reject a malformed server share', async () => {
     const h = randomShare();
     const { blob } = await seal(encoder.encode('x'), 'pw', h);
-    await assert.rejects(seal(encoder.encode('x'), 'pw', h.slice(0, 8)));
+    await assert.rejects(seal(encoder.encode('x'), 'pw', h.slice(0, SHARE_LENGTH - 1)), BAD_SHARE);
+    await assert.rejects(seal(encoder.encode('x'), 'pw', new Uint8Array(SHARE_LENGTH + 1)), BAD_SHARE);
     const attempt = await open(blob).unlock('pw');
-    await assert.rejects(attempt.finish(h.slice(0, 8)), BAD_SHARE);
-    await assert.rejects(attempt.finish(new Uint8Array(33)), BAD_SHARE);
+    await assert.rejects(attempt.finish(h.slice(0, SHARE_LENGTH - 1)), BAD_SHARE);
+    await assert.rejects(attempt.finish(new Uint8Array(SHARE_LENGTH + 1)), BAD_SHARE);
     // @ts-expect-error -- a non-bytes H must be rejected by the runtime guard
     await assert.rejects(attempt.finish('not-bytes'), BAD_SHARE);
 });
@@ -145,13 +158,13 @@ test('a BKV3 blob of the minimum length parses, one byte less does not', () => {
     assert.throws(() => open(bkv3Blob(MIN_BLOB_LENGTH - 1)), UNSUPPORTED);
 });
 
-test('openSalted rejects a salt that is not 16 bytes', () => {
+test('openSalted rejects a salt of any other size', () => {
     // @ts-expect-error -- a non-bytes salt must be rejected by the runtime guard
     assert.throws(() => openSalted(undefined), UNSUPPORTED);
     // @ts-expect-error -- as above, an array is not bytes
     assert.throws(() => openSalted(Array(16).fill(0)), UNSUPPORTED);
-    assert.throws(() => openSalted(new Uint8Array(15)), UNSUPPORTED);
-    assert.throws(() => openSalted(new Uint8Array(17)), UNSUPPORTED);
+    assert.throws(() => openSalted(new Uint8Array(SALT_LENGTH - 1)), UNSUPPORTED);
+    assert.throws(() => openSalted(new Uint8Array(SALT_LENGTH + 1)), UNSUPPORTED);
 });
 
 test('a salt-only share opens the blob that carries its salt', async () => {
@@ -184,7 +197,8 @@ test('a salt-only share rejects a missing blob', async () => {
 
 test('downloadTicket accepts a 32-byte server share and rejects a malformed one', async () => {
     assert.match(await downloadTicket(randomShare()), /^[0-9a-f]{64}$/);
-    await assert.rejects(downloadTicket(randomShare().slice(0, 8)), BAD_SHARE);
+    await assert.rejects(downloadTicket(randomShare().slice(0, SHARE_LENGTH - 1)), BAD_SHARE);
+    await assert.rejects(downloadTicket(new Uint8Array(SHARE_LENGTH + 1)), BAD_SHARE);
     // @ts-expect-error -- a non-bytes H must be rejected by the runtime guard
     await assert.rejects(downloadTicket(undefined), BAD_SHARE);
 });

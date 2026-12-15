@@ -1,6 +1,9 @@
 import base64
 from markupsafe import escape
+import pytest
 from flask import url_for
+
+from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH
 
 from unittest import mock
 
@@ -116,6 +119,20 @@ def test_upload_text_note_stores_private_note(client, files_store):
     note_info = files_store.get_by_id(response.get_json()['file_id'])
     assert note_info is not None
     assert note_info['private_note'] == 'Password for the ZIP'
+
+@pytest.mark.parametrize('short_by', [0, 1])
+def test_upload_keeps_the_salt_of_a_whole_envelope_prefix(client, files_store, short_by):
+    """A blob a byte short of its salt is no envelope."""
+    login_user(client, 'testuser', 'password')
+    salt = b'\xab' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC) - short_by)
+
+    response = upload_note(client, files_store,
+                           data={'note_text': base64.b64encode(_ENVELOPE_MAGIC + salt).decode()})
+
+    assert response.status_code == 200
+    share = files_store.get_key_share(response.get_json()['file_id'])
+    assert share['salt'] == (None if short_by else salt.hex())
+
 
 def test_view_text_note_shows_correct_template(client, app, files_store):
     """Test that viewing a text note shows the correct template with text type."""

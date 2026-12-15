@@ -1058,6 +1058,7 @@ _MAX_NAME_BYTES = 0xffff
 ITERATIONS = 600_000
 _SALT_LEN = 16
 _IV_LEN = 12
+_TAG_LEN = 16  # what AES-GCM adds
 _H_LEN = 32
 # HKDF-SHA256 domain separation labels (docs/true-one-time.md §6.2).
 _HKDF_INFO_ENC = b'enc'
@@ -1075,7 +1076,11 @@ _HKDF_INFO_DZ_SUBMIT = b'submit'
 _HKDF_INFO_DZ_COLLECT_TICKET = b'buzzdrop-collect-ticket'
 _DZ_SECRET_LEN = 32
 # wS / wK on the wire: iv(12) ‖ AES-GCM ct (32-byte key + 16-byte tag).
-_WRAPPED_KEY_LEN = _IV_LEN + _DZ_SECRET_LEN + 16
+_WRAPPED_KEY_LEN = _IV_LEN + _DZ_SECRET_LEN + _TAG_LEN
+# The shortest BKD1 submission: an envelope with nothing in it.
+_MIN_SUBMISSION_LEN = len(MAGIC_BKD1) + _IV_LEN + _TAG_LEN
+# An upload goes out in chunks of this many bytes, to draw its progress bar.
+UPLOAD_CHUNK_SIZE = 64 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -1643,11 +1648,10 @@ def upload(server: str, token: str, filename: str, encrypted: bytes,
         prepared.headers['Content-Length'] = str(total)
 
         def _streaming_body():
-            chunk_size = 65536  # 64 KB
             sent = 0
             _render_progress(0, total, "Uploading")
             while sent < total:
-                chunk = raw_body[sent:sent + chunk_size]
+                chunk = raw_body[sent:sent + UPLOAD_CHUNK_SIZE]
                 sent += len(chunk)
                 _render_progress(sent, total, "Uploading")
                 yield chunk
@@ -1749,7 +1753,7 @@ def decrypt_dropzone_submission(blob: bytes, k: bytes
     AESGCM, _PBKDF2HMAC, _HKDF, _hashes = _crypto_imports()
 
     offset = len(MAGIC_BKD1)
-    if (len(blob) < offset + _IV_LEN + 16
+    if (len(blob) < _MIN_SUBMISSION_LEN
             or blob[:offset] != MAGIC_BKD1):
         raise ValueError('Unsupported share format')
     iv = blob[offset:offset + _IV_LEN]

@@ -10,7 +10,7 @@
 <section id="toasts" class="toast-region" aria-label="{{ _('Notifications') }}">
     {% for category, message in messages %}
     {% set is_success = category == 'success' %}
-    <div class="toast {{ 'toast-success' if is_success else 'toast-error' }}" role="{{ 'status' if is_success else 'alert' }}" data-toast data-toast-timeout="{{ 6000 if is_success else 10000 }}">
+    <div class="toast {{ 'toast-success' if is_success else 'toast-error' }}" role="{{ 'status' if is_success else 'alert' }}" data-toast data-toast-timeout="{{ success_toast_ms if is_success else error_toast_ms }}">
         {% if is_success %}
         <svg class="mt-0.5 h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.707-9.293a1 1 0 0 0-1.414-1.414L9 10.586 7.707 9.293a1 1 0 0 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z" clip-rule="evenodd"/>
