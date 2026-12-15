@@ -67,7 +67,7 @@ From [Which page-script logic is extracted into pure, unit-tested modules?](http
 | `features/list-table/rows.js` | `getTablePage`, `buildTableUrl`, `parseSort`, `compareRows(sort, lang)` | Paging, search and status filter; sort by name, status or address, or by instant; rows without the value last |
 | `features/shared-files/shared-files.js` | `rowSearchText(searchBase, file, label)` | Null IP |
 | `features/dropzone-list/dropzone-list.js` | `zoneState(zone)` | One case per state |
-| `lib/format.js` | `relativeTime`, `fullTime`, `clockTime` (#289), `showTime` (#506), with the number helpers | Relative-time rounding and calendar days in the viewer's zone, per language |
+| `lib/format.js` | `relativeTime`, `fullTime`, `clockTime` (#289), `showTime` (#506), `localInstant`, with the number helpers | Relative-time rounding and calendar days in the viewer's zone, per language |
 
 The fragment scrub lives in `takeFragmentPassword(window)`, so every page that reads a one-click password scrubs it the same way (#251 reversed the earlier "an effect, so it stays in each page"). The strength-meter mapping stays in `features/password-gate/` and is DOM-tested through the index page, since `assessPassword` is already unit-tested. Tests live at `tests/js/<name>.test.js`.
 
@@ -80,7 +80,7 @@ From [How are DOM fixtures rendered from the real Jinja templates?](https://gith
 - **Determinism:** fixed users, seed IDs, timestamps and session CSRF token; expiry dates far in the past or future, so nothing rendered depends on the current time (no `freezegun` needed). The drop list's relative times are computed in the browser from the page's injected clock (`IndexDeps.now`), which the index driver fixes at its `NOW`. The developer's `.env` is ignored. The generator fails if two renders differ. Only values that can't be controlled at the source are rewritten afterwards (e.g. `sha384-…` → `sha384-FIXTURE`).
 - **Stripped:** `<script src>` tags and the import map, which was added by [#166](https://github.com/buzzdrop/buzzdrop/issues/166) (tests import or `init()` the module themselves; `test_sri_in_templates.py` keeps covering script references). **Kept:** the JSON config blocks (`allowed-extensions-json`, `upload-endpoints-json`, `view-config-json`).
 - **States** (fixture names in brackets):
-  - `index`: anonymous (`anonymous`); logged-in with no files (`empty`); logged-in with files in each status: active, downloaded, expired, with a memo, shared with them, and one dropzone awaiting its submission (`files`; the dropzone since #320); admin (`admin`); user with `configured_notification_email` (`notification-email`)
+  - `index` (signed in only; a visitor is redirected to sign in): no files (`empty`); files in each status: active, downloaded, expired, with a memo, shared with them, and one dropzone awaiting its submission (`files`; the dropzone since #320); admin (`admin`); user with `configured_notification_email` (`notification-email`)
   - `view`: file, text
   - `confirm_download`: file, text
   - `success`: file, text

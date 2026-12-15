@@ -62,7 +62,6 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
             sendBtn.setAttribute('aria-label', label);
         },
     });
-    if (!composer) throw new Error('Expected the composer in the page');
 
     // Copy has nothing to copy until there is a password; the template
     // renders it disabled.
@@ -72,7 +71,6 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         lang: root.documentElement.lang,
         onChange: (password) => { copyPasswordBtn.disabled = !password; },
     });
-    if (!passwordGate) throw new Error('Expected the password field in the page');
     const copyFeedback = {
         status: required(root, '#password-copy-status', 'p'),
         label: required(copyPasswordBtn, '#copy-password-label', 'span'),

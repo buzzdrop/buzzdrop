@@ -30,7 +30,7 @@ A page script shows and hides with the `hidden` attribute, not the `.hidden` cla
 
 1. Reused by several pages, or a slice of behaviour with its own state and markup, such as a list or a form → a feature, exposed through its `index.js`, even when one page uses it (`features/dropzone-form`).
 2. Pure logic with no page knowledge → `lib/`. So does a small helper that a feature and a page both need, since a feature can't import another: it takes its elements as arguments (`lib/password-toggle.js`).
-3. One template's own layout, or a part of it that mostly composes features (which a feature can't do) → a module beside `<name>-page.js`, which then only calls it (`pages/index/page-mode.js`, `pages/index/send-drop.js`).
+3. One template's own layout, or a part of it that mostly composes features (which a feature can't do) → a module beside `<name>-page.js`, which then only calls it (`pages/index/page-mode.js`, `pages/index/send-drop.js`). Such a module may keep a part of itself in a file of its own, which only it imports (`pages/index/send-settings.js`).
 4. A new template → `pages/<name>/` with `<name>-page.js` and `entry.js`, loaded by `{{ url_for('static', filename='js/pages/<name>/entry.js') }}` with its `sri_hash`.
 
 The browser seams stay `fetch`/`XMLHttpRequest` and `crypto` (the `ShareCrypto` interface of `lib/crypto.js`), injected through each page's `deps`. Tests swap them for `tests/js/support/protocol-fake.js` and `tests/js/support/stub-crypto.js`; `docs/frontend-test-strategy.md` is the spec for those tests.

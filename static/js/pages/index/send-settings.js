@@ -1,18 +1,7 @@
 // The send settings under the composer: expiry, memo and open notifications.
 
-import { timeZoneName } from '../../lib/format.js';
+import { localInstant, timeZoneName } from '../../lib/format.js';
 import { required } from '../../lib/required.js';
-
-/**
- * The expiry field's wall-clock time, in the viewer's zone, as the exact
- * moment the server stores (#250); empty when there is none.
- * @param {string} localValue - a `datetime-local` value, e.g. '2099-01-31T12:00'
- * @returns {string}
- */
-function expiryInstant(localValue) {
-    const moment = new Date(localValue);
-    return localValue && !Number.isNaN(moment.getTime()) ? moment.toISOString() : '';
-}
 
 /**
  * @param {Document} root
@@ -40,7 +29,7 @@ export function initSendSettings(root, strings) {
 
     return {
         read: () => ({
-            expiry: expiryInstant(expiry.value),
+            expiry: localInstant(expiry.value) ?? '',
             privateNote: memo.value.trim(),
             notifyOnOpen: notify.checked,
             notificationEmail: /** @type {HTMLInputElement | null} */ (

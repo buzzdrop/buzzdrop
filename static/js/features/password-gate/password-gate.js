@@ -48,23 +48,13 @@ const LEVEL = {
  */
 
 /**
- * Wire up the password field, or return null where the page has none.
+ * Wire up the password field.
  * @param {Document} root
- * @param {PasswordGateOptions} options
- * @returns {PasswordGate | null}
- */
-export function initPasswordGate(root, options) {
-    const input = /** @type {HTMLInputElement | null} */ (root.getElementById(options.idPrefix ? `${options.idPrefix}password` : 'shared-password'));
-    return input && wire(root, input, options);
-}
-
-/**
- * @param {Document} root
- * @param {HTMLInputElement} input
  * @param {PasswordGateOptions} options
  * @returns {PasswordGate}
  */
-function wire(root, input, { strings, lang, onChange, idPrefix = '' }) {
+export function initPasswordGate(root, { strings, lang, onChange, idPrefix = '' }) {
+    const input = required(root, idPrefix ? `#${idPrefix}password` : '#shared-password', 'input');
     const levels = strings.section('levels');
     const messages = strings.section('messages');
     const generateBtn = required(root, `#${idPrefix}generate-password-btn`, 'button');

@@ -66,8 +66,6 @@ export function initIndex(root, deps) {
     takeFragmentPassword(requiredWindow(root));
 
     const views = initPageMode(root);
-    // Signed out, the template renders none of the page's parts.
-    if (!views) return;
 
     const pageStrings = readStrings(required(root, '#page-strings-json', 'script'));
     const { lang } = root.documentElement;
@@ -83,7 +81,6 @@ export function initIndex(root, deps) {
     const dropzoneGate = initPasswordGate(root, {
         strings: pageStrings.section('password-gate'), lang, idPrefix: 'dz-',
     });
-    if (!dropzoneGate) throw new Error('Expected the dropzone password field in the page');
     const dropzoneStrings = pageStrings.section('dropzones');
     /** @type {DropzonesData} */
     const { zones, endpoints } = JSON.parse(required(root, '#dropzones-json', 'script').text);
