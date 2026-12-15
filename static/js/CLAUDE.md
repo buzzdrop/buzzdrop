@@ -29,7 +29,7 @@ A page script shows and hides with the `hidden` attribute, not the `.hidden` cla
 ## Where a new module goes
 
 1. Reused by several pages, or a slice of behaviour with its own state and markup → a feature, exposed through its `index.js`.
-2. Pure logic with no page knowledge → `lib/`.
+2. Pure logic with no page knowledge → `lib/`. So does a small helper that a feature and a page both need, since a feature can't import another: it takes its elements as arguments (`lib/password-toggle.js`).
 3. Used by one page only → that page's folder.
 4. A new template → `pages/<name>/` with `<name>-page.js` and `entry.js`, loaded by `{{ url_for('static', filename='js/pages/<name>/entry.js') }}` with its `sri_hash`.
 

@@ -16,12 +16,13 @@
  * Wire up the button.
  * @param {PasswordToggleOptions} options
  * @returns {{ setVisible: (visible: boolean) => void }} for a reveal that
- *   isn't the button's, such as a generated password
+ *   isn't the button's, such as a generated password; it stays until Hide,
+ *   whatever hideAfterMs says
  */
 export function initPasswordToggle({ input, button, label, strings, hideAfterMs }) {
     /**
-     * A reveal's auto-hide; a manual Hide cancels it, so it can't cut a later
-     * reveal short.
+     * A reveal's auto-hide; every later change of visibility cancels it, so it
+     * can't cut a later reveal short.
      * @type {ReturnType<typeof setTimeout> | undefined}
      */
     let hideTimer;
@@ -33,13 +34,13 @@ export function initPasswordToggle({ input, button, label, strings, hideAfterMs 
      * @param {boolean} visible
      */
     function setVisible(visible) {
+        clearTimeout(hideTimer);
         input.type = visible ? 'text' : 'password';
         label.textContent = strings.text(visible ? 'hide' : 'show');
         button.setAttribute('aria-pressed', String(visible));
     }
 
     button.addEventListener('click', () => {
-        clearTimeout(hideTimer);
         const visible = input.type === 'password';
         setVisible(visible);
         if (visible && hideAfterMs !== undefined) hideTimer = setTimeout(() => setVisible(false), hideAfterMs);
