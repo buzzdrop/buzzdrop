@@ -5,6 +5,7 @@
 
 import { formatNumber } from '../../lib/format.js';
 import { assessPassword, generatePassphrase } from '../../lib/passphrase.js';
+import { initPasswordToggle } from '../../lib/password-toggle.js';
 import { required } from '../../lib/required.js';
 
 /**
@@ -102,17 +103,9 @@ function wire(root, input, { strings, lang, onChange, idPrefix = '' }) {
         strengthText.textContent = message(result);
     }
 
-    /**
-     * Mask or reveal the password. The toggle keeps one name, "Show
-     * password", and says whether it is on with aria-pressed (#326); only
-     * its visible label flips between Show and Hide.
-     * @param {boolean} visible
-     */
-    function setVisible(visible) {
-        input.type = visible ? 'text' : 'password';
-        required(toggleBtn, `#${idPrefix}toggle-password-label`, 'span').textContent = strings.text(visible ? 'hide' : 'show');
-        toggleBtn.setAttribute('aria-pressed', String(visible));
-    }
+    const toggle = initPasswordToggle({
+        input, button: toggleBtn, label: required(toggleBtn, `#${idPrefix}toggle-password-label`, 'span'), strings,
+    });
 
     /** Show/Hide, and whatever the page wires to onChange, have nothing to act on until there is a password. */
     function changed() {
@@ -127,13 +120,11 @@ function wire(root, input, { strings, lang, onChange, idPrefix = '' }) {
         refusal.textContent = '';
     });
 
-    toggleBtn.addEventListener('click', () => setVisible(input.type === 'password'));
-
     generateBtn.addEventListener('click', () => {
         input.value = generatePassphrase();
         // Show the phrase so the sender can read it back on another channel;
         // the success page reveals it again via the URL fragment.
-        setVisible(true);
+        toggle.setVisible(true);
         refusal.textContent = '';
         updateStrength();
         changed();
