@@ -133,11 +133,19 @@ def test_first_run_setup_labels_the_token_with_this_machine(
     assert _token_labels(app) == ['buzz CLI on work-laptop']
 
 
-def test_a_long_hostname_is_cut_to_the_label_limit(app, run_setup, monkeypatch):
-    monkeypatch.setattr(buzz.socket, 'gethostname', lambda: 'h' * 200)
+@pytest.mark.parametrize('hostname_length', [52, 53])
+def test_a_long_hostname_is_cut_to_the_label_limit(app, run_setup, monkeypatch, hostname_length):
+    """'buzz CLI on ' is 12 characters, so 52 more fill the 64."""
+    monkeypatch.setattr(buzz.socket, 'gethostname', lambda: 'h' * hostname_length)
     run_setup('testuser', 'password')
 
-    assert _token_labels(app) == [('buzz CLI on ' + 'h' * 200)[:buzz.TOKEN_LABEL_MAX_LENGTH]]
+    assert _token_labels(app) == ['buzz CLI on ' + 'h' * 52]
+
+
+def test_a_typed_label_of_the_maximum_length_is_kept(app, run_setup):
+    run_setup('testuser', 'password', label='x' * 64)
+
+    assert _token_labels(app) == ['x' * 64]
 
 
 def test_first_run_setup_takes_the_label_typed_at_its_prompt(app, run_setup):
@@ -152,7 +160,7 @@ def test_a_label_over_the_limit_stops_setup_before_logging_in(
         def Session(self):
             raise AssertionError('setup reached the server')
 
-    too_long = 'x' * (buzz.TOKEN_LABEL_MAX_LENGTH + 1)
+    too_long = 'x' * 65
     with pytest.raises(SystemExit):
         run_setup('testuser', 'password', transport=Offline(app), label=too_long)
 

@@ -101,8 +101,9 @@ def test_encrypt_produces_v3_envelope():
 @requires_cryptography
 def test_encrypt_rejects_bad_h_length():
     buzz = import_buzz()
-    with pytest.raises(ValueError):
-        buzz.encrypt_file(b'data', 'pw', h=b'too-short')
+    for length in (31, 33):  # H is 32 bytes; the round trip below uses 32
+        with pytest.raises(ValueError, match='must be 32 bytes'):
+            buzz.encrypt_file(b'data', 'pw', h=b'h' * length)
 
 
 @requires_cryptography
@@ -149,8 +150,104 @@ def test_decrypt_requires_server_share():
     buzz = import_buzz()
     with pytest.raises(ValueError):
         buzz.decrypt_file(V3_FIXTURE, FIXTURE_PASSWORD, h=None)
-    with pytest.raises(ValueError):
-        buzz.decrypt_file(V3_FIXTURE, FIXTURE_PASSWORD, h=b'short')
+    for length in (31, 33):
+        with pytest.raises(ValueError, match='32-byte server share'):
+            buzz.decrypt_file(V3_FIXTURE, FIXTURE_PASSWORD, h=b'h' * length)
+
+
+@requires_cryptography
+@pytest.mark.parametrize('length, kept', [(0xffff, 0xffff), (0x10000, 0xffff)])
+def test_encrypt_cuts_the_name_at_what_its_length_field_holds(length, kept):
+    """The name's length is two bytes, so 65535 bytes is the longest."""
+    buzz = import_buzz()
+    h = os.urandom(32)
+    blob, _v, _rh = buzz.encrypt_file(b'data', 'pw', h, name='n' * length)
+
+    data, _receipt, name = buzz.decrypt_file(blob, 'pw', h)
+    assert name == 'n' * kept
+    assert data == b'data'
+
+
+# The shortest plaintexts: header(8) + receipt(32) + name length(2) + name.
+NO_NAME = b'BKP-FIL2' + b'r' * 32 + b'\x00\x00'
+TWO_LETTER_NAME = b'BKP-FIL2' + b'r' * 32 + b'\x00\x02ab'
+
+
+def _drop_of(buzz, plaintext):
+    """decrypt_file() on a drop holding exactly ``plaintext``."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    h, salt, iv = b'h' * 32, b's' * 16, b'i' * 12
+    kp, _v = buzz.derive_key_release_keys('pw', salt)
+    key = buzz._derive_file_key(kp, h, salt)
+    return buzz.decrypt_file(
+        b'BKV3' + salt + iv + AESGCM(key).encrypt(iv, plaintext, None), 'pw', h)
+
+
+def _submission_of(buzz, plaintext):
+    """decrypt_dropzone_submission() on one holding exactly ``plaintext``."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    key, iv = b'k' * 32, b'i' * 12
+    return buzz.decrypt_dropzone_submission(
+        b'BKD1' + iv + AESGCM(key).encrypt(iv, plaintext, None), key)
+
+
+@requires_cryptography
+@pytest.mark.parametrize('opened', [_drop_of, _submission_of])
+@pytest.mark.parametrize('plaintext, name', [(NO_NAME, ''), (TWO_LETTER_NAME, 'ab')])
+def test_decrypt_takes_a_plaintext_that_ends_with_its_head(opened, plaintext, name):
+    assert opened(import_buzz(), plaintext) == (b'', b'r' * 32, name)
+
+
+@requires_cryptography
+@pytest.mark.parametrize('opened', [_drop_of, _submission_of])
+@pytest.mark.parametrize('plaintext', [NO_NAME[:-1], TWO_LETTER_NAME[:-1]])
+def test_decrypt_refuses_a_plaintext_a_byte_short_of_its_head(opened, plaintext):
+    with pytest.raises(ValueError, match='corrupted data'):
+        opened(import_buzz(), plaintext)
+
+
+@requires_cryptography
+def test_decrypt_submission_needs_room_for_the_iv_and_tag():
+    """BKD1(4) + iv(12) + tag(16): 32 bytes is an envelope, 31 is not."""
+    from cryptography.exceptions import InvalidTag
+    buzz = import_buzz()
+    blob = b'BKD1' + b'\x00' * 28
+    with pytest.raises(InvalidTag):
+        buzz.decrypt_dropzone_submission(blob, b'k' * 32)
+    with pytest.raises(ValueError, match='Unsupported share format'):
+        buzz.decrypt_dropzone_submission(blob[:-1], b'k' * 32)
+
+
+@requires_cryptography
+def test_unwrap_takes_a_wrapped_key_of_exactly_60_bytes():
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    buzz = import_buzz()
+    key, iv, secret = b'k' * 32, b'i' * 12, b's' * 32
+    wrapped = iv + AESGCM(key).encrypt(iv, secret, None)
+    assert len(wrapped) == 60
+    assert buzz._unwrap_dropzone_key(key, wrapped) == secret
+    for wrong in (wrapped[:-1], wrapped + b'x'):
+        with pytest.raises(ValueError, match='Invalid wrapped key'):
+            buzz._unwrap_dropzone_key(key, wrong)
+
+
+@pytest.mark.parametrize('size, text', [
+    (0, '0.0 B'),
+    (1023, '1023.0 B'),
+    (1024, '1.0 KB'),
+    (1024 ** 2, '1.0 MB'),
+    (1024 ** 3, '1.0 GB'),
+    (1024 ** 4, '1.0 TB'),
+])
+def test_format_size_changes_unit_at_1024(size, text):
+    assert import_buzz()._format_size(size) == text
+
+
+@pytest.mark.parametrize('done, total, percent', [(0, 0, '100.0%'), (0, 1, '  0.0%'), (1, 1, '100.0%')])
+def test_progress_of_an_empty_body_is_complete(capsys, done, total, percent):
+    import_buzz()._render_progress(done, total)
+
+    assert percent in capsys.readouterr().out
 
 
 @requires_cryptography
