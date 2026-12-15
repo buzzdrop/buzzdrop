@@ -50,8 +50,8 @@ NOTE_BYTES = b'BKV3 dummy note ciphertext'
 PAST_EXPIRY = '2000-01-01T00:00:00.000Z'
 MISSING_ID = '00000000-0000-4000-8000-00000000dead'
 
-# What the browser sends: index-page.js sets both on begin and on the
-# upload XHR; view-page.js sets X-Requested-With on /release only.
+# What the browser sends: features/share-protocol sets both on begin and on the
+# upload XHR, and X-Requested-With on /release only.
 XHR = {'X-Requested-With': 'XMLHttpRequest'}
 SESSION_XHR = {**XHR, 'X-CSRF-Token': CSRF_TOKEN}
 JSON_XHR = {**XHR, 'Content-Type': 'application/json'}

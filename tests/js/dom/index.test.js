@@ -25,6 +25,13 @@ const copyLinkButton = (name) => shareRow(name).getByRole('button', { name: `Cop
 const queryCopyLinkButton = (name) => shareRow(name).queryByRole('button', { name: `Copy link for ${name}` });
 
 describe('index page', () => {
+    it('scrubs a password left in the address by a redirect, without a history entry', () => {
+        const upload = openUploadPage({ path: '/drops/new#correct%20horse' });
+
+        expect(new URL(upload.url()).hash).toBe('');
+        expect(upload.historyLength()).toBe(1);
+    });
+
     describe('send / collect switch', () => {
         const sendTab = () => screen.getByRole('tab', { name: 'Send' });
         const collectTab = () => screen.getByRole('tab', { name: 'Collect' });

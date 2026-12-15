@@ -1,35 +1,26 @@
-// --- Index page logic ---
-// The composer (file/note tabs, dropzone, upload), the new-dropzone form, and
-// the drop and dropzone lists, each in a list table. The password gate, the
-// upload protocol, the Copy buttons and the lists come from their features; this page composes them. The page loads for anonymous
-// visitors too, who get neither part, so lookups into those parts keep their
-// null checks.
+// --- Index page ---
+// The signed-in page: sending a drop, the new-dropzone form, and the drop and
+// dropzone lists, each in a list table. This page only composes them: the
+// slices are features, and the two parts only this template has, the
+// Send/Collect switch and the New drop view, are page-mode.js and
+// send-drop.js beside it.
 
 import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
-import { initComposer } from '../../features/composer/index.js';
 import { confirmBeforeSubmit, confirmDialog } from '../../features/confirm-dialog/index.js';
 import { csrfToken } from '../../features/csrf/index.js';
-import { initPasswordGate } from '../../features/password-gate/index.js';
-import { createProgressBar } from '../../features/progress-bar/index.js';
-import { createShare } from '../../features/share-protocol/index.js';
-import { initSharedFilesList } from '../../features/shared-files/index.js';
 import { createDropzone, deleteDropzone } from '../../features/dropzone/index.js';
 import { initDropzoneForm } from '../../features/dropzone-form/index.js';
 import { initDropzoneList } from '../../features/dropzone-list/index.js';
 import { initListTable, rowSubject } from '../../features/list-table/index.js';
+import { initPasswordGate } from '../../features/password-gate/index.js';
+import { initSharedFilesList } from '../../features/shared-files/index.js';
 import * as shareCrypto from '../../lib/crypto.js';
 import * as dropzoneCrypto from '../../lib/dropzone-crypto.js';
-import { timeZoneName } from '../../lib/format.js';
-import { buildOneClickLink, takeFragmentPassword } from '../../lib/one-click-link.js';
-import { required, requiredClosest, requiredData, requiredWindow } from '../../lib/required.js';
+import { takeFragmentPassword } from '../../lib/one-click-link.js';
+import { required, requiredWindow } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
 import { initPageMode } from './page-mode.js';
-
-/**
- * @typedef {import('../../features/share-protocol/index.js').Payload} Payload
- * @typedef {import('../../features/share-protocol/index.js').ShareOptions} ShareOptions
- * @typedef {import('../../features/share-protocol/index.js').CreateResult} CreateResult
- */
+import { initSendDrop } from './send-drop.js';
 
 /**
  * @typedef {object} IndexDeps
@@ -39,19 +30,6 @@ import { initPageMode } from './page-mode.js';
  * @property {import('../../features/share-protocol/index.js').CreateDeps['crypto']} crypto
  * @property {Pick<import('../../lib/dropzone-crypto.js').DropzoneCrypto, 'createDropzoneSecrets'>} dropzoneCrypto
  * @property {() => number} now - epoch milliseconds, for the drop list's relative times
-  */
-
-/**
- * The extensions the upload form accepts (`allowed-extensions-json`):
- * lowercase, without the dot.
- * @typedef {string[]} AllowedExtensions
- */
-
-/**
- * The upload endpoints (`upload-endpoints-json`).
- * @typedef {object} UploadEndpoints
- * @property {string} uploadBeginUrl
- * @property {string} uploadUrl
  */
 
 /**
@@ -78,265 +56,26 @@ export function browserDeps() {
 }
 
 /**
- * The expiry field's wall-clock time, in the viewer's zone, as the exact
- * moment the server stores (#250); empty when there is none.
- * @param {string} localValue - a `datetime-local` value, e.g. '2099-01-31T12:00'
- * @returns {string}
- */
-function expiryInstant(localValue) {
-    const moment = new Date(localValue);
-    return localValue && !Number.isNaN(moment.getTime()) ? moment.toISOString() : '';
-}
-
-/**
  * @param {Document} root - the index.html document
  * @param {IndexDeps} deps
  */
 export function initIndex(root, deps) {
-    const window = requiredWindow(root);
-    let uploadInProgress = false;
-
     // The index page never uses URL fragments — a stray one here can only be a
     // password leaked by fragment inheritance across a redirect (e.g. a dead
     // one-click link). Taking it scrubs it from the address bar and history.
-    takeFragmentPassword(window);
+    takeFragmentPassword(requiredWindow(root));
 
-    // --- Send / Collect ---
     const views = initPageMode(root);
+    // Signed out, the template renders none of the page's parts.
+    if (!views) return;
 
-    /**
-     * Parse allowed file extensions from a hidden JSON element injected by the server
-     * @type {AllowedExtensions}
-     */
-    const allowedExtensions = JSON.parse(required(root, '#allowed-extensions-json', 'script').text);
     const pageStrings = readStrings(required(root, '#page-strings-json', 'script'));
-    const clipboardStrings = pageStrings.section('clipboard-feedback');
-    const composerStrings = pageStrings.section('composer');
-    const refusals = composerStrings.section('refusals');
     const { lang } = root.documentElement;
-
-    /**
-     * Upload endpoints injected the same way — a type="application/json" data
-     * island, which CSP does not treat as script.
-     * @type {UploadEndpoints}
-     */
-    const uploadEndpoints = JSON.parse(required(root, '#upload-endpoints-json', 'script').text);
-
-    /**
-     * The action button holds an icon alongside its label, so only the label node is rewritten.
-     * @param {string} label
-     */
-    function setShareAction(label) {
-        const button = root.getElementById('share-action-btn');
-        const labelNode = root.getElementById('share-action-label');
-        if (labelNode) {
-            labelNode.textContent = label;
-        }
-        if (button) {
-            button.setAttribute('aria-label', label);
-        }
-    }
-
-    // --- Composer ---
-    // The file/note tabs, the drop zone with its file chip and the note
-    // panel are a feature (features/composer, markup templates/_composer.html)
-    // shared with the dropzone responder's page; this page adds the password
-    // gate, the send settings and the upload itself. The mode switch only
-    // re-labels the send button here.
-    const composer = initComposer(root, {
-        strings: composerStrings,
-        allowedExtensions,
-        onModeChange: (mode) => setShareAction(composerStrings.text(mode === 'file' ? 'sendFile' : 'sendNote')),
-    });
-
-    /**
-     * Show (or with '', clear) a refusal under the send button, in the
-     * always-present #share-error region. The region stays and only its
-     * text changes, so assistive tech announces every refusal rather than
-     * a one-time reveal. The composer's own refusals live in its regions
-     * (features/composer).
-     * @param {'share-error'} regionId
-     * @param {string} message
-     */
-    function showRefusal(regionId, message) {
-        const region = root.getElementById(regionId);
-        if (region) region.textContent = message;
-    }
-
-    // --- Password Generation & Strength Gate ---
-    // Copy has nothing to copy until there is a password; the template
-    // renders it disabled.
-    const copyPasswordBtn = /** @type {HTMLButtonElement | null} */ (root.getElementById('copy-password-btn'));
-    const passwordGate = initPasswordGate(root, {
-        strings: pageStrings.section('password-gate'),
-        lang,
-        onChange: (password) => { if (copyPasswordBtn) copyPasswordBtn.disabled = !password; },
-    });
-    if (passwordGate && copyPasswordBtn) {
-        const status = required(root, '#password-copy-status', 'p');
-        const label = required(copyPasswordBtn, '#copy-password-label', 'span');
-        copyPasswordBtn.addEventListener('click', () =>
-            copyWithFeedback(copyPasswordBtn, passwordGate.input.value, {
-                status, label, strings: clipboardStrings, subject: 'password',
-            }));
-    }
-
-    /**
-     * The password every upload uses, through the gate: null, with the
-     * refusal shown, when it is missing or weak.
-     * @returns {string | null}
-     */
-    const acceptedPassword = () => {
-        if (!passwordGate) return null;
-        const password = passwordGate.input.value;
-        return passwordGate.accept(password) ? password : null;
-    };
-
-    // --- Expiry ---
-    // The field takes a wall-clock time in the viewer's zone, so the hint
-    // names that zone the way their language does (#266).
-    const expiryZone = root.getElementById('expiry-zone');
-    if (expiryZone) {
-        const zone = timeZoneName(lang, new Intl.DateTimeFormat().resolvedOptions().timeZone);
-        expiryZone.textContent = composerStrings.text('expiryZone', { zone });
-        expiryZone.hidden = false;
-    }
-
-    // --- Open notifications ---
-    // The account email (rendered only when there is one) shows while the
-    // box is ticked.
-    const notifyCheckbox = /** @type {HTMLInputElement | null} */ (root.getElementById('notify-on-open'));
-    const notificationEmailField = root.getElementById('notification-email-field');
-    if (notifyCheckbox && notificationEmailField) {
-        notifyCheckbox.addEventListener('change', () => {
-            notificationEmailField.hidden = !notifyCheckbox.checked;
-        });
-    }
-
-    // --- Shared Upload Logic ---
-
     // Read once, reused per request.
     const csrf = csrfToken(root);
-
-    /**
-     * The share options as the composer currently holds them.
-     * @returns {ShareOptions}
-     */
-    function readShareOptions() {
-        return {
-            expiry: expiryInstant(required(root, '#shared-expiry', 'input').value),
-            privateNote: required(root, '#shared-private-note', 'textarea').value.trim(),
-            notifyOnOpen: required(root, '#notify-on-open', 'input').checked,
-            // Rendered only for an account with an email to notify.
-            notificationEmail: /** @type {HTMLInputElement | null} */ (
-                root.getElementById('notification-email'))?.value.trim() ?? '',
-        };
-    }
-
-    /**
-     * Seal the payload and upload it, with the progress bar standing in for
-     * the share button while the upload runs. On success the page leaves for
-     * the success page; otherwise it says why under the button, in the words
-     * for the refusal's reason, and the button comes back.
-     * @param {Payload} payload
-     * @param {string} password - carried to the success page in the URL fragment
-     */
-    async function share(payload, password) {
-        const uploadBtn = required(root, '#share-action-btn', 'button');
-        const progress = createProgressBar(required(root, '#share-progress', 'div'));
-
-        /** @param {number} percent */
-        const showProgress = (percent) => {
-            uploadBtn.disabled = true;
-            uploadBtn.hidden = true;
-            progress.show(percent);
-        };
-
-        uploadInProgress = true;
-        /** @type {CreateResult} */
-        let result;
-        try {
-            result = await createShare(payload, password, readShareOptions(), {
-                fetch: deps.fetch,
-                XMLHttpRequest: deps.XMLHttpRequest,
-                crypto: deps.crypto,
-                urls: { begin: uploadEndpoints.uploadBeginUrl, upload: uploadEndpoints.uploadUrl },
-                csrfToken: csrf,
-                onProgress: showProgress,
-            });
-        } catch {
-            // Sealing itself failed.
-            result = { kind: 'refused', reason: 'send_failed' };
-        }
-
-        if (result.kind === 'created') {
-            // Hand the password to the success page via the URL fragment —
-            // the same in-memory-only channel as one-click links. It is read
-            // once there and scrubbed; nothing is persisted.
-            deps.navigate(buildOneClickLink(`/success/${result.fileId}`, password));
-            return;
-        }
-        showRefusal('share-error', result.kind === 'refused'
-            ? refusals.text(result.reason) : composerStrings.text('unreachable'));
-        uploadInProgress = false;
-        uploadBtn.disabled = false;
-        uploadBtn.hidden = false;
-        progress.hide();
-    }
-
-    // --- Share action ---
-    // The button asks the composer for what to encrypt; a refusal it shows
-    // itself, a missing or weak password the gate reports.
-    const shareActionButton = root.getElementById('share-action-btn');
-    if (shareActionButton && composer) {
-        shareActionButton.addEventListener('click', async () => {
-            if (uploadInProgress) return;
-            // A new attempt: the last one's failure no longer applies.
-            showRefusal('share-error', '');
-            const payload = composer.getPayload();
-            if (!payload) return;
-            const password = acceptedPassword();
-            if (password === null) return;
-
-            if (payload.kind === 'file') {
-                const file = payload.file;
-                await share({ kind: 'file', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, password);
-            } else {
-                await share({ kind: 'text', bytes: new TextEncoder().encode(payload.text) }, password);
-            }
-        });
-    }
-
-    // --- Copy URL to Clipboard Logic ---
-    // Every row shares one status region, so a long list does not become a
-    // page full of live regions. The per-row pill is visual only.
-    /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll('.copy-url')).forEach((button) => {
-        button.addEventListener('click', (e) => {
-            e.preventDefault();
-            // Every .copy-url in the template carries its link in data-url.
-            const url = /** @type {string} */ (button.getAttribute('data-url'));
-            copyWithFeedback(button, url, {
-                status: required(root, '#copy-status', 'p'), strings: clipboardStrings, subject: 'dropLink',
-            });
-        });
-    });
-
-    // Destructive forms carry their question in data-confirm-message and the
-    // confirm button's label in data-confirm-action.
     const ask = confirmDialog(root);
-    /** @type {NodeListOf<HTMLFormElement>} */ (root.querySelectorAll('form[data-confirm-message]')).forEach((form) => {
-        confirmBeforeSubmit(form, ask, () => ({
-            question: requiredData(form, 'confirmMessage'), action: requiredData(form, 'confirmAction'),
-            subject: rowSubject(requiredClosest(form, 'tr', 'tr')),
-        }));
-        // The address holds the list's search, filter and page; the server
-        // comes back to them.
-        form.addEventListener('submit', () => {
-            const url = new URL(form.action);
-            url.search = requiredWindow(root).location.search;
-            form.action = url.href;
-        });
-    });
+
+    initSendDrop(root, deps, { pageStrings, csrfToken: csrf });
 
     // --- Dropzones (ADR-0001) ---
     // The password opens every future submission, so it passes the same gate
@@ -344,31 +83,30 @@ export function initIndex(root, deps) {
     const dropzoneGate = initPasswordGate(root, {
         strings: pageStrings.section('password-gate'), lang, idPrefix: 'dz-',
     });
-    if (dropzoneGate) {
-        const strings = pageStrings.section('dropzones');
-        /** @type {DropzonesData} */
-        const { zones, endpoints } = JSON.parse(required(root, '#dropzones-json', 'script').text);
-        const list = initDropzoneList(root, zones, {
-            now: deps.now,
-            strings,
-            table: initListTable(root, { idPrefix: 'dropzones', param: 'zone', strings }),
-            onCollect: (zone) => deps.navigate(`${endpoints.actionBase}${zone.id}/collect`),
-            confirmDelete: (row) => ask({
-                question: strings.text('confirmDelete'), action: strings.text('deleteZone'), subject: rowSubject(row),
-            }),
-            deleteZone: (zone) => deleteDropzone(`${endpoints.actionBase}${zone.id}/delete`, deps.fetch, csrf),
-            onCount: (count) => views?.setCount('dropzone_list', count),
-        });
-        initDropzoneForm(root, {
-            strings,
-            passwordGate: dropzoneGate,
-            create: (password, options) => createDropzone(
-                endpoints, deps.fetch, deps.dropzoneCrypto, password, { ...options, csrfToken: csrf }),
-            respondBase: endpoints.respondBase,
-            now: deps.now,
-            onCreated: list.add,
-        });
-    }
+    if (!dropzoneGate) throw new Error('Expected the dropzone password field in the page');
+    const dropzoneStrings = pageStrings.section('dropzones');
+    /** @type {DropzonesData} */
+    const { zones, endpoints } = JSON.parse(required(root, '#dropzones-json', 'script').text);
+    const list = initDropzoneList(root, zones, {
+        now: deps.now,
+        strings: dropzoneStrings,
+        table: initListTable(root, { idPrefix: 'dropzones', param: 'zone', strings: dropzoneStrings }),
+        onCollect: (zone) => deps.navigate(`${endpoints.actionBase}${zone.id}/collect`),
+        confirmDelete: (row) => ask({
+            question: dropzoneStrings.text('confirmDelete'), action: dropzoneStrings.text('deleteZone'), subject: rowSubject(row),
+        }),
+        deleteZone: (zone) => deleteDropzone(`${endpoints.actionBase}${zone.id}/delete`, deps.fetch, csrf),
+        onCount: (count) => views.setCount('dropzone_list', count),
+    });
+    initDropzoneForm(root, {
+        strings: dropzoneStrings,
+        passwordGate: dropzoneGate,
+        create: (password, options) => createDropzone(
+            endpoints, deps.fetch, deps.dropzoneCrypto, password, { ...options, csrfToken: csrf }),
+        respondBase: endpoints.respondBase,
+        now: deps.now,
+        onCreated: list.add,
+    });
 
     // --- Drop list ---
     const sharedFilesStrings = pageStrings.section('shared-files');
@@ -379,5 +117,9 @@ export function initIndex(root, deps) {
         createTable: (onPage) => initListTable(root, {
             idPrefix: 'shared-files', param: 'shared', strings: sharedFilesStrings, onPage,
         }),
+        copyLink: (button, link, status) => copyWithFeedback(button, link, {
+            status, strings: pageStrings.section('clipboard-feedback'), subject: 'dropLink',
+        }),
+        confirmBeforeDelete: (form, row, words) => confirmBeforeSubmit(form, ask, () => ({ ...words, subject: rowSubject(row) })),
     });
 }

@@ -58,7 +58,7 @@ From [What shape should the testability refactor of page scripts take?](https://
 
 From [Which page-script logic is extracted into pure, unit-tested modules?](https://github.com/buzzdrop/buzzdrop/issues/167).
 
-**Rule:** extract logic only when it is duplicated across pages, or when it has an edge-case table that a DOM test would handle clumsily. Everything else stays in the page module. This rule also applies to future page logic.
+**Rule:** extract logic only when it is duplicated across pages, or when it has an edge-case table that a DOM test would handle clumsily. Everything else stays in the module whose behaviour it is, a feature's or a page's (`static/js/CLAUDE.md`, *Where a new module goes*). This rule also applies to future page logic.
 
 | Module | Exports | Unit cases |
 |---|---|---|
@@ -172,6 +172,7 @@ From [Which behaviours and journeys must each layer cover?](https://github.com/b
 
 ### DOM (Vitest + happy-dom, against the template fixtures)
 - **Index page (`pages/index/`):**
+  - A password left in the address by a redirect is scrubbed, with no history entry.
   - Tab switching, including arrow/Home/End keys and ARIA state.
   - Strength meter (`role="meter"`): one scenario per level (weak/fair/strong, its `aria-valuetext`, `aria-valuenow` and the bar's fill); empty → hidden; capped at 100 for ≥90 bits. The meter carries the fill as `--strength-fill` for the bar's width; jest-dom's `toHaveStyle` can't check a custom property, so the driver reads it (`strengthBarFill()`).
   - The generate-passphrase button.

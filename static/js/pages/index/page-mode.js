@@ -59,7 +59,7 @@ export function viewHref(href, path) {
  */
 
 /**
- * Wire the switches. Does nothing on a page without them (an anonymous visitor).
+ * Wire the switches. Does nothing on a page without them (nobody signed in).
  * @param {Document} root
  * @returns {PageViews | null}
  */

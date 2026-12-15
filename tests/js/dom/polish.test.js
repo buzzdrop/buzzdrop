@@ -144,6 +144,7 @@ describe('in Polish', () => {
         // The DOM tests run in New York (vitest.config.js).
         expect(sendPanel().getByLabelText('Termin ważności (opcjonalnie)'))
             .toHaveAccessibleDescription('W\u00a0twojej strefie czasowej (czas wschodnioamerykański).');
+        expect(sendPanel().getByText(/twojej strefie czasowej/)).toBeVisible();
     });
 
     it('rates and refuses a password in Polish, with the number in Polish', async () => {
