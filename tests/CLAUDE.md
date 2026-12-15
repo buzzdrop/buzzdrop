@@ -16,6 +16,13 @@ The clocks are pinned away from UTC and Warsaw, so a naive or wrong-zone timesta
 
 Write test times with `timestamps.utcnow()`.
 
+## Boundaries
+
+When behaviour turns on a specific value (a time, a length, a size, a count, a minimum or maximum), test at that value's boundaries, in every tier: the last value on one side and the first on the other, one smallest unit apart. A value well inside or well past the limit doesn't count, since it passes with the limit off by one or missing.
+
+- Auto-hide after 5000 ms: still shown at 4999, hidden at 5000 (`js/dom/success.test.js`).
+- At most 255 characters: 255 accepted, 256 refused. A range needs both ends: for 1 to 10, test 0, 1, 10 and 11.
+
 ## Browser-JS tests (`js/`)
 
 **`docs/frontend-test-strategy.md` is the locked spec.** It covers layers, runners, the page-script refactor, DOM fixtures, the protocol fake, the scenario catalogue, page drivers, accessibility-first queries, E2E and CI. Read it before adding or changing any JS test or test harness.

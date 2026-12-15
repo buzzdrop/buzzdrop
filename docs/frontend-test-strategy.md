@@ -167,6 +167,7 @@ From [Which behaviours and journeys must each layer cover?](https://github.com/b
 - `required.test.js`: the element lookups (§3) return the match, and throw on a missing element, a wrong tag or a windowless document.
 - `strings.test.js` (#286): the page-strings reader throws on an unknown key, a section or plural read as a string, and a placeholder without a value; `%(name)s` fill and `%%`; the plural helper picks the CLDR form with `Intl.PluralRules` (`pl`: 1, 2, 5, 12, 22, 25, and a fraction), falling back to `other`.
 - `format.test.js` (#286, #289): `lib/format.js` numbers and whole percentages per language (`en`, `pl`, `de`), and the drop list's relative, full and clock times.
+- `password-toggle.test.js` (#477): a reveal from code outlasts the auto-hide of an earlier click, which no page combines; the rest of the toggle is DOM-tested through the index and success pages.
 - `js-literals.test.js` (#268, #286): see §7c.
 
 ### DOM (Vitest + happy-dom, against the template fixtures)
@@ -174,7 +175,7 @@ From [Which behaviours and journeys must each layer cover?](https://github.com/b
   - Tab switching, including arrow/Home/End keys and ARIA state.
   - Strength meter (`role="meter"`): one scenario per level (weak/fair/strong, its `aria-valuetext`, `aria-valuenow` and the bar's fill); empty → hidden; capped at 100 for ≥90 bits. The meter carries the fill as `--strength-fill` for the bar's width; jest-dom's `toHaveStyle` can't check a custom property, so the driver reads it (`strengthBarFill()`).
   - The generate-passphrase button.
-  - The password's Show/Hide and Copy: both disabled while the field is empty; Show reveals and Hide masks, through one toggle named "Show password" that is pressed (`aria-pressed`) while the password is shown (#326); a generated passphrase is shown; Copy flashes "Copied!", or "Failed" when the clipboard is blocked or missing, and its status region announces it.
+  - The password's Show/Hide and Copy: both disabled while the field is empty; Show reveals and Hide masks, through one toggle named "Show password" that is pressed (`aria-pressed`) while the password is shown (#326), and it stays shown until Hide; a generated passphrase is shown; Copy flashes "Copied!", or "Failed" when the clipboard is blocked or missing, and its status region announces it.
   - Missing input refused inline, with no dialog and no request: an empty note, a missing password, no file chosen.
   - A refused upload said under the send button (`role="alert"`, the button's description), with no dialog; pressing send clears it, before any upload starts and on a retry that succeeds (#325).
   - Open notifications: an account without an email has the box disabled and is told why; with one, the account email shows once the box is ticked.

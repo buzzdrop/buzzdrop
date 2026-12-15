@@ -29,6 +29,7 @@ const CONVERTED_MODULES = [
     'features/shared-files/shared-files.js',
     'lib/format.js',
     'lib/passphrase.js',
+    'lib/password-toggle.js',
     'lib/strings.js',
     'pages/collect/collect-page.js',
     'pages/confirm-download/confirm-download-page.js',

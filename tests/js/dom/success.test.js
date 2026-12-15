@@ -126,7 +126,12 @@ describe('success page', () => {
         const success = openSuccessPage({ link: 'one-click' });
 
         await success.revealPassword();
-        vi.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(4999);
+
+        expect(passwordField()).toHaveAttribute('type', 'text');
+        expect(passwordToggle()).toHaveAttribute('aria-pressed', 'true');
+
+        vi.advanceTimersByTime(1);
 
         expect(passwordField()).toHaveAttribute('type', 'password');
         expect(passwordToggle()).toHaveAttribute('aria-pressed', 'false');
@@ -136,14 +141,21 @@ describe('success page', () => {
         const success = openSuccessPage({ link: 'one-click' });
 
         await success.revealPassword();
-        vi.advanceTimersByTime(3000);
+        vi.advanceTimersByTime(4999);
         await success.hidePassword();
         await success.revealPassword();
-        // The first reveal's five seconds are up; the second's are not.
-        vi.advanceTimersByTime(3000);
 
+        // The first reveal's five seconds are up.
+        vi.advanceTimersByTime(1);
+        expect(passwordField()).toHaveAttribute('type', 'text');
+
+        // The last moment of the second's, then its end.
+        vi.advanceTimersByTime(4998);
         expect(passwordField()).toHaveAttribute('type', 'text');
         expect(passwordToggle()).toHaveAttribute('aria-pressed', 'true');
+
+        vi.advanceTimersByTime(1);
+        expect(passwordField()).toHaveAttribute('type', 'password');
     });
 
     it('fills the password from a well-formed fragment', () => {

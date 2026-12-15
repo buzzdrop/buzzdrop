@@ -375,6 +375,18 @@ describe('index page', () => {
             expect(passwordToggle()).toHaveTextContent('Show');
         });
 
+        it('a shown password stays shown until it is hidden, unlike on the success page', async () => {
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            const upload = openUploadPage();
+            await upload.enterPassword({ strength: 'strong' });
+
+            await upload.showPassword();
+            vi.advanceTimersByTime(60_000);
+
+            expect(passwordField()).toHaveAttribute('type', 'text');
+            expect(passwordToggle()).toHaveAttribute('aria-pressed', 'true');
+        });
+
         it('a generated passphrase is shown, so the toggle is pressed and offers Hide', async () => {
             const upload = openUploadPage();
 

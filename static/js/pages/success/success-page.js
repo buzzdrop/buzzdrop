@@ -1,15 +1,19 @@
 // --- Success Page Logic ---
 // This file controls the UI for the upload success page:
 // - Copying the share link, the password and the one-click link to clipboard
-// - Toggling password visibility
+// - Showing the password for a few seconds
 // - Auto-filling the password and one-click link from the URL fragment
 // Its words come from the page strings: templates/_success_strings.html, and
 // _clipboard_feedback_strings.html for what its copies announce.
 
 import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
 import { buildOneClickLink, restoreFragmentAfterLanguageSwitch, stashFragmentForLanguageSwitch, takeFragmentPassword } from '../../lib/one-click-link.js';
+import { initPasswordToggle } from '../../lib/password-toggle.js';
 import { required, requiredWindow } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
+
+/** How long Show leaves the password on screen. */
+const REVEAL_MS = 5000;
 
 /**
  * @typedef {Record<string, never>} SuccessDeps
@@ -51,32 +55,9 @@ export function initSuccess(root, deps) {
     /** The one-click link, once the fragment has supplied a password. */
     let oneClickLink = '';
 
-    /**
-     * A reveal's auto-hide; a manual Hide cancels it, so it can't cut a later
-     * reveal short.
-     * @type {ReturnType<typeof setTimeout> | undefined}
-     */
-    let hideTimer;
-
-    /**
-     * Mask or reveal the password. The toggle keeps one name, "Show
-     * password", and says whether it is on with aria-pressed (#326); only
-     * its visible label flips between Show and Hide.
-     * @param {boolean} visible
-     */
-    function setVisible(visible) {
-        pwdInput.type = visible ? 'text' : 'password';
-        toggleLabel.textContent = strings.text(visible ? 'hide' : 'show');
-        toggleBtn.setAttribute('aria-pressed', String(visible));
-    }
-
-    // Toggle password field between 'password' and 'text' for user convenience
-    function togglePasswordVisibility() {
-        clearTimeout(hideTimer);
-        const visible = pwdInput.type === 'password';
-        setVisible(visible);
-        if (visible) hideTimer = setTimeout(() => setVisible(false), 5000);
-    }
+    initPasswordToggle({
+        input: pwdInput, button: toggleBtn, label: toggleLabel, strings, hideAfterMs: REVEAL_MS,
+    });
 
     // Buttons wire up here, not via inline onclick — CSP forbids inline handlers.
     // The share link is copied by selecting its field, which also works over
@@ -91,7 +72,6 @@ export function initSuccess(root, deps) {
         copyWithFeedback(copyPasswordBtn, pwdInput.value, feedback('password')));
     copyOneClickBtn.addEventListener('click', () =>
         copyWithFeedback(copyOneClickBtn, oneClickLink, feedback('oneClickLink')));
-    toggleBtn.addEventListener('click', togglePasswordVisibility);
 
     // Auto-fill the password from the URL fragment (the upload flow navigates
     // here with it). The entry is a module script, so the DOM is already
