@@ -56,6 +56,12 @@ def pytest_addoption(parser):
                      help='fail the run when a test is skipped (CI, #530)')
 
 
+@pytest.hookimpl(trylast=True)
+def pytest_configure(config):
+    if config.getoption('--fail-on-skip') and config.pluginmanager.get_plugin('terminalreporter') is None:
+        raise pytest.UsageError('--fail-on-skip needs the terminal reporter (not -p no:terminal)')
+
+
 def _refused_skips(config):
     """The skipped tests and modules, when --fail-on-skip refuses them."""
     if not config.getoption('--fail-on-skip'):
