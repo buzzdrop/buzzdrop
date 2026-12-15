@@ -64,7 +64,7 @@ RUN pip install --no-cache-dir --require-hashes -r requirements-dev.txt
 COPY tests/ tests/
 COPY cli/ cli/
 COPY docs/how-it-works.md docs/
-COPY .env.example babel.cfg ./
+COPY .env.example babel.cfg cleanup_orphans.py ./
 
 
 # Keeps runtime the default target.

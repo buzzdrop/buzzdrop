@@ -124,7 +124,7 @@ jobs:
             done
           }
           check_top buzzdrop-runtime $RUNTIME
-          check_top buzzdrop-test $RUNTIME .env.example babel.cfg cli docs requirements-dev.txt tests
+          check_top buzzdrop-test $RUNTIME .env.example babel.cfg cleanup_orphans.py cli docs requirements-dev.txt tests
           if ! docs=$(docker run --rm buzzdrop-test ls -A docs); then
             echo '::error::buzzdrop-test: failed to list /app/docs'; exit 1
           fi
