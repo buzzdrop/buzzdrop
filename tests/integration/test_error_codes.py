@@ -278,17 +278,22 @@ def test_drop_statuses_without_a_session(client):
     assert flashed(client) == []
 
 
-def test_drop_statuses_of_50_drops_at_once(client, file_record):
+# The most drops one poll may ask about.
+MOST_STATUSES = 50
+
+
+def test_drop_statuses_of_the_most_drops_at_once(client, file_record):
     login(client)
-    ids = [file_record(f'file-{i}') for i in range(50)]
+    ids = [file_record(f'file-{i}') for i in range(MOST_STATUSES)]
     response = client.get(url_for('user_file_statuses', id=ids))
     assert response.status_code == 200
-    assert len(response.get_json()['files']) == 50
+    assert len(response.get_json()['files']) == MOST_STATUSES
 
 
-def test_drop_statuses_of_51_drops_at_once(client):
+def test_drop_statuses_of_one_drop_too_many(client):
     login(client)
-    response = client.get(url_for('user_file_statuses', id=[f'file-{i}' for i in range(51)]))
+    ids = [f'file-{i}' for i in range(MOST_STATUSES + 1)]
+    response = client.get(url_for('user_file_statuses', id=ids))
     assert response.status_code == 400
     assert response.get_json() == {'error': 'Too many file IDs'}
 

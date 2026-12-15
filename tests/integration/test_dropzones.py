@@ -17,8 +17,9 @@ from datetime import timedelta
 import pytest
 from flask import url_for
 
+from app import _DROPZONE_SALT_LENGTH, _WRAPPED_KEY_HEX_LENGTH
 from auth import get_users
-from conftest import CSRF_TOKEN, TICK, receipt_pair
+from conftest import CSRF_TOKEN, KEY_HEX_LENGTH, TICK, receipt_pair
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -34,6 +35,10 @@ _WK = 'ee' * 60
 _WRONG_V = '22' * 32
 _WRONG_SV = '33' * 32
 RECEIPT, RECEIPT_HASH = receipt_pair()
+# The most characters of a memo the server keeps; the form's field allows no
+# more (test_app.py).
+MEMO_MAX_LENGTH = 200
+
 # A BKD1 envelope: b'BKD1' ‖ iv(12) ‖ ciphertext. The magic is the only
 # thing /dropzone/<id>/submit looks at.
 BLOB = b'BKD1' + b'\x10' * 12 + b'\x99' * 48
@@ -256,17 +261,17 @@ def test_create_dropzone_bearer_exempt_from_csrf(client, app):
 
 
 @pytest.mark.parametrize('field,value', [
-    ('salt', 'a' * 31),           # salt is 32 hex
-    ('salt', 'a' * 33),
+    ('salt', 'a' * (_DROPZONE_SALT_LENGTH - 1)),
+    ('salt', 'a' * (_DROPZONE_SALT_LENGTH + 1)),
     ('salt', 'zz' * 16),
-    ('ws', 'b' * 119),            # wrapped keys are 120 hex
-    ('ws', 'b' * 121),
+    ('ws', 'b' * (_WRAPPED_KEY_HEX_LENGTH - 1)),
+    ('ws', 'b' * (_WRAPPED_KEY_HEX_LENGTH + 1)),
     ('ws', 'zz' * 60),
     ('ws', 'bb' * 32),            # a bare key
-    ('v', 'c' * 63),              # key material is 64 hex
-    ('v', 'c' * 65),
-    ('sv', 'd' * 63),
-    ('sv', 'd' * 65),
+    ('v', 'c' * (KEY_HEX_LENGTH - 1)),
+    ('v', 'c' * (KEY_HEX_LENGTH + 1)),
+    ('sv', 'd' * (KEY_HEX_LENGTH - 1)),
+    ('sv', 'd' * (KEY_HEX_LENGTH + 1)),
     ('sv', None),
 ])
 def test_create_dropzone_rejects_bad_key_material(client, files_store, field, value):
@@ -279,13 +284,13 @@ def test_create_dropzone_rejects_bad_key_material(client, files_store, field, va
     assert files_store.list_dropzones('testuser') == []
 
 
-@pytest.mark.parametrize('length, stored', [(200, 200), (201, 200)])
-def test_create_dropzone_cuts_the_memo_at_200_characters(client, files_store, length, stored):
+@pytest.mark.parametrize('length', [MEMO_MAX_LENGTH, MEMO_MAX_LENGTH + 1])
+def test_create_dropzone_cuts_a_memo_over_the_longest_it_keeps(client, files_store, length):
     login_user(client)
     memo = ('ab' * length)[:length]
     dropzone_id = _create_zone(client, memo=memo)
 
-    assert files_store.get_dropzone(dropzone_id)['memo'] == memo[:stored]
+    assert files_store.get_dropzone(dropzone_id)['memo'] == memo[:MEMO_MAX_LENGTH]
 
 
 @pytest.mark.parametrize('body', [
@@ -606,12 +611,12 @@ def test_submit_expired_zone_is_410(client, files_store, clock):
 @pytest.mark.parametrize('form_overrides', [
     {'type': 'bogus'},
     {'sv': 'zz' * 32},
-    {'sv': 'd' * 63},
-    {'sv': 'd' * 65},
-    {'wk': 'e' * 119},
-    {'wk': 'e' * 121},
-    {'receipt_hash': 'a' * 63},
-    {'receipt_hash': 'a' * 65},
+    {'sv': 'd' * (KEY_HEX_LENGTH - 1)},
+    {'sv': 'd' * (KEY_HEX_LENGTH + 1)},
+    {'wk': 'e' * (_WRAPPED_KEY_HEX_LENGTH - 1)},
+    {'wk': 'e' * (_WRAPPED_KEY_HEX_LENGTH + 1)},
+    {'receipt_hash': 'a' * (KEY_HEX_LENGTH - 1)},
+    {'receipt_hash': 'a' * (KEY_HEX_LENGTH + 1)},
     {'receipt_hash': 'not-hex'},
 ])
 def test_submit_rejects_bad_fields(client, form_overrides):
@@ -829,8 +834,8 @@ def test_release_missing_zone_is_404(client):
 
 @pytest.mark.parametrize('body', [
     {},
-    {'v': 'c' * 63},
-    {'v': 'c' * 65},
+    {'v': 'c' * (KEY_HEX_LENGTH - 1)},
+    {'v': 'c' * (KEY_HEX_LENGTH + 1)},
     {'v': 'zz' * 32},
     {'v': 123},
     {'v': None},
@@ -1023,7 +1028,7 @@ def test_report_needs_a_submission(client):
 @pytest.mark.parametrize('body', [
     {},
     {'success': 'yes', 'receipt': RECEIPT},
-    {'success': True, 'receipt': RECEIPT[:63]},
+    {'success': True, 'receipt': RECEIPT[:-1]},
     {'success': True, 'receipt': RECEIPT + '0'},
     {'success': True},
     ['not', 'a', 'dict'],

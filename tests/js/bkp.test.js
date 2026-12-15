@@ -7,6 +7,8 @@ const CORRUPT = { message: 'Invalid password or corrupted data' };
 
 // 'BKP-FIL2' ‖ receipt (32) ‖ name_len (2): the smallest plaintext.
 const FIXED_LENGTH = 8 + 32 + 2;
+// What the two bytes of name_len can count.
+const LONGEST_NAME = 2 ** 16 - 1;
 
 test('a payload round-trips its data, receipt and name', () => {
     const data = encoder.encode('payload \x00\x01');
@@ -24,11 +26,11 @@ test('a name round-trips on either side of what one length byte holds', () => {
     }
 });
 
-test('a name keeps up to 65535 utf-8 bytes', () => {
+test('a name keeps as many utf-8 bytes as its length field can count', () => {
     const data = encoder.encode('data');
-    for (const length of [0xffff, 0x10000]) {
+    for (const length of [LONGEST_NAME, LONGEST_NAME + 1]) {
         const opened = parsePayload(packPayload(data, 'n'.repeat(length)).plain);
-        assert.equal(opened.name, 'n'.repeat(0xffff));
+        assert.equal(opened.name, 'n'.repeat(LONGEST_NAME));
         assert.deepEqual(opened.data, data);
     }
 });

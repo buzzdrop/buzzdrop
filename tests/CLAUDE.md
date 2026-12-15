@@ -24,6 +24,14 @@ When behaviour turns on a specific value (a time, a length, a size, a count, a m
 - A drop that expires at a given moment: the `clock` fixture (`conftest.py`) stops the app's clock, and `TICK` is its smallest step. The link works at `clock.iso(TICK)` and is gone at `clock.iso()`.
 - At most 255 characters: 255 accepted, 256 refused. A range needs both ends: for 1 to 10, test 0, 1, 10 and 11.
 
+Don't copy the limit into the test as a bare number: a reader can't tell what `65` is, and it goes stale when the limit moves.
+
+- **The code has a constant:** use it, with `+ 1` or `- 1` for the other side (`TOKEN_LABEL_MAX_LENGTH + 1`). Don't give it another name.
+- **The code has a bare number, or a constant it doesn't export:** name the number once in the test (`MEMO_MAX_LENGTH`).
+- **The limit is configuration:** read it from the config, or set one in the test. Never test the value itself, since whoever runs the server chooses it. Test the range `Config.validate()` allows, and a default only when we promise it.
+
+A test built on a constant can't notice the constant changing. Add one test of the value where a change by accident would break a format, weaken security (`MIN_ENTROPY_BITS`) or put two copies out of step (the CLI's label limit and the server's). Tuning, such as how long "Copied!" shows, needs none.
+
 ## Browser-JS tests (`js/`)
 
 **`docs/frontend-test-strategy.md` is the locked spec.** It covers layers, runners, the page-script refactor, DOM fixtures, the protocol fake, the scenario catalogue, page drivers, accessibility-first queries, E2E and CI. Read it before adding or changing any JS test or test harness.

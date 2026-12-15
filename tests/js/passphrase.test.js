@@ -112,8 +112,11 @@ test('typed EFF passphrase gets exact word-count credit', () => {
 
 // The estimate moves in steps of whole characters and character kinds, so
 // these score as near to each limit as a password gets.
-test('weak gives way to fair at 45 bits, and fair to strong at 75', () => {
-    assert.deepEqual([MIN_ENTROPY_BITS, STRONG_ENTROPY_BITS], [45, 75]);
+test('a password needs at least 45 bits: lowering that weakens every drop', () => {
+    assert.equal(MIN_ENTROPY_BITS, 45);
+});
+
+test('weak gives way to fair, and fair to strong, at their limits', () => {
     for (const [password, bits, strength] of /** @type {const} */ ([
         ['qM#xK%w', 44.87, 'weak'],
         ['qmxkwtzbn27', 45.50, 'fair'],
@@ -127,13 +130,16 @@ test('weak gives way to fair at 45 bits, and fair to strong at 75', () => {
     }
 });
 
-test('4 to 12 words count as a passphrase; 3 or 13 are scored by their characters', () => {
+const FEWEST_WORDS = 4;
+const MOST_WORDS = 12;
+
+test('too few or too many words are scored by their characters, not as a passphrase', () => {
     /** @param {number} count */
     const isByWords = (count) => {
         const { bits } = assessPassword(EFF_WORDLIST.slice(0, count).join('-'));
         return Math.abs(bits - count * Math.log2(7776)) < 0.01;
     };
-    assert.deepEqual([3, 4, 12, 13].map(isByWords), [false, true, true, false]);
+    assert.deepEqual([FEWEST_WORDS - 1, FEWEST_WORDS, MOST_WORDS, MOST_WORDS + 1].map(isByWords), [false, true, true, false]);
 });
 
 /** @param {string} password @param {number} pool - how many characters it draws from */

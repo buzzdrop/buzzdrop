@@ -1,5 +1,6 @@
 import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
+import { COPIED_FLASH_MS } from '../support/clipboard.js';
 import { TOKEN, openUsersPage, screen } from '../support/pages/users.js';
 
 const card = () => within(screen.getByRole('region', { name: 'testuser' }));
@@ -132,7 +133,7 @@ describe('users page', () => {
         expect(copy).toHaveTextContent('Copied!');
         expect(clipboardStatus).toHaveTextContent('Token copied to clipboard.');
 
-        vi.advanceTimersByTime(1999);
+        vi.advanceTimersByTime(COPIED_FLASH_MS - 1);
         expect(copy).toHaveTextContent('Copied!');
         expect(clipboardStatus).toHaveTextContent('Token copied to clipboard.');
 

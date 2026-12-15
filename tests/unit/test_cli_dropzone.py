@@ -10,9 +10,11 @@ pytestmark = pytest.mark.skipif(
     importlib.util.find_spec('cryptography') is None,
     reason='cryptography is not installed')
 
-SALT = 'aa' * 16   # 16 bytes
-WK = 'ee' * 60     # iv(12) + key(32) + tag(16)
-WS = 'bb' * 60
+buzz = import_buzz()
+
+SALT = 'aa' * buzz._SALT_LEN
+WK = 'ee' * buzz._WRAPPED_KEY_LEN
+WS = 'bb' * buzz._WRAPPED_KEY_LEN
 
 
 class _Answer:
@@ -32,8 +34,6 @@ class _ReachedTheBlob(Exception):
 
 def _collect(monkeypatch, salt=SALT, wk=WK, ws=WS):
     """Run the command against a server that answers with this key data."""
-    buzz = import_buzz()
-
     def answer(method, server, token, path, **_kwargs):
         if path.endswith('/release'):
             return _Answer({'ws': ws})
@@ -55,12 +55,12 @@ def test_key_data_of_the_right_size_goes_on_to_the_blob(monkeypatch):
 
 
 @pytest.mark.parametrize('field, value, message', [
-    ('salt', 'aa' * 15, 'malformed dropzone data'),
-    ('salt', 'aa' * 17, 'malformed dropzone data'),
-    ('wk', 'ee' * 59, 'malformed dropzone data'),
-    ('wk', 'ee' * 61, 'malformed dropzone data'),
-    ('ws', 'bb' * 59, 'malformed release response'),
-    ('ws', 'bb' * 61, 'malformed release response'),
+    ('salt', 'aa' * (buzz._SALT_LEN - 1), 'malformed dropzone data'),
+    ('salt', 'aa' * (buzz._SALT_LEN + 1), 'malformed dropzone data'),
+    ('wk', 'ee' * (buzz._WRAPPED_KEY_LEN - 1), 'malformed dropzone data'),
+    ('wk', 'ee' * (buzz._WRAPPED_KEY_LEN + 1), 'malformed dropzone data'),
+    ('ws', 'bb' * (buzz._WRAPPED_KEY_LEN - 1), 'malformed release response'),
+    ('ws', 'bb' * (buzz._WRAPPED_KEY_LEN + 1), 'malformed release response'),
 ])
 def test_key_data_a_byte_off_is_refused(monkeypatch, capsys, field, value, message):
     with pytest.raises(SystemExit):

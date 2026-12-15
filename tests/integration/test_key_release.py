@@ -13,11 +13,10 @@ from datetime import timedelta
 import pytest
 from flask import url_for
 
-from conftest import TICK, import_buzz
+from conftest import KEY_HEX_LENGTH, TICK, import_buzz
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
-
 
 def login_user(client, username='testuser', password='password'):
     # /login ignores a POST while a session is active (#404), so switching
@@ -200,11 +199,13 @@ def test_key_release_upload_rejects_partial_handshake(client):
          'csrf_token': csrf},
         {'file': (io.BytesIO(b'b'), 'x.txt'),
          'file_id': 'abc', 'key_verifier': 'not-hex', 'csrf_token': csrf},
-        # Key material is 64 hex characters, no fewer and no more.
+        # Key material of any other length.
         *({'file': (io.BytesIO(b'b'), 'x.txt'), 'file_id': 'abc',
            'key_verifier': 'c' * verifier, 'receipt_hash': 'd' * receipt_hash,
            'csrf_token': csrf}
-          for verifier, receipt_hash in ((63, 64), (65, 64), (64, 63), (64, 65))),
+          for verifier, receipt_hash in (
+              (KEY_HEX_LENGTH - 1, KEY_HEX_LENGTH), (KEY_HEX_LENGTH + 1, KEY_HEX_LENGTH),
+              (KEY_HEX_LENGTH, KEY_HEX_LENGTH - 1), (KEY_HEX_LENGTH, KEY_HEX_LENGTH + 1))),
     ):
         response = client.post(
             url_for('upload_file'),
@@ -432,8 +433,8 @@ def test_release_missing_file_is_404(client):
 
 @pytest.mark.parametrize('body', [
     {},
-    {'v': 'b' * 63},
-    {'v': 'b' * 65},
+    {'v': 'b' * (KEY_HEX_LENGTH - 1)},
+    {'v': 'b' * (KEY_HEX_LENGTH + 1)},
     {'v': 'zz' * 32},
     {'v': 123},
     {'v': None},

@@ -93,7 +93,7 @@ describe('flash toasts', () => {
 
             await toasts.pointAway(LOGGED_IN);
             expect(toasts.countdown(LOGGED_IN).running).toBe(true);
-            toasts.wait(3999 + LEAVE_MS);
+            toasts.wait(SUCCESS_MS - 2000 - 1 + LEAVE_MS);
             expect(shown(LOGGED_IN)).toBeVisible();
 
             toasts.wait(1);

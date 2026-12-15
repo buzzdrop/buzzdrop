@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { settleClipboard } from '../support/clipboard.js';
+import { COPIED_FLASH_MS, settleClipboard } from '../support/clipboard.js';
 import { DEFAULT_MESSAGE, DEFAULT_PASSWORD, openShare, screen } from '../support/pages/view.js';
 
 const WRONG_PASSWORD = 'wrong horse';
@@ -90,7 +90,7 @@ describe('view page', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Text copied to clipboard.');
         expect(await share.clipboardText()).toBe(DEFAULT_MESSAGE);
 
-        vi.advanceTimersByTime(1999);
+        vi.advanceTimersByTime(COPIED_FLASH_MS - 1);
         expect(copy).toHaveTextContent('Copied!');
 
         vi.advanceTimersByTime(1);
@@ -106,9 +106,9 @@ describe('view page', () => {
         const copy = screen.getByRole('button', { name: 'Copy text' });
 
         await share.copyMessage();
-        await vi.advanceTimersByTimeAsync(1999);
+        await vi.advanceTimersByTimeAsync(COPIED_FLASH_MS - 1);
         await share.copyMessage();
-        await vi.advanceTimersByTimeAsync(1999);
+        await vi.advanceTimersByTimeAsync(COPIED_FLASH_MS - 1);
         expect(copy).toHaveTextContent('Copied!');
 
         vi.advanceTimersByTime(1);

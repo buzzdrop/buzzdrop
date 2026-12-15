@@ -3,6 +3,8 @@ import test from 'node:test';
 import { downloadTicket, open, openSalted, receiptHash, seal } from '../../static/js/lib/crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
+/** The server share H, in bytes. */
+const SHARE_LENGTH = 32;
 const encoder = new TextEncoder();
 
 // Deterministic fixtures, byte-identical to tests/unit/test_cli_crypto.py:
@@ -98,11 +100,11 @@ test('receiptHash is the hex SHA-256 of the receipt', async () => {
 test('seal and finish reject a malformed server share', async () => {
     const h = randomShare();
     const { blob } = await seal(encoder.encode('x'), 'pw', h);
-    await assert.rejects(seal(encoder.encode('x'), 'pw', h.slice(0, 31)), BAD_SHARE);
-    await assert.rejects(seal(encoder.encode('x'), 'pw', new Uint8Array(33)), BAD_SHARE);
+    await assert.rejects(seal(encoder.encode('x'), 'pw', h.slice(0, SHARE_LENGTH - 1)), BAD_SHARE);
+    await assert.rejects(seal(encoder.encode('x'), 'pw', new Uint8Array(SHARE_LENGTH + 1)), BAD_SHARE);
     const attempt = await open(blob).unlock('pw');
-    await assert.rejects(attempt.finish(h.slice(0, 31)), BAD_SHARE);
-    await assert.rejects(attempt.finish(new Uint8Array(33)), BAD_SHARE);
+    await assert.rejects(attempt.finish(h.slice(0, SHARE_LENGTH - 1)), BAD_SHARE);
+    await assert.rejects(attempt.finish(new Uint8Array(SHARE_LENGTH + 1)), BAD_SHARE);
     // @ts-expect-error -- a non-bytes H must be rejected by the runtime guard
     await assert.rejects(attempt.finish('not-bytes'), BAD_SHARE);
 });
@@ -185,8 +187,8 @@ test('a salt-only share rejects a missing blob', async () => {
 
 test('downloadTicket accepts a 32-byte server share and rejects a malformed one', async () => {
     assert.match(await downloadTicket(randomShare()), /^[0-9a-f]{64}$/);
-    await assert.rejects(downloadTicket(randomShare().slice(0, 31)), BAD_SHARE);
-    await assert.rejects(downloadTicket(new Uint8Array(33)), BAD_SHARE);
+    await assert.rejects(downloadTicket(randomShare().slice(0, SHARE_LENGTH - 1)), BAD_SHARE);
+    await assert.rejects(downloadTicket(new Uint8Array(SHARE_LENGTH + 1)), BAD_SHARE);
     // @ts-expect-error -- a non-bytes H must be rejected by the runtime guard
     await assert.rejects(downloadTicket(undefined), BAD_SHARE);
 });

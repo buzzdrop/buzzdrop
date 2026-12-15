@@ -6,6 +6,9 @@ from timestamps import now_iso
 import pytest
 
 from conftest import TICK
+from tokens import DEFAULT_TOKEN_EXPIRY_DAYS
+
+DEFAULT_LIFETIME = timedelta(days=DEFAULT_TOKEN_EXPIRY_DAYS)
 
 
 def _historical_legacy_token_hash(raw_token: str) -> str:
@@ -77,12 +80,17 @@ def test_get_api_token_drops_a_token_at_its_expiry(app, db_instance, clock):
         assert get_backend().tokens.all() == []
 
 
-def test_a_token_without_a_given_expiry_lives_30_days(app, db_instance, clock):
+def test_the_default_token_lifetime_is_30_days():
+    """A longer one would leave a lost token working for longer."""
+    assert DEFAULT_TOKEN_EXPIRY_DAYS == 30
+
+
+def test_a_token_without_a_given_expiry_lives_the_default_lifetime(app, db_instance, clock):
     with app.app_context():
         from tokens import generate_api_token, validate_api_token
 
         token = generate_api_token('testuser')
-        clock.advance(timedelta(days=30) - TICK)
+        clock.advance(DEFAULT_LIFETIME - TICK)
         assert validate_api_token(token) == 'testuser'
 
         clock.advance(TICK)
@@ -272,7 +280,7 @@ def test_list_api_tokens_drops_a_token_at_its_expiry(app, db_instance, clock):
 
 
 def test_list_api_tokens_filters_expired_and_legacy_tokens(app, db_instance, clock):
-    """A legacy token, stored with no expiry, lives 30 days from its creation."""
+    """A legacy token, stored with no expiry, lives the default lifetime from its creation."""
     with app.app_context():
         from app import get_backend
         from tokens import list_api_tokens
@@ -281,13 +289,13 @@ def test_list_api_tokens_filters_expired_and_legacy_tokens(app, db_instance, clo
         table.insert({
             'token_hash': 'legacy-active',
             'username': 'testuser',
-            'created_at': clock.iso(-timedelta(days=30) + TICK),
+            'created_at': clock.iso(-DEFAULT_LIFETIME + TICK),
             'last_used_at': None,
         })
         table.insert({
             'token_hash': 'legacy-expired',
             'username': 'testuser',
-            'created_at': clock.iso(-timedelta(days=30)),
+            'created_at': clock.iso(-DEFAULT_LIFETIME),
             'last_used_at': None,
         })
 

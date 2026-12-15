@@ -64,7 +64,7 @@ export async function openRespondPage({
     const fragment = {
         whole: `#s=${secret}`,
         'no-secret': '',
-        'short-secret': `#s=${secret.slice(0, 63)}`,
+        'short-secret': `#s=${secret.slice(0, -1)}`,
         'long-secret': `#s=${secret}0`,
         'wrong-secret': `#s=${'0'.repeat(64)}`,
     }[link];

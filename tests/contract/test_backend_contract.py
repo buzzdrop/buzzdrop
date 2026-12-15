@@ -22,8 +22,10 @@ import pytest
 
 from conftest import TICK
 from db import create_backend
+from db.sqlite_backend import _MAX_VARS_PER_STATEMENT
 
-# How long a release may wait for its download or collection here.
+# How long, in these tests, a share may stay pending and a release may wait
+# for its download or collection.
 WINDOW_SECONDS = 3600
 WINDOW = timedelta(seconds=WINDOW_SECONDS)
 
@@ -535,12 +537,11 @@ def test_attempt_key_release_race_never_exceeds_max(backend):
 
 def test_purge_stale_key_shares(backend, clock):
     """Pending shares older than the TTL are swept; bound shares are not."""
-    ttl = timedelta(seconds=3600)
-    old = clock.iso(-ttl - TICK)
+    old = clock.iso(-WINDOW - TICK)
     backend.files.create_key_share('old-pending', _H, created_at=old)
     # Exactly as old as the TTL is not yet older than it.
     backend.files.create_key_share('fresh-pending', 'cc' * 32,
-                                   created_at=clock.iso(-ttl))
+                                   created_at=clock.iso(-WINDOW))
     # A bound share is not pending even if its row is old.
     backend.files.insert(_file_doc('bound'))
     backend.files.create_key_share('bound', 'dd' * 32, created_at=old)
@@ -548,7 +549,7 @@ def test_purge_stale_key_shares(backend, clock):
     # Malformed created_at counts as stale — fail closed.
     backend.files.create_key_share('broken', 'ee' * 32, created_at='junk')
 
-    removed = backend.files.purge_stale_key_shares(3600)
+    removed = backend.files.purge_stale_key_shares(WINDOW_SECONDS)
     assert removed == 2
     assert backend.files.get_key_share('old-pending') is None
     assert backend.files.get_key_share('broken') is None
@@ -1308,9 +1309,12 @@ def test_token_remove_by_id_and_ids(backend):
     assert backend.tokens.all() == []
 
 
-@pytest.mark.parametrize('count', [500, 501, 1000, 1001])
+@pytest.mark.parametrize('count', [
+    _MAX_VARS_PER_STATEMENT, _MAX_VARS_PER_STATEMENT + 1,
+    2 * _MAX_VARS_PER_STATEMENT, 2 * _MAX_VARS_PER_STATEMENT + 1,
+])
 def test_token_remove_by_ids_around_a_full_statement(backend, count):
-    """SQLite deletes 500 ids per statement; none may fall between two."""
+    """SQLite deletes the ids in batches; none may fall between two."""
     ids = [backend.tokens.insert(_token_doc(token_hash=f'hash-{i}'))
            for i in range(count)]
 

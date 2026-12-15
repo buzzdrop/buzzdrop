@@ -227,6 +227,10 @@ def tokens_store(db_instance):
     return db_instance.tokens
 
 
+# H, V and the receipt hash are 32 bytes each, sent as hex.
+KEY_HEX_LENGTH = 64
+
+
 def receipt_pair():
     """Return (receipt_hex, receipt_hash_hex) for a fresh fake receipt."""
     receipt = secrets.token_bytes(32)

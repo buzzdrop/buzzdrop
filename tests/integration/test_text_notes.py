@@ -118,9 +118,14 @@ def test_upload_text_note_stores_private_note(client, files_store):
     assert note_info is not None
     assert note_info['private_note'] == 'Password for the ZIP'
 
-@pytest.mark.parametrize('salt_length, stored', [(15, None), (16, 'ab' * 16)])
+# The envelope's salt follows its BKV3 magic.
+SALT_BYTES = 16
+
+
+@pytest.mark.parametrize('salt_length, stored', [
+    (SALT_BYTES - 1, None), (SALT_BYTES, 'ab' * SALT_BYTES)])
 def test_upload_keeps_the_salt_of_a_whole_envelope_prefix(client, files_store, salt_length, stored):
-    """The salt is 16 bytes after the BKV3 magic; a byte short is no envelope."""
+    """A blob a byte short of its salt is no envelope."""
     login_user(client, 'testuser', 'password')
     blob = b'BKV3' + b'\xab' * salt_length
 

@@ -6,6 +6,7 @@ import { claimShare, createShare } from '../../../static/js/features/share-proto
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
 import { makeProtocolFake } from '../support/protocol-fake.js';
 
+const SERVER_SHARE_BYTES = 32;
 const PASSWORD = 'abacus-abdomen-abdominal-abide-abiding-ability';
 const CSRF_TOKEN = 'fixture-csrf-token';
 const NO_OPTIONS = { expiry: '', privateNote: '', notifyOnOpen: false, notificationEmail: '' };
@@ -167,7 +168,7 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
         expect(opened.kind === 'opened' && opened.data).toEqual(bytes);
     });
 
-    it.each([31, 33])('a server share of %i bytes, not 32, is a refused handshake', async (length) => {
+    it.each([SERVER_SHARE_BYTES - 1, SERVER_SHARE_BYTES + 1])('a server share of %i bytes is a refused handshake', async (length) => {
         const fake = makeProtocolFake({ csrfToken: CSRF_TOKEN });
         fake.failNext('/upload/begin', { status: 200, body: { file_id: crypto.randomUUID(), h: 'ab'.repeat(length) } });
 

@@ -1,6 +1,6 @@
 import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
-import { settleClipboard } from '../support/clipboard.js';
+import { COPIED_FLASH_MS, FAILED_FLASH_MS, settleClipboard } from '../support/clipboard.js';
 import { PASSWORDS, openUploadPage, screen } from '../support/pages/upload.js';
 
 // Six EFF words score ~77.5 bits (strong); seven score ~90.5, past the 90 bits
@@ -316,7 +316,7 @@ describe('index page', () => {
             expect(copy).toHaveTextContent('Copied!');
             expect(passwordField()).toHaveValue(await upload.clipboardText());
 
-            vi.advanceTimersByTime(1999);
+            vi.advanceTimersByTime(COPIED_FLASH_MS - 1);
             expect(copy).toHaveTextContent('Copied!');
             expect(passwordCopyStatus()).toHaveTextContent('Password copied to clipboard.');
 
@@ -338,7 +338,7 @@ describe('index page', () => {
             expect(passwordCopyStatus())
                 .toHaveTextContent('Your browser blocked clipboard access, so the password was not copied.');
 
-            vi.advanceTimersByTime(3999);
+            vi.advanceTimersByTime(FAILED_FLASH_MS - 1);
             expect(copy).toHaveTextContent('Failed');
 
             vi.advanceTimersByTime(1);
@@ -595,7 +595,7 @@ describe('index page', () => {
             // Where the button is an icon, this is what swaps it.
             expect(copyLinkButton('report.pdf')).toHaveAttribute('data-outcome', 'copied');
 
-            vi.advanceTimersByTime(1999);
+            vi.advanceTimersByTime(COPIED_FLASH_MS - 1);
             expect(shareRow('report.pdf').getByText('Copied!')).toBeVisible();
             expect(copyLinkButton('report.pdf')).toHaveAttribute('data-outcome', 'copied');
 

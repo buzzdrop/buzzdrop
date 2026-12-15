@@ -100,6 +100,10 @@ describe('respond page', () => {
     });
 
     describe('what the composer refuses, with nothing sent', () => {
+        // Six letters, more bytes: the cap counts bytes.
+        const NOTE = 'zażółć';
+        const NOTE_BYTES = new TextEncoder().encode(NOTE).length;
+
         it('no file chosen', async () => {
             const page = await openRespondPage();
 
@@ -132,8 +136,8 @@ describe('respond page', () => {
             await withFile.submitFile('invoice.pdf');
             expect(withFile.requestsSent()).toHaveLength(1);
 
-            const withNote = await openRespondPage({ maxBytes: 10 });
-            await withNote.submitNote('zażółć');
+            const withNote = await openRespondPage({ maxBytes: NOTE_BYTES });
+            await withNote.submitNote(NOTE);
             expect(withNote.requestsSent()).toHaveLength(1);
         });
 
@@ -147,10 +151,9 @@ describe('respond page', () => {
         });
 
         it('a note one byte over the server\'s size cap', async () => {
-            // Six letters, ten bytes: the cap counts bytes.
-            const page = await openRespondPage({ maxBytes: 9 });
+            const page = await openRespondPage({ maxBytes: NOTE_BYTES - 1 });
 
-            await page.submitNote('zażółć');
+            await page.submitNote(NOTE);
 
             expect(screen.getByText('That note is too large for this server.')).toBeVisible();
             expect(page.requestsSent()).toEqual([]);

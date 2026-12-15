@@ -5,6 +5,8 @@ from conftest import import_buzz
 
 requests = pytest.importorskip('requests')
 
+CHUNK = 64 * 1024
+
 
 class _Answer:
     ok = True
@@ -31,8 +33,8 @@ def _chunks_sent(monkeypatch, blob_size):
 
 
 @pytest.mark.parametrize('body_size, chunks', [
-    (65536, [65536]),
-    (65537, [65536, 1]),
+    (CHUNK, [CHUNK]),
+    (CHUNK + 1, [CHUNK, 1]),
 ])
 def test_a_body_one_byte_over_a_chunk_takes_another(monkeypatch, body_size, chunks):
     form = sum(_chunks_sent(monkeypatch, 0))  # the body around the blob

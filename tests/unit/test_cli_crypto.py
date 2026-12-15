@@ -101,7 +101,7 @@ def test_encrypt_produces_v3_envelope():
 @requires_cryptography
 def test_encrypt_rejects_bad_h_length():
     buzz = import_buzz()
-    for length in (31, 33):  # H is 32 bytes; the round trip below uses 32
+    for length in (buzz._H_LEN - 1, buzz._H_LEN + 1):
         with pytest.raises(ValueError, match='must be 32 bytes'):
             buzz.encrypt_file(b'data', 'pw', h=b'h' * length)
 
@@ -150,21 +150,21 @@ def test_decrypt_requires_server_share():
     buzz = import_buzz()
     with pytest.raises(ValueError):
         buzz.decrypt_file(V3_FIXTURE, FIXTURE_PASSWORD, h=None)
-    for length in (31, 33):
+    for length in (buzz._H_LEN - 1, buzz._H_LEN + 1):
         with pytest.raises(ValueError, match='32-byte server share'):
             buzz.decrypt_file(V3_FIXTURE, FIXTURE_PASSWORD, h=b'h' * length)
 
 
 @requires_cryptography
-@pytest.mark.parametrize('length, kept', [(0xffff, 0xffff), (0x10000, 0xffff)])
-def test_encrypt_cuts_the_name_at_what_its_length_field_holds(length, kept):
-    """The name's length is two bytes, so 65535 bytes is the longest."""
+@pytest.mark.parametrize('over', [0, 1])
+def test_encrypt_cuts_the_name_at_what_its_length_field_holds(over):
     buzz = import_buzz()
+    longest = 2 ** (8 * buzz._NAME_LEN_BYTES) - 1
     h = os.urandom(32)
-    blob, _v, _rh = buzz.encrypt_file(b'data', 'pw', h, name='n' * length)
+    blob, _v, _rh = buzz.encrypt_file(b'data', 'pw', h, name='n' * (longest + over))
 
     data, _receipt, name = buzz.decrypt_file(blob, 'pw', h)
-    assert name == 'n' * kept
+    assert name == 'n' * longest
     assert data == b'data'
 
 
@@ -208,10 +208,10 @@ def test_decrypt_refuses_a_plaintext_a_byte_short_of_its_head(opened, plaintext)
 
 @requires_cryptography
 def test_decrypt_submission_needs_room_for_the_iv_and_tag():
-    """BKD1(4) + iv(12) + tag(16): 32 bytes is an envelope, 31 is not."""
     from cryptography.exceptions import InvalidTag
     buzz = import_buzz()
-    blob = b'BKD1' + b'\x00' * 28
+    tag_length = 16
+    blob = b'BKD1' + b'\x00' * (buzz._IV_LEN + tag_length)
     with pytest.raises(InvalidTag):
         buzz.decrypt_dropzone_submission(blob, b'k' * 32)
     with pytest.raises(ValueError, match='Unsupported share format'):
@@ -219,12 +219,13 @@ def test_decrypt_submission_needs_room_for_the_iv_and_tag():
 
 
 @requires_cryptography
-def test_unwrap_takes_a_wrapped_key_of_exactly_60_bytes():
+def test_unwrap_takes_a_wrapped_key_of_exactly_its_size():
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     buzz = import_buzz()
     key, iv, secret = b'k' * 32, b'i' * 12, b's' * 32
     wrapped = iv + AESGCM(key).encrypt(iv, secret, None)
-    assert len(wrapped) == 60
+    # iv(12) + key(32) + tag(16): what the server and the browser use too.
+    assert len(wrapped) == buzz._WRAPPED_KEY_LEN == 60
     assert buzz._unwrap_dropzone_key(key, wrapped) == secret
     for wrong in (wrapped[:-1], wrapped + b'x'):
         with pytest.raises(ValueError, match='Invalid wrapped key'):

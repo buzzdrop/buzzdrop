@@ -10,6 +10,10 @@ import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
 const encoder = new TextEncoder();
 const PASSWORD = 'alamakota123#$';
+// The format's sizes, in bytes.
+const SALT_LENGTH = 16;
+const WRAPPED_LENGTH = 12 + 32 + 16; // iv + key + tag
+const EMPTY_ENVELOPE_LENGTH = 4 + 12 + 16; // 'BKD1' + iv + tag
 const HEX64 = /^[0-9a-f]{64}$/;
 // A wrapped key travels as iv(12) ‖ AES-GCM ct (32B + tag) — 120 hex.
 const HEX120 = /^[0-9a-f]{120}$/;
@@ -92,8 +96,7 @@ test('tampered key material fails the unwrap', async () => {
     await assert.rejects(attempt.finish(secrets.ws, badWk, sealed.blob));
     await assert.rejects(attempt.finish(badWs, sealed.wk, sealed.blob));
     // a wrapped key of the wrong length is refused before any decrypt
-    // (60 bytes: iv, key and tag)
-    for (const length of [59, 61]) {
+    for (const length of [WRAPPED_LENGTH - 1, WRAPPED_LENGTH + 1]) {
         await assert.rejects(
             attempt.finish(secrets.ws, 'aa'.repeat(length), sealed.blob), /Invalid wrapped key/);
     }
@@ -112,13 +115,13 @@ test('a tampered or malformed blob is refused', async () => {
     bkv3[3] = '3'.charCodeAt(0); // 'BKD3'
     await assert.rejects(
         attempt.finish(secrets.ws, sealed.wk, bkv3), /Unsupported share format/);
-    // 'BKD1', the iv and the tag are 32 bytes: that many is an envelope,
-    // though one that decrypts to nothing, and one fewer isn't.
+    // An envelope with nothing in it is one still, though it doesn't
+    // decrypt; a byte less isn't.
     await assert.rejects(
-        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, 31)),
+        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, EMPTY_ENVELOPE_LENGTH - 1)),
         /Unsupported share format/);
     await assert.rejects(
-        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, 32)),
+        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, EMPTY_ENVELOPE_LENGTH)),
         { name: 'OperationError' });
     // a non-bytes blob must hit the runtime guard too
     await assert.rejects(attempt.finish(secrets.ws, sealed.wk,
@@ -126,9 +129,9 @@ test('a tampered or malformed blob is refused', async () => {
 });
 
 test('openDropzone takes a 16-byte salt and nothing else', async () => {
-    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(15))),
+    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(SALT_LENGTH - 1))),
         /Unsupported dropzone format/);
-    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(17))),
+    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(SALT_LENGTH + 1))),
         /Unsupported dropzone format/);
     // @ts-expect-error -- a non-bytes salt must hit the runtime guard
     assert.throws(() => openDropzone('aabbccdd'));
