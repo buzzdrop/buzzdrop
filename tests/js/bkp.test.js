@@ -14,19 +14,23 @@ test('a payload round-trips its data, receipt and name', () => {
     assert.deepEqual(parsePayload(plain), { data, receipt, name: 'notes.txt' });
 });
 
-test('a name of 256 bytes or more round-trips', () => {
-    const name = 'n'.repeat(300);
+test('a name round-trips on either side of what one length byte holds', () => {
     const data = encoder.encode('data');
-    const opened = parsePayload(packPayload(data, name).plain);
-    assert.equal(opened.name, name);
-    assert.deepEqual(opened.data, data);
+    for (const length of [255, 256]) {
+        const name = 'n'.repeat(length);
+        const opened = parsePayload(packPayload(data, name).plain);
+        assert.equal(opened.name, name);
+        assert.deepEqual(opened.data, data);
+    }
 });
 
-test('a name past 65535 utf-8 bytes is truncated to 65535', () => {
+test('a name keeps up to 65535 utf-8 bytes', () => {
     const data = encoder.encode('data');
-    const opened = parsePayload(packPayload(data, 'n'.repeat(0x10000 + 5)).plain);
-    assert.equal(opened.name, 'n'.repeat(0xffff));
-    assert.deepEqual(opened.data, data);
+    for (const length of [0xffff, 0x10000]) {
+        const opened = parsePayload(packPayload(data, 'n'.repeat(length)).plain);
+        assert.equal(opened.name, 'n'.repeat(0xffff));
+        assert.deepEqual(opened.data, data);
+    }
 });
 
 test('the smallest plaintext, with no name and no data, parses', () => {

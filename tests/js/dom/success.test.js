@@ -1,5 +1,6 @@
 import { within } from '@testing-library/dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { settleClipboard } from '../support/clipboard.js';
 import { PAGE_PATH, SHARE_LINK, openSuccessPage, screen } from '../support/pages/success.js';
 
 const PAGE_URL = `http://localhost${PAGE_PATH}`;
@@ -21,26 +22,35 @@ describe('success page', () => {
 
         await success.copyShareLink();
 
-        await vi.waitFor(() => expect(copyLinkButton()).toHaveTextContent('Copied!'));
+        expect(copyLinkButton()).toHaveTextContent('Copied!');
         expect(await success.clipboardText()).toBe(SHARE_LINK);
+
+        vi.advanceTimersByTime(1999);
+        expect(copyLinkButton()).toHaveTextContent('Copied!');
         expect(clipboardStatus()).toHaveTextContent('Link copied to clipboard.');
 
-        vi.advanceTimersByTime(2000);
-
+        vi.advanceTimersByTime(1);
         expect(copyLinkButton()).toHaveTextContent('Copy');
         expect(clipboardStatus()).toBeEmptyDOMElement();
     });
 
-    it('a second Copy mid-flash still restores the original label', async () => {
+    it('a second Copy mid-flash starts the two seconds again, then restores the original label', async () => {
         const success = openSuccessPage();
 
         await success.copyShareLink();
-        await vi.waitFor(() => expect(copyLinkButton()).toHaveTextContent('Copied!'));
-        vi.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1999);
         await success.copyShareLink();
-        await vi.waitFor(() => expect(clipboardStatus()).toHaveTextContent('Link copied to clipboard.'));
-        vi.advanceTimersByTime(2000);
 
+        // The first flash's two seconds are up.
+        vi.advanceTimersByTime(1);
+        expect(copyLinkButton()).toHaveTextContent('Copied!');
+        expect(clipboardStatus()).toHaveTextContent('Link copied to clipboard.');
+
+        // The last moment of the second's, then its end.
+        vi.advanceTimersByTime(1998);
+        expect(copyLinkButton()).toHaveTextContent('Copied!');
+
+        vi.advanceTimersByTime(1);
         expect(copyLinkButton()).toHaveTextContent('Copy');
     });
 
@@ -59,14 +69,17 @@ describe('success page', () => {
 
         await success.copyPassword();
 
-        await vi.waitFor(() => expect(copyPasswordButton()).toHaveTextContent('Copied!'));
+        await settleClipboard();
+        expect(copyPasswordButton()).toHaveTextContent('Copied!');
         expect(await success.clipboardText()).toBe('correct horse');
         expect(clipboardStatus()).toHaveTextContent('Password copied to clipboard.');
         // Copying leaves the password masked on screen.
         expect(passwordField()).toHaveAttribute('type', 'password');
 
-        vi.advanceTimersByTime(2000);
+        vi.advanceTimersByTime(1999);
+        expect(copyPasswordButton()).toHaveTextContent('Copied!');
 
+        vi.advanceTimersByTime(1);
         expect(copyPasswordButton()).toHaveTextContent('Copy');
         expect(clipboardStatus()).toBeEmptyDOMElement();
     });
@@ -76,12 +89,15 @@ describe('success page', () => {
 
         await success.copyPassword();
 
-        await vi.waitFor(() => expect(copyPasswordButton()).toHaveTextContent('Failed'));
+        await settleClipboard();
+        expect(copyPasswordButton()).toHaveTextContent('Failed');
         expect(clipboardStatus())
             .toHaveTextContent('Your browser blocked clipboard access, so the password was not copied.');
 
-        vi.advanceTimersByTime(4000);
+        vi.advanceTimersByTime(3999);
+        expect(copyPasswordButton()).toHaveTextContent('Failed');
 
+        vi.advanceTimersByTime(1);
         expect(copyPasswordButton()).toHaveTextContent('Copy');
     });
 

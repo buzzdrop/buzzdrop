@@ -92,8 +92,11 @@ test('tampered key material fails the unwrap', async () => {
     await assert.rejects(attempt.finish(secrets.ws, badWk, sealed.blob));
     await assert.rejects(attempt.finish(badWs, sealed.wk, sealed.blob));
     // a wrapped key of the wrong length is refused before any decrypt
-    await assert.rejects(
-        attempt.finish(secrets.ws, 'aa'.repeat(32), sealed.blob), /Invalid wrapped key/);
+    // (60 bytes: iv, key and tag)
+    for (const length of [59, 61]) {
+        await assert.rejects(
+            attempt.finish(secrets.ws, 'aa'.repeat(length), sealed.blob), /Invalid wrapped key/);
+    }
 });
 
 test('a tampered or malformed blob is refused', async () => {
@@ -109,18 +112,23 @@ test('a tampered or malformed blob is refused', async () => {
     bkv3[3] = '3'.charCodeAt(0); // 'BKD3'
     await assert.rejects(
         attempt.finish(secrets.ws, sealed.wk, bkv3), /Unsupported share format/);
+    // 'BKD1', the iv and the tag are 32 bytes: that many is an envelope,
+    // though one that decrypts to nothing, and one fewer isn't.
     await assert.rejects(
-        attempt.finish(secrets.ws, sealed.wk, new Uint8Array(8)),
+        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, 31)),
         /Unsupported share format/);
+    await assert.rejects(
+        attempt.finish(secrets.ws, sealed.wk, sealed.blob.slice(0, 32)),
+        { name: 'OperationError' });
     // a non-bytes blob must hit the runtime guard too
     await assert.rejects(attempt.finish(secrets.ws, sealed.wk,
         /** @type {any} */ ('not-bytes')));
 });
 
 test('openDropzone takes a 16-byte salt and nothing else', async () => {
-    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(8))),
+    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(15))),
         /Unsupported dropzone format/);
-    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(32))),
+    assert.throws(() => openDropzone(crypto.getRandomValues(new Uint8Array(17))),
         /Unsupported dropzone format/);
     // @ts-expect-error -- a non-bytes salt must hit the runtime guard
     assert.throws(() => openDropzone('aabbccdd'));

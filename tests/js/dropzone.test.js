@@ -327,6 +327,8 @@ test('submitToDropzone sends a note as base64, sealed with no name', async () =>
 });
 
 for (const [what, reply, expected] of /** @type {const} */ ([
+    ['299 is the last status that lands it', { status: 299, body: '' }, { kind: 'submitted' }],
+    ['300 is the first that does not', { status: 300, body: '' }, { kind: 'refused', code: undefined }],
     ['a refusal carries the server code', { status: 410, body: '{"code":"consumed"}' }, { kind: 'refused', code: 'consumed' }],
     ['a refusal that is not JSON has no code', { status: 502, body: 'Bad Gateway' }, { kind: 'refused', code: undefined }],
     ['the rate limit is told apart, with or without a code', { status: 429, body: 'Too Many Requests' }, { kind: 'throttled' }],

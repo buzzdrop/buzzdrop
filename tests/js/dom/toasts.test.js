@@ -6,6 +6,8 @@ import { openToastsPage, screen } from '../support/pages/toasts.js';
 const LOGGED_IN = 'Logged in successfully';
 const SUCCESS_MS = 6000;
 const ERROR_MS = 10000;
+// A closed toast fades for LEAVE_MS more before it goes, so a timeout shows
+// in when the toast goes: LEAVE_MS after it, and not a millisecond sooner.
 
 const region = () => screen.queryByRole('region', { name: 'Notifications' });
 const shown = (/** @type {string} */ message) => screen.queryByText(message);
@@ -35,10 +37,10 @@ describe('flash toasts', () => {
     it('a success closes on its own after 6 s, and the region with it', () => {
         const toasts = openToastsPage();
 
-        toasts.wait(SUCCESS_MS - 1);
+        toasts.wait(SUCCESS_MS - 1 + LEAVE_MS);
         expect(shown(LOGGED_IN)).toBeVisible();
 
-        toasts.wait(1 + LEAVE_MS);
+        toasts.wait(1);
         expect(shown(LOGGED_IN)).toBeNull();
         expect(region()).toBeNull();
     });
@@ -46,19 +48,21 @@ describe('flash toasts', () => {
     it('an error stays for 10 s', () => {
         const toasts = openToastsPage({ flashed: [{ kind: 'error', message: "There's no such drop" }] });
 
-        toasts.wait(ERROR_MS - 1);
+        toasts.wait(ERROR_MS - 1 + LEAVE_MS);
         expect(shown("There's no such drop")).toBeVisible();
 
-        toasts.wait(1 + LEAVE_MS);
+        toasts.wait(1);
         expect(shown("There's no such drop")).toBeNull();
     });
 
-    it('the close button closes it at once', async () => {
+    it('the close button closes it at once, after its fade', async () => {
         const toasts = openToastsPage();
 
         await toasts.close(LOGGED_IN);
-        toasts.wait(LEAVE_MS);
+        toasts.wait(LEAVE_MS - 1);
+        expect(shown(LOGGED_IN)).toBeVisible(); // fading
 
+        toasts.wait(1);
         expect(shown(LOGGED_IN)).toBeNull();
         expect(region()).toBeNull();
     });
@@ -89,10 +93,10 @@ describe('flash toasts', () => {
 
             await toasts.pointAway(LOGGED_IN);
             expect(toasts.countdown(LOGGED_IN).running).toBe(true);
-            toasts.wait(3999);
+            toasts.wait(3999 + LEAVE_MS);
             expect(shown(LOGGED_IN)).toBeVisible();
 
-            toasts.wait(1 + LEAVE_MS);
+            toasts.wait(1);
             expect(shown(LOGGED_IN)).toBeNull();
         });
 
@@ -105,7 +109,10 @@ describe('flash toasts', () => {
             expect(shown(LOGGED_IN)).toBeVisible();
 
             await toasts.press('Tab');
-            toasts.wait(SUCCESS_MS - 1000 + LEAVE_MS);
+            toasts.wait(SUCCESS_MS - 1000 - 1 + LEAVE_MS);
+            expect(shown(LOGGED_IN)).toBeVisible();
+
+            toasts.wait(1);
             expect(shown(LOGGED_IN)).toBeNull();
         });
 
@@ -129,7 +136,10 @@ describe('flash toasts', () => {
             expect(shown(LOGGED_IN)).toBeVisible();
 
             toasts.returnToTab();
-            toasts.wait(SUCCESS_MS - 1000 + LEAVE_MS);
+            toasts.wait(SUCCESS_MS - 1000 - 1 + LEAVE_MS);
+            expect(shown(LOGGED_IN)).toBeVisible();
+
+            toasts.wait(1);
             expect(shown(LOGGED_IN)).toBeNull();
         });
 
@@ -139,7 +149,10 @@ describe('flash toasts', () => {
             expect(shown(LOGGED_IN)).toBeVisible();
 
             toasts.returnToTab();
-            toasts.wait(SUCCESS_MS + LEAVE_MS);
+            toasts.wait(SUCCESS_MS - 1 + LEAVE_MS);
+            expect(shown(LOGGED_IN)).toBeVisible();
+
+            toasts.wait(1);
             expect(shown(LOGGED_IN)).toBeNull();
         });
     });

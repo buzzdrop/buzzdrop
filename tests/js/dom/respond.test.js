@@ -89,9 +89,10 @@ describe('respond page', () => {
     describe('the link', () => {
         it.each([
             ['has lost the part after #', 'no-secret'],
-            ['was cut short', 'malformed-secret'],
+            ['was cut short by one character', 'short-secret'],
+            ['has one character too many', 'long-secret'],
         ])('that %s shuts the page before anything can be written', async (_, link) => {
-            await openRespondPage({ link: /** @type {'no-secret' | 'malformed-secret'} */ (link) });
+            await openRespondPage({ link: /** @type {'no-secret' | 'short-secret' | 'long-secret'} */ (link) });
 
             expect(submitButton()).toBeDisabled();
             expect(refusalsShown()).toEqual(['This request link is not valid — check that the whole link was copied, including the part after #.']);
@@ -126,7 +127,17 @@ describe('respond page', () => {
             expect(page.requestsSent()).toEqual([]);
         });
 
-        it('a file over the server\'s size cap', async () => {
+        it('a file or a note exactly at the size cap is not refused', async () => {
+            const withFile = await openRespondPage({ maxBytes: 1 });
+            await withFile.submitFile('invoice.pdf');
+            expect(withFile.requestsSent()).toHaveLength(1);
+
+            const withNote = await openRespondPage({ maxBytes: 10 });
+            await withNote.submitNote('zażółć');
+            expect(withNote.requestsSent()).toHaveLength(1);
+        });
+
+        it('a file one byte over the server\'s size cap', async () => {
             const page = await openRespondPage({ maxBytes: 0 });
 
             await page.submitFile('invoice.pdf');
@@ -135,10 +146,11 @@ describe('respond page', () => {
             expect(page.requestsSent()).toEqual([]);
         });
 
-        it('a note over the server\'s size cap', async () => {
-            const page = await openRespondPage({ maxBytes: 2 });
+        it('a note one byte over the server\'s size cap', async () => {
+            // Six letters, ten bytes: the cap counts bytes.
+            const page = await openRespondPage({ maxBytes: 9 });
 
-            await page.submitNote('too long');
+            await page.submitNote('zażółć');
 
             expect(screen.getByText('That note is too large for this server.')).toBeVisible();
             expect(page.requestsSent()).toEqual([]);

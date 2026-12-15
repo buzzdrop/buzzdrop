@@ -132,8 +132,11 @@ describe('users page', () => {
         expect(copy).toHaveTextContent('Copied!');
         expect(clipboardStatus).toHaveTextContent('Token copied to clipboard.');
 
-        vi.advanceTimersByTime(2000);
+        vi.advanceTimersByTime(1999);
+        expect(copy).toHaveTextContent('Copied!');
+        expect(clipboardStatus).toHaveTextContent('Token copied to clipboard.');
 
+        vi.advanceTimersByTime(1);
         expect(copy).toHaveTextContent('Copy');
         expect(clipboardStatus).toBeEmptyDOMElement();
     });
