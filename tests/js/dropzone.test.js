@@ -1,10 +1,11 @@
 // features/dropzone: the requester side of the reversed flow — create
 // registers the derived material, collect proves V → gets wS once →
-// fetches the blob → unwraps and reports the receipt. The fetch seam is
-// stubbed; the crypto is real.
+// fetches the blob → unwraps and reports the receipt; and the responder's
+// side, submit. The fetch and XMLHttpRequest seams are stubbed; the crypto
+// is real.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDropzone, collectDropzone } from '../../static/js/features/dropzone/index.js';
+import { createDropzone, collectDropzone, submitToDropzone } from '../../static/js/features/dropzone/index.js';
 import { createDropzoneSecrets, openDropzone, sealSubmission } from '../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
@@ -215,4 +216,116 @@ test('a malformed zone salt is refused before any request', async () => {
     // collectDropzone can send anything.
     assert.throws(() => openDropzone(hexToBytes('abcd')), /Unsupported dropzone format/);
     assert.equal(calls.length, 0);
+});
+
+/**
+ * An XMLHttpRequest stand-in that reports half the upload, then answers
+ * with `reply`, or fails when there is none; `sent` is what reached it.
+ * @param {{ status: number, body: string } | null} reply
+ */
+function stubXhr(reply) {
+    /** @type {{ method?: string, url?: string, headers: Record<string, string>, form?: FormData }} */
+    const sent = { headers: {} };
+    class StubXhr {
+        upload = { onprogress: (/** @type {unknown} */ _event) => {} };
+        onload = () => {};
+        onerror = () => {};
+        status = 0;
+        responseText = '';
+        /** @param {string} method @param {string} url */
+        open(method, url) { Object.assign(sent, { method, url }); }
+        /** @param {string} name @param {string} value */
+        setRequestHeader(name, value) { sent.headers[name] = value; }
+        /** @param {FormData} form */
+        send(form) {
+            sent.form = form;
+            this.upload.onprogress({ lengthComputable: true, loaded: 1, total: 2 });
+            this.upload.onprogress({ lengthComputable: false, loaded: 1, total: 0 });
+            if (!reply) { this.onerror(); return; }
+            this.status = reply.status;
+            this.responseText = reply.body;
+            this.onload();
+        }
+    }
+    return { XMLHttpRequest: /** @type {typeof XMLHttpRequest} */ (/** @type {unknown} */ (StubXhr)), sent };
+}
+
+const SUBMIT_URL = '/dropzone/dz-1/submit';
+
+/**
+ * Submit into a fresh dropzone whose server answers `reply`.
+ * @param {Parameters<typeof submitToDropzone>[0]} payload
+ * @param {Parameters<typeof stubXhr>[0]} reply
+ */
+async function submitWith(payload, reply) {
+    const secrets = await createDropzoneSecrets(PASSWORD);
+    const { XMLHttpRequest, sent } = stubXhr(reply);
+    /** @type {Array<number | 'sealed'>} */
+    const progress = [];
+    const result = await submitToDropzone(payload, secrets.s, {
+        XMLHttpRequest,
+        crypto: { sealSubmission },
+        url: SUBMIT_URL,
+        onSealed: () => progress.push('sealed'),
+        onProgress: (percent) => progress.push(percent),
+    });
+    const form = /** @type {FormData} */ (sent.form);
+    /** @param {Uint8Array<ArrayBuffer>} blob */
+    const open = async (blob) => {
+        const attempt = await openDropzone(hexToBytes(secrets.salt)).unlock(PASSWORD);
+        return attempt.finish(secrets.ws, String(form.get('wk')), blob);
+    };
+    return { result, sent, form, progress, secrets, open };
+}
+
+test('submitToDropzone sends a file sealed, its name only inside the ciphertext', async () => {
+    const { result, sent, form, progress, secrets, open } = await submitWith(
+        { kind: 'file', name: 'plan.txt', bytes: encoder.encode('the plan') }, { status: 200, body: '{}' });
+
+    assert.deepEqual(result, { kind: 'submitted' });
+    assert.equal(sent.method, 'POST');
+    assert.equal(sent.url, SUBMIT_URL);
+    assert.equal(sent.headers['X-Requested-With'], 'XMLHttpRequest');
+    assert.equal(form.get('type'), 'file');
+    assert.equal(form.get('sv'), secrets.sv);
+    assert.match(String(form.get('receipt_hash')), /^[0-9a-f]{64}$/);
+    const file = /** @type {File} */ (form.get('file'));
+    assert.equal(file.name, 'submission');
+    const opened = await open(new Uint8Array(await file.arrayBuffer()));
+    assert.equal(opened.name, 'plan.txt');
+    assert.equal(new TextDecoder().decode(opened.data), 'the plan');
+    assert.deepEqual(progress, ['sealed', 0, 50]);
+});
+
+test('submitToDropzone sends a note as base64, sealed with no name', async () => {
+    const { form, open } = await submitWith(
+        { kind: 'text', bytes: encoder.encode('zażółć') }, { status: 200, body: '{}' });
+
+    assert.equal(form.get('type'), 'text');
+    assert.equal(form.get('file'), null);
+    const opened = await open(Uint8Array.from(atob(String(form.get('note_text'))), (c) => c.charCodeAt(0)));
+    assert.equal(opened.name, '');
+    assert.equal(new TextDecoder().decode(opened.data), 'zażółć');
+});
+
+for (const [what, reply, expected] of /** @type {const} */ ([
+    ['a refusal carries the server code', { status: 410, body: '{"code":"consumed"}' }, { kind: 'refused', code: 'consumed' }],
+    ['a refusal that is not JSON has no code', { status: 502, body: 'Bad Gateway' }, { kind: 'refused', code: undefined }],
+    ['the rate limit is told apart, with or without a code', { status: 429, body: 'Too Many Requests' }, { kind: 'throttled' }],
+    ['no answer at all is unreachable', null, { kind: 'unreachable' }],
+])) {
+    test(`submitToDropzone: ${what}`, async () => {
+        const { result } = await submitWith({ kind: 'text', bytes: encoder.encode('n') }, reply);
+        assert.deepEqual(result, expected);
+    });
+}
+
+test('submitToDropzone rejects, sending nothing, when sealing fails', async () => {
+    const { XMLHttpRequest, sent } = stubXhr({ status: 200, body: '{}' });
+    await assert.rejects(submitToDropzone({ kind: 'text', bytes: encoder.encode('n') }, new Uint8Array(32), {
+        XMLHttpRequest,
+        crypto: { sealSubmission: () => Promise.reject(new Error('no crypto.subtle')) },
+        url: SUBMIT_URL,
+    }), /no crypto\.subtle/);
+    assert.equal(sent.url, undefined);
 });

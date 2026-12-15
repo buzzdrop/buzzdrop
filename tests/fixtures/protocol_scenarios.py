@@ -56,8 +56,8 @@ XHR = {'X-Requested-With': 'XMLHttpRequest'}
 SESSION_XHR = {**XHR, 'X-CSRF-Token': CSRF_TOKEN}
 JSON_XHR = {**XHR, 'Content-Type': 'application/json'}
 JSON = {'Content-Type': 'application/json'}
-# The dropzone flow's wire shapes (index-page's createDropzone, the
-# respond page's submit XHR and collectDropzone): create is JSON + the
+# The dropzone flow's wire shapes (features/dropzone's create,
+# submit, collect and delete): create is JSON + the
 # session CSRF header, release JSON + XHR + CSRF, delete the CSRF header
 # alone, submit a bare-XHR multipart form, report bare JSON.
 JSON_SESSION = {**JSON, 'X-CSRF-Token': CSRF_TOKEN}
