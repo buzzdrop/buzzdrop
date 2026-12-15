@@ -138,8 +138,9 @@ export function addressOf(path, { link = 'plain', password = DEFAULT_PASSWORD, q
 
 /**
  * The Clipboard API the page finds. blocked: the browser refuses clipboard
- * access; unavailable: no Clipboard API at all (a non-secure context).
- * @typedef {'ok' | 'blocked' | 'unavailable'} ClipboardKind
+ * access; unavailable: no Clipboard API at all (a non-secure context);
+ * blocked-entirely: blocked, and the copy command that copies a selection fails too.
+ * @typedef {'ok' | 'blocked' | 'unavailable' | 'blocked-entirely'} ClipboardKind
  */
 
 /** @type {import('happy-dom').Window[]} */
@@ -215,13 +216,13 @@ export function openPage(fixture, { path = '/', reducedMotion = false, edit, cli
         return select.call(this);
     };
     document.execCommand = (command) => {
-        if (command !== 'copy' || !selected) return false;
+        if (command !== 'copy' || !selected || clipboard === 'blocked-entirely') return false;
         const { value, selectionStart, selectionEnd } = selected;
         void writeToSystemClipboard(value.substring(selectionStart ?? 0, selectionEnd ?? value.length));
         return true;
     };
 
-    if (clipboard === 'blocked') {
+    if (clipboard === 'blocked' || clipboard === 'blocked-entirely') {
         vi.spyOn(systemClipboard, 'writeText').mockRejectedValue(new Error('denied'));
     } else if (clipboard === 'unavailable') {
         // lib.dom types navigator.clipboard as always present; a non-secure context lacks it.

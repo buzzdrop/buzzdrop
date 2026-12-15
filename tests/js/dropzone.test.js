@@ -115,6 +115,12 @@ test('deleteDropzone posts with the CSRF token and says it is deleted', async ()
     assert.deepEqual(calls[0].init.headers, { 'X-CSRF-Token': 'csrf-1' });
 });
 
+test('a dropzone the server no longer has counts as deleted', async () => {
+    const { fetch } = stubFetch({ '/delete': () => jsonResponse({ error: 'Not found' }, 404) });
+
+    assert.deepEqual(await deleteDropzone('/d/delete', fetch, 't'), { kind: 'deleted' });
+});
+
 test('a refused delete carries the server code, when the answer has one', async () => {
     const refused = stubFetch({ '/delete': () => jsonResponse({ code: 'login_required' }, 401) });
     const notJson = stubFetch({ '/delete': () => Promise.resolve(new Response('Bad Gateway', { status: 502 })) });

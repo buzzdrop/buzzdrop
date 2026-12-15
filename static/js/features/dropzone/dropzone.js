@@ -51,16 +51,18 @@ export async function createDropzone(endpoints, fetchFn, crypto, password, optio
 }
 
 /**
- * Delete a dropzone.
+ * Delete a dropzone. One the server no longer has (a 404), such as one
+ * deleted in another tab, counts as deleted.
  * @param {string} deleteUrl
  * @param {typeof fetch} fetchFn
  * @param {string} csrfToken
  * @returns {Promise<{ kind: 'deleted' } | { kind: 'refused', code: string | undefined }>}
- *   a refusal carries the server's `code`, when its answer has one
+ *   a refusal carries the server's `code`, when its answer has one; rejects
+ *   when there is no answer
  */
 export async function deleteDropzone(deleteUrl, fetchFn, csrfToken) {
     const response = await fetchFn(deleteUrl, { method: 'POST', headers: { 'X-CSRF-Token': csrfToken } });
-    if (response.ok) return { kind: 'deleted' };
+    if (response.ok || response.status === 404) return { kind: 'deleted' };
     const body = await response.json().catch(() => ({}));
     return { kind: 'refused', code: body.code };
 }

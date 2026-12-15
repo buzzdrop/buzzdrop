@@ -59,8 +59,8 @@ const COMPOSER_WORDS = {
 
 /** The dropzone form's controls, as each language names them. */
 const DROPZONE_WORDS = {
-    en: { password: 'Dropzone password', create: 'Create dropzone', created: /^Dropzone created/ },
-    pl: { password: 'Hasło do skrytki', create: 'Utwórz skrytkę', created: /^Skrytka utworzona/ },
+    en: { password: 'Dropzone password', create: 'Create dropzone', created: /^Dropzone created/, copyLink: 'Copy request link' },
+    pl: { password: 'Hasło do skrytki', create: 'Utwórz skrytkę', created: /^Skrytka utworzona/, copyLink: 'Skopiuj link do skrytki' },
 };
 
 /** The drop list's controls, as each language names them. */
@@ -132,6 +132,21 @@ const DROPZONE_SITUATIONS = {
     'rate-limited': (server) => server.failNext('/api/dropzones', 429),
     failing: (server) => server.failNext('/api/dropzones', SERVER_ERROR_PAGE),
     unreachable: (server) => server.failNext('/api/dropzones', 'network'),
+    'signed-out': signOut,
+};
+
+/**
+ * How the server meets the next dropzone delete: gone (the dropzone was
+ * already deleted, as in another tab), failing (a 500 with an HTML body),
+ * unreachable (the connection drops), signed-out (the session has expired).
+ * @typedef {'ok' | 'gone' | 'failing' | 'unreachable' | 'signed-out'} DeleteServer
+ */
+
+/** @type {Partial<Record<DeleteServer, (server: Fake) => void>>} */
+const DELETE_SITUATIONS = {
+    gone: (server) => server.state.dropzones.clear(),
+    failing: (server) => server.failNext('/dropzones/<id>/delete', SERVER_ERROR_PAGE),
+    unreachable: (server) => server.failNext('/dropzones/<id>/delete', 'network'),
     'signed-out': signOut,
 };
 
@@ -240,6 +255,8 @@ export function openUploadPage({
     const statusChecks = [];
     /** Settles when a create may reach the server (createDropzone's `meanwhile`). */
     let createHeldBack = Promise.resolve();
+    /** The same for a delete (deleteDropzone's `meanwhile`). */
+    let deleteHeldBack = Promise.resolve();
     /** @type {typeof globalThis.fetch} */
     const fetch = async (input, init) => {
         const url = String(input);
@@ -258,6 +275,7 @@ export function openUploadPage({
             return new window.Response(JSON.stringify({ files }));
         }
         if (url === '/api/dropzones') await createHeldBack;
+        if (/^\/dropzones\/[^/]+\/delete$/.test(url)) await deleteHeldBack;
         const response = await server.fetch(input, init);
         if (response.ok && url.endsWith('/upload/begin')) issued.push(await response.clone().json());
         return response;
@@ -495,21 +513,28 @@ export function openUploadPage({
         },
         /**
          * Press Delete on a dropzone and answer the dialog: its Delete or its
-         * Cancel. Confirmed on a server that accepts it, it waits until the
-         * row is gone.
+         * Cancel. Confirmed, it waits for the outcome: the row is gone, or
+         * the page says why not.
          * @param {string} memo
-         * @param {{ confirm: boolean, server?: 'ok' | 'signed-out' }} answer
+         * @param {{ confirm: boolean, server?: DeleteServer, meanwhile?: () => Promise<void> }} answer -
+         *   meanwhile: what the user does before the server answers
          * @returns {Promise<{ question: string, subject: string, deleted: boolean }>}
          */
-        async deleteDropzone(memo, { confirm, server: situation = 'ok' }) {
-            DROPZONE_SITUATIONS[situation]?.(server);
+        async deleteDropzone(memo, { confirm, server: situation = 'ok', meanwhile }) {
+            DELETE_SITUATIONS[situation]?.(server);
             const row = zoneRow(memo);
             if (!row) throw new Error(`no dropzone ${memo} on the page`);
             const before = zoneDeletes();
+            let letThrough = () => {};
+            if (meanwhile) deleteHeldBack = new Promise((resolve) => { letThrough = resolve; });
             const { question, subject } = await answerConfirmation(page,
                 () => user.click(within(row).getByRole('button', { name: listWords.delete })),
                 { confirm, action: listWords.delete, language });
-            if (confirm && situation === 'ok') await waitUntil(() => expect(zoneRow(memo)).toBeUndefined());
+            try { await meanwhile?.(); } finally { letThrough(); }
+            if (confirm) {
+                await waitUntil(() => expect(zoneRow(memo) === undefined
+                    || screen.queryAllByRole('alert').some((region) => region.textContent?.trim())).toBe(true));
+            }
             return { question, subject, deleted: zoneDeletes() > before };
         },
         /**
@@ -560,7 +585,15 @@ export function openUploadPage({
                 || screen.queryAllByRole('alert').some((region) => region.textContent?.trim())).toBe(true), timeout);
         },
         /** Copy the new dropzone's request link; what was copied is clipboardText(). */
-        copyRequestLink: () => user.click(screen.getByRole('button', { name: 'Copy request link' })),
+        copyRequestLink: () => user.click(screen.getByRole('button', { name: dropzoneWords.copyLink })),
+        /**
+         * Press Delete on a dropzone, and leave any dialog it opens unanswered.
+         * @param {string} memo
+         */
+        pressDeleteDropzone: (memo) => user.click(
+            within(/** @type {HTMLElement} */ (zoneRow(memo))).getByRole('button', { name: listWords.delete })),
+        /** How many dropzone deletes the server has received. */
+        dropzoneDeletes: zoneDeletes,
         /** Press Collect on a dropzone with a submission. */
         collectDropzone: (/** @type {string} */ memo) => user.click(
             within(/** @type {HTMLElement} */ (zoneRow(memo))).getByRole('button', { name: 'Collect' })),

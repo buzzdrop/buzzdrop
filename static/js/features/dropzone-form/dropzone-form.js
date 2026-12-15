@@ -5,7 +5,7 @@
 
 import { localInstant } from '../../lib/format.js';
 import { bytesToHex } from '../../lib/hex.js';
-import { required, requiredWindow } from '../../lib/required.js';
+import { required } from '../../lib/required.js';
 
 /** @typedef {import('../../lib/hex.js').Bytes} Bytes */
 
@@ -29,13 +29,15 @@ import { required, requiredWindow } from '../../lib/required.js';
  * @property {string} respondBase - the request link up to the dropzone's id
  * @property {() => number} now - epoch milliseconds
  * @property {(zone: CreatedDropzone) => void} onCreated
+ * @property {(button: HTMLButtonElement, link: HTMLInputElement, status: HTMLElement) => void} copyLink -
+ *   copies the request link, announcing how it went in the status line
  */
 
 /**
  * @param {Document} root
  * @param {DropzoneFormDeps} deps
  */
-export function initDropzoneForm(root, { strings, passwordGate, create, respondBase, now, onCreated }) {
+export function initDropzoneForm(root, { strings, passwordGate, create, respondBase, now, onCreated, copyLink }) {
     const refusals = strings.section('refusals');
     const createBtn = required(root, '#dz-create-btn', 'button');
     const expiryInput = required(root, '#dz-expiry', 'input');
@@ -46,6 +48,7 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
     const linkInput = required(root, '#dz-link', 'input');
     const linkStatus = required(root, '#dz-link-status', 'p');
     const copyBtn = required(root, '#dz-copy-btn', 'button');
+    const copyStatus = required(root, '#dz-copy-status', 'p');
 
     /**
      * Words for a refusal's code; one the page can't explain gets the
@@ -56,10 +59,7 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
         try { return refusals.text(code); } catch { return refusals.text('create_failed'); }
     }
 
-    copyBtn.addEventListener('click', async () => {
-        await requiredWindow(root).navigator.clipboard.writeText(linkInput.value);
-        linkStatus.textContent = strings.text('copied');
-    });
+    copyBtn.addEventListener('click', () => copyLink(copyBtn, linkInput, copyStatus));
 
     createBtn.addEventListener('click', async () => {
         errorEl.textContent = '';
@@ -72,6 +72,8 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
             const { dropzoneId, s } = await create(password, { expiry, memo, notifyOnSubmission: notifyInput.checked });
             linkInput.value = respondBase + dropzoneId + '#s=' + bytesToHex(s);
             linkStatus.textContent = strings.text('created');
+            // What it says is about the last link.
+            copyStatus.textContent = '';
             linkOut.hidden = false;
             onCreated({
                 id: dropzoneId, status: 'active', memo,

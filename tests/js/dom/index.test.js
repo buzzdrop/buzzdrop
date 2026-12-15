@@ -12,6 +12,8 @@ const SEVEN_WORDS = `${SIX_WORDS}-ablaze`;
 const passwordField = () => screen.getByLabelText('Password');
 const dropzonePasswordField = () => screen.getByLabelText('Dropzone password');
 const createDropzoneButton = () => screen.getByRole('button', { name: 'Create dropzone' });
+const requestLinkStatus = () => screen.getByRole('status', { name: 'Request link clipboard' });
+const requestLinkButton = () => screen.getByRole('button', { name: 'Copy request link' });
 const passwordToggle = () => screen.getByRole('button', { name: 'Show password' });
 const fileField = () => screen.getByLabelText('Drop a file here, or browse');
 const strengthMeter = () => screen.getByRole('meter', { name: 'Password strength' });
@@ -687,6 +689,60 @@ describe('index page', () => {
             expect(await screen.findByText('Your session has expired. Log in again to manage your dropzones.')).toBeVisible();
             expect(upload.dropzoneShown('Tax documents')).toBe(true);
         });
+
+        it('a page from an earlier session keeps the dropzone and says to log in again', async () => {
+            const upload = openUploadPage({ path: '/dropzones', session: 'stale' });
+
+            await upload.deleteDropzone('Tax documents', { confirm: true });
+
+            expect(screen.getByText('Your session has expired. Log in again to manage your dropzones.')).toBeVisible();
+            expect(upload.dropzoneShown('Tax documents')).toBe(true);
+        });
+
+        it.each(/** @type {const} */ ([
+            ['failing', 'Could not delete the dropzone. Please try again.'],
+            ['unreachable', 'Could not reach the server — check the connection and try again.'],
+        ]))('keeps the dropzone and says why when the server is %s, until a delete works', async (server, message) => {
+            const upload = openUploadPage({ path: '/dropzones' });
+
+            await upload.deleteDropzone('Tax documents', { confirm: true, server });
+
+            expect(screen.getByText(message)).toBeVisible();
+            expect(screen.getByText(message)).toHaveRole('alert');
+            expect(upload.dropzoneShown('Tax documents')).toBe(true);
+
+            await upload.deleteDropzone('Tax documents', { confirm: true });
+
+            await vi.waitFor(() => expect(upload.dropzoneShown('Tax documents')).toBe(false));
+            expect(screen.queryByText(message)).toBeNull();
+        });
+
+        it('takes a dropzone already deleted elsewhere off the list', async () => {
+            const upload = openUploadPage({ path: '/dropzones' });
+
+            await upload.deleteDropzone('Tax documents', { confirm: true, server: 'gone' });
+
+            expect(upload.dropzoneShown('Tax documents')).toBe(false);
+            expect(upload.countOn('dropzone_list')).toBe('0');
+            expect(screen.queryAllByRole('alert').map((region) => region.textContent)).not.toContainEqual(expect.stringMatching(/\S/));
+        });
+
+        it('ignores a second Delete on a dropzone until the server answers the first', async () => {
+            const upload = openUploadPage({ path: '/dropzones' });
+
+            await upload.deleteDropzone('Tax documents', {
+                confirm: true,
+                server: 'failing',
+                meanwhile: async () => {
+                    await upload.pressDeleteDropzone('Tax documents');
+                    expect(screen.queryByRole('alertdialog')).toBeNull();
+                },
+            });
+
+            expect(upload.dropzoneDeletes()).toBe(1);
+            await upload.pressDeleteDropzone('Tax documents');
+            expect(screen.getByRole('alertdialog')).toBeVisible();
+        });
     });
 
     describe('new dropzone', () => {
@@ -805,8 +861,53 @@ describe('index page', () => {
             await upload.copyRequestLink();
 
             const [id] = upload.dropzoneIds();
-            await vi.waitFor(() => expect(screen.getByText('Copied.')).toBeVisible());
+            await vi.waitFor(() => expect(requestLinkStatus()).toHaveTextContent('Request link copied to clipboard.'));
             expect(await upload.clipboardText()).toMatch(new RegExp(`^http://localhost/dropzone/${id}#s=[0-9a-f]{64}$`));
+            // Still there to copy again: the link is never shown after this.
+            expect(upload.dropzoneCreated()).toBe(true);
+            expect(requestLinkButton()).toHaveTextContent('Copied!');
+        });
+
+        it('copies the request link where the browser has no Clipboard API', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares', clipboard: 'unavailable' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.createDropzone();
+
+            await upload.copyRequestLink();
+
+            const [id] = upload.dropzoneIds();
+            expect(requestLinkStatus()).toHaveTextContent('Request link copied to clipboard.');
+            expect(await upload.clipboardText()).toMatch(new RegExp(`^http://localhost/dropzone/${id}#s=[0-9a-f]{64}$`));
+        });
+
+        it('says the request link was not copied when the browser refuses, and keeps saying it', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares', clipboard: 'blocked-entirely' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.createDropzone();
+            vi.useFakeTimers();
+
+            await upload.copyRequestLink();
+
+            const message = 'Your browser blocked clipboard access, so the request link was not copied.';
+            expect(requestLinkStatus()).toHaveTextContent(message);
+            expect(requestLinkButton()).toHaveTextContent('Failed');
+
+            vi.advanceTimersByTime(FAILED_FLASH_MS);
+            expect(requestLinkButton()).toHaveTextContent('Copy request link');
+            expect(requestLinkStatus()).toHaveTextContent(message);
+        });
+
+        it('a new request link does not inherit the last one\'s "copied"', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.createDropzone();
+            await upload.copyRequestLink();
+            await vi.waitFor(() => expect(requestLinkStatus()).toHaveTextContent('Request link copied to clipboard.'));
+
+            await upload.createDropzone();
+
+            await vi.waitFor(() => expect(upload.dropzoneIds()).toHaveLength(2));
+            await vi.waitFor(() => expect(requestLinkStatus()).toBeEmptyDOMElement());
         });
 
         it('accepts a generated passphrase, shown so it can be read back', async () => {

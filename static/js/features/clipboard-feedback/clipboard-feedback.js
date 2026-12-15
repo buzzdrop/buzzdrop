@@ -27,7 +27,8 @@ const flashes = new WeakMap();
  * @property {HTMLElement} [label] - the element whose text flashes; the
  *   button's `.copy-label`, or the button itself, by default
  * @property {boolean} [keepStatus] - leave the message in `status` after the
- *   flash, for a status line that isn't only for copies. By default it is
+ *   flash, for a status line that isn't only for copies, or one that must
+ *   stay readable, such as a failure to copy a link shown once. By default it is
  *   emptied, so that the next copy writes fresh text, which is what makes
  *   assistive tech announce it again.
  */
