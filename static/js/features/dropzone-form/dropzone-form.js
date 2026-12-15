@@ -3,6 +3,7 @@
 // it shows once. The link carries the dropzone's secret, so the server can't
 // show it again.
 
+import { localInstant } from '../../lib/format.js';
 import { bytesToHex } from '../../lib/hex.js';
 import { required, requiredWindow } from '../../lib/required.js';
 
@@ -66,7 +67,7 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
         if (!passwordGate.accept(password)) return;
         createBtn.disabled = true;
         try {
-            const expiry = expiryInput.value ? new Date(expiryInput.value).toISOString() : null;
+            const expiry = localInstant(expiryInput.value);
             const memo = memoInput.value || null;
             const { dropzoneId, s } = await create(password, { expiry, memo, notifyOnSubmission: notifyInput.checked });
             linkInput.value = respondBase + dropzoneId + '#s=' + bytesToHex(s);

@@ -76,7 +76,6 @@ export function initRespond(root, deps) {
         allowedExtensions: config.allowedExtensions,
         maxBytes: config.maxBytes,
     });
-    if (!composer) throw new Error('Expected the composer in the page');
 
     /** @param {string} message */
     function fail(message) {

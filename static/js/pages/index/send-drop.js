@@ -1,0 +1,147 @@
+// The New drop view: the composer, its password and send settings, and the
+// send button, which encrypts what they hold, uploads it and leaves for the
+// success page.
+
+import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
+import { initComposer } from '../../features/composer/index.js';
+import { initPasswordGate } from '../../features/password-gate/index.js';
+import { createProgressBar } from '../../features/progress-bar/index.js';
+import { createShare } from '../../features/share-protocol/index.js';
+import { buildOneClickLink } from '../../lib/one-click-link.js';
+import { required } from '../../lib/required.js';
+import { initSendSettings } from './send-settings.js';
+
+/**
+ * @typedef {import('../../features/share-protocol/index.js').Payload} Payload
+ * @typedef {import('../../features/share-protocol/index.js').CreateResult} CreateResult
+ */
+
+/**
+ * The extensions the upload form accepts (`allowed-extensions-json`):
+ * lowercase, without the dot.
+ * @typedef {string[]} AllowedExtensions
+ */
+
+/**
+ * The upload endpoints (`upload-endpoints-json`).
+ * @typedef {object} UploadEndpoints
+ * @property {string} uploadBeginUrl
+ * @property {string} uploadUrl
+ */
+
+/**
+ * @param {Document} root
+ * @param {Pick<import('./index-page.js').IndexDeps, 'fetch' | 'XMLHttpRequest' | 'navigate' | 'crypto'>} deps
+ * @param {{ pageStrings: import('../../lib/strings.js').Strings, csrfToken: string }} page
+ */
+export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
+    // Both come as type="application/json" data islands, which CSP does not
+    // treat as script.
+    /** @type {AllowedExtensions} */
+    const allowedExtensions = JSON.parse(required(root, '#allowed-extensions-json', 'script').text);
+    /** @type {UploadEndpoints} */
+    const { uploadBeginUrl, uploadUrl } = JSON.parse(required(root, '#upload-endpoints-json', 'script').text);
+    const strings = pageStrings.section('composer');
+    const refusals = strings.section('refusals');
+    const sendBtn = required(root, '#share-action-btn', 'button');
+    const sendLabel = required(sendBtn, '#share-action-label', 'span');
+    // Always present: only its text changes, so assistive tech announces
+    // every refusal rather than a one-time reveal. The composer's own
+    // refusals live in its regions.
+    const error = required(root, '#share-error', 'p');
+    const progress = createProgressBar(required(root, '#share-progress', 'div'));
+    const settings = initSendSettings(root, strings);
+
+    const composer = initComposer(root, {
+        strings,
+        allowedExtensions,
+        onModeChange: (mode) => {
+            // The button holds an icon too, so only its label is rewritten.
+            const label = strings.text(mode === 'file' ? 'sendFile' : 'sendNote');
+            sendLabel.textContent = label;
+            sendBtn.setAttribute('aria-label', label);
+        },
+    });
+
+    // Copy has nothing to copy until there is a password; the template
+    // renders it disabled.
+    const copyPasswordBtn = required(root, '#copy-password-btn', 'button');
+    const passwordGate = initPasswordGate(root, {
+        strings: pageStrings.section('password-gate'),
+        lang: root.documentElement.lang,
+        onChange: (password) => { copyPasswordBtn.disabled = !password; },
+    });
+    const copyFeedback = {
+        status: required(root, '#password-copy-status', 'p'),
+        label: required(copyPasswordBtn, '#copy-password-label', 'span'),
+        strings: pageStrings.section('clipboard-feedback'),
+        subject: 'password',
+    };
+    copyPasswordBtn.addEventListener('click', () =>
+        copyWithFeedback(copyPasswordBtn, passwordGate.input.value, copyFeedback));
+
+    let uploadInProgress = false;
+
+    /**
+     * Seal the payload and upload it, with the progress bar standing in for
+     * the send button while the upload runs. On success the page leaves for
+     * the success page; otherwise it says why under the button, in the words
+     * for the refusal's reason, and the button comes back.
+     * @param {Payload} payload
+     * @param {string} password - carried to the success page in the URL fragment
+     */
+    async function send(payload, password) {
+        uploadInProgress = true;
+        /** @type {CreateResult} */
+        let result;
+        try {
+            result = await createShare(payload, password, settings.read(), {
+                fetch: deps.fetch,
+                XMLHttpRequest: deps.XMLHttpRequest,
+                crypto: deps.crypto,
+                urls: { begin: uploadBeginUrl, upload: uploadUrl },
+                csrfToken,
+                onProgress: (percent) => {
+                    sendBtn.disabled = true;
+                    sendBtn.hidden = true;
+                    progress.show(percent);
+                },
+            });
+        } catch {
+            // Sealing itself failed.
+            result = { kind: 'refused', reason: 'send_failed' };
+        }
+
+        if (result.kind === 'created') {
+            // Hand the password to the success page via the URL fragment —
+            // the same in-memory-only channel as one-click links. It is read
+            // once there and scrubbed; nothing is persisted.
+            deps.navigate(buildOneClickLink(`/success/${result.fileId}`, password));
+            return;
+        }
+        error.textContent = result.kind === 'refused' ? refusals.text(result.reason) : strings.text('unreachable');
+        uploadInProgress = false;
+        sendBtn.disabled = false;
+        sendBtn.hidden = false;
+        progress.hide();
+    }
+
+    // The button asks the composer for what to encrypt; a refusal it shows
+    // itself, a missing or weak password the gate reports.
+    sendBtn.addEventListener('click', async () => {
+        if (uploadInProgress) return;
+        // A new attempt: the last one's failure no longer applies.
+        error.textContent = '';
+        const payload = composer.getPayload();
+        if (!payload) return;
+        const password = passwordGate.input.value;
+        if (!passwordGate.accept(password)) return;
+
+        if (payload.kind === 'file') {
+            const file = payload.file;
+            await send({ kind: 'file', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, password);
+        } else {
+            await send({ kind: 'text', bytes: new TextEncoder().encode(payload.text) }, password);
+        }
+    });
+}

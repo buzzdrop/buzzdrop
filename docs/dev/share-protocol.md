@@ -6,7 +6,7 @@ Two wire formats exist: **BKV3** is the envelope for drops, **BKD1** is the enve
 
 ## Client-side encryption
 
-Files are encrypted in the browser with the Web Crypto API (`static/js/lib/crypto.js`, driven through `static/js/features/share-protocol/` by `pages/index/index-page.js`) under a **server-gated key release** scheme. The file key is split. One half derives from the password. The other half, `H` (32 random bytes), lives in the `file_keys` table and is released exactly once. So a stolen ciphertext alone cannot be brute-forced offline.
+Files are encrypted in the browser with the Web Crypto API (`static/js/lib/crypto.js`, driven through `static/js/features/share-protocol/` by `pages/index/send-drop.js`) under a **server-gated key release** scheme. The file key is split. One half derives from the password. The other half, `H` (32 random bytes), lives in the `file_keys` table and is released exactly once. So a stolen ciphertext alone cannot be brute-forced offline.
 
 ### Upload (always two-phase)
 

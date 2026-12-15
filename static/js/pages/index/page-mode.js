@@ -59,13 +59,12 @@ export function viewHref(href, path) {
  */
 
 /**
- * Wire the switches. Does nothing on a page without them (an anonymous visitor).
+ * Wire the switches.
  * @param {Document} root
- * @returns {PageViews | null}
+ * @returns {PageViews}
  */
 export function initPageMode(root) {
-    const rail = root.getElementById('page-mode-rail');
-    if (!rail) return null;
+    const rail = required(root, '#page-mode-rail', 'div');
     const window = requiredWindow(root);
     const lang = root.documentElement.lang || 'en';
 

@@ -58,7 +58,7 @@ From [What shape should the testability refactor of page scripts take?](https://
 
 From [Which page-script logic is extracted into pure, unit-tested modules?](https://github.com/buzzdrop/buzzdrop/issues/167).
 
-**Rule:** extract logic only when it is duplicated across pages, or when it has an edge-case table that a DOM test would handle clumsily. Everything else stays in the page module. This rule also applies to future page logic.
+**Rule:** extract logic only when it is duplicated across pages, or when it has an edge-case table that a DOM test would handle clumsily. Everything else stays in the module whose behaviour it is, a feature's or a page's (`static/js/CLAUDE.md`, *Where a new module goes*). This rule also applies to future page logic.
 
 | Module | Exports | Unit cases |
 |---|---|---|
@@ -67,7 +67,7 @@ From [Which page-script logic is extracted into pure, unit-tested modules?](http
 | `features/list-table/rows.js` | `getTablePage`, `buildTableUrl`, `parseSort`, `compareRows(sort, lang)` | Paging, search and status filter; sort by name, status or address, or by instant; rows without the value last |
 | `features/shared-files/shared-files.js` | `rowSearchText(searchBase, file, label)` | Null IP |
 | `features/dropzone-list/dropzone-list.js` | `zoneState(zone)` | One case per state |
-| `lib/format.js` | `relativeTime`, `fullTime`, `clockTime` (#289), `showTime` (#506), with the number helpers | Relative-time rounding and calendar days in the viewer's zone, per language |
+| `lib/format.js` | `relativeTime`, `fullTime`, `clockTime` (#289), `showTime` (#506), `localInstant`, with the number helpers | Relative-time rounding and calendar days in the viewer's zone, per language |
 
 The fragment scrub lives in `takeFragmentPassword(window)`, so every page that reads a one-click password scrubs it the same way (#251 reversed the earlier "an effect, so it stays in each page"). The strength-meter mapping stays in `features/password-gate/` and is DOM-tested through the index page, since `assessPassword` is already unit-tested. Tests live at `tests/js/<name>.test.js`.
 
@@ -80,7 +80,7 @@ From [How are DOM fixtures rendered from the real Jinja templates?](https://gith
 - **Determinism:** fixed users, seed IDs, timestamps and session CSRF token; expiry dates far in the past or future, so nothing rendered depends on the current time (no `freezegun` needed). The drop list's relative times are computed in the browser from the page's injected clock (`IndexDeps.now`), which the index driver fixes at its `NOW`. The developer's `.env` is ignored. The generator fails if two renders differ. Only values that can't be controlled at the source are rewritten afterwards (e.g. `sha384-…` → `sha384-FIXTURE`).
 - **Stripped:** `<script src>` tags and the import map, which was added by [#166](https://github.com/buzzdrop/buzzdrop/issues/166) (tests import or `init()` the module themselves; `test_sri_in_templates.py` keeps covering script references). **Kept:** the JSON config blocks (`allowed-extensions-json`, `upload-endpoints-json`, `view-config-json`).
 - **States** (fixture names in brackets):
-  - `index`: anonymous (`anonymous`); logged-in with no files (`empty`); logged-in with files in each status: active, downloaded, expired, with a memo, shared with them, and one dropzone awaiting its submission (`files`; the dropzone since #320); admin (`admin`); user with `configured_notification_email` (`notification-email`)
+  - `index` (signed in only; a visitor is redirected to sign in): no files (`empty`); files in each status: active, downloaded, expired, with a memo, shared with them, and one dropzone awaiting its submission (`files`; the dropzone since #320); admin (`admin`); user with `configured_notification_email` (`notification-email`)
   - `view`: file, text
   - `confirm_download`: file, text
   - `success`: file, text
@@ -172,6 +172,7 @@ From [Which behaviours and journeys must each layer cover?](https://github.com/b
 
 ### DOM (Vitest + happy-dom, against the template fixtures)
 - **Index page (`pages/index/`):**
+  - A password left in the address by a redirect is scrubbed, with no history entry.
   - Tab switching, including arrow/Home/End keys and ARIA state.
   - Strength meter (`role="meter"`): one scenario per level (weak/fair/strong, its `aria-valuetext`, `aria-valuenow` and the bar's fill); empty → hidden; capped at 100 for ≥90 bits. The meter carries the fill as `--strength-fill` for the bar's width; jest-dom's `toHaveStyle` can't check a custom property, so the driver reads it (`strengthBarFill()`).
   - The generate-passphrase button.

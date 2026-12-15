@@ -38,6 +38,8 @@ const CONVERTED_MODULES = [
     'pages/collect/collect-page.js',
     'pages/confirm-download/confirm-download-page.js',
     'pages/index/index-page.js',
+    'pages/index/send-drop.js',
+    'pages/index/send-settings.js',
     'pages/login/login-page.js',
     'pages/respond/respond-page.js',
     'pages/success/success-page.js',

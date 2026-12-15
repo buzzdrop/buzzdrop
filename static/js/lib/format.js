@@ -53,6 +53,18 @@ export function parseTimestamp(iso) {
     return Date.parse(iso.replace(/(\.\d{3})\d+/, '$1'));
 }
 
+/**
+ * A `datetime-local` field's wall-clock time, in the viewer's zone, as the
+ * exact moment the server stores (#250).
+ * @param {string} localValue - e.g. '2099-01-31T12:00'
+ * @returns {string | null} null when the field is empty
+ * @throws {RangeError} when it isn't a time, so that no drop or dropzone goes
+ *   out without the expiry asked for
+ */
+export function localInstant(localValue) {
+    return localValue ? new Date(localValue).toISOString() : null;
+}
+
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;

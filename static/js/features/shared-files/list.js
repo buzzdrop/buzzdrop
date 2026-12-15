@@ -1,9 +1,9 @@
 // The drop list on the index page: its rows' relative times and titles in the
-// viewer's zone, and a status refresh for the rows on screen. Search, filter,
-// sort and paging are the list table's (features/list-table), which the page
-// passes in.
+// viewer's zone, Copy link and Delete, and a status refresh for the rows on
+// screen. Search, filter, sort and paging are the list table's
+// (features/list-table), which the page passes in.
 
-import { required } from '../../lib/required.js';
+import { required, requiredData, requiredWindow } from '../../lib/required.js';
 import { clockTime, showTime } from '../../lib/format.js';
 import { rowSearchText } from './shared-files.js';
 
@@ -14,7 +14,7 @@ import { rowSearchText } from './shared-files.js';
 
 /**
  * A shared-files row; the template sets all of these data attributes.
- * @typedef {HTMLElement & {dataset: DOMStringMap & {fileId: string, name: string, status: string, statusLabel: string, from: string, searchBase: string, searchText: string, uploadedAt: string, expiryAt: string, downloadedAt: string}}} SharedFileRow
+ * @typedef {HTMLTableRowElement & {dataset: DOMStringMap & {fileId: string, name: string, status: string, statusLabel: string, from: string, searchBase: string, searchText: string, uploadedAt: string, expiryAt: string, downloadedAt: string}}} SharedFileRow
  */
 
 /**
@@ -31,6 +31,9 @@ import { rowSearchText } from './shared-files.js';
  * @property {(onPage: (rows: HTMLElement[]) => void) => Table} createTable -
  *   the controls around the rows, telling `onPage` which are on screen after
  *   a page turn
+ * @property {(button: HTMLButtonElement, link: string, status: HTMLElement) => void} copyLink
+ * @property {(form: HTMLFormElement, row: HTMLTableRowElement, words: { question: string, action: string }) => void} confirmBeforeDelete -
+ *   makes a row's delete form ask before it submits
  */
 
 /**
@@ -81,6 +84,26 @@ export function initSharedFilesList(root, deps) {
             row.dataset.searchBase += extra;
             row.dataset.searchText += extra;
         }
+    });
+
+    // Every row shares one status region, so a long list does not become a
+    // page full of live regions. The flash on the button is visual only.
+    const copyStatus = required(root, '#copy-status', 'p');
+    rows.forEach((row) => {
+        const copyButton = required(row, '.copy-url', 'button');
+        copyButton.addEventListener('click', () => deps.copyLink(copyButton, requiredData(copyButton, 'url'), copyStatus));
+
+        const form = required(row, 'form', 'form');
+        deps.confirmBeforeDelete(form, row, {
+            question: requiredData(form, 'confirmMessage'), action: requiredData(form, 'confirmAction'),
+        });
+        // The address holds the list's search, filter and page; the server
+        // comes back to them.
+        form.addEventListener('submit', () => {
+            const url = new URL(form.action);
+            url.search = requiredWindow(root).location.search;
+            form.action = url.href;
+        });
     });
 
     /** @param {HTMLElement[]} pageRows */

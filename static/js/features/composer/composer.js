@@ -41,23 +41,13 @@ import { required, requiredWindow } from '../../lib/required.js';
  */
 
 /**
- * Wire up the composer, or return null where the page has none.
+ * Wire up the composer.
  * @param {Document} root
- * @param {ComposerOptions} options
- * @returns {Composer | null}
- */
-export function initComposer(root, options) {
-    const dropzone = root.getElementById('file-dropzone');
-    return dropzone && wire(root, dropzone, options);
-}
-
-/**
- * @param {Document} root
- * @param {HTMLElement} dropzone - the drop zone's <label>
  * @param {ComposerOptions} options
  * @returns {Composer}
  */
-function wire(root, dropzone, { strings, allowedExtensions, maxBytes, onModeChange }) {
+export function initComposer(root, { strings, allowedExtensions, maxBytes, onModeChange }) {
+    const dropzone = required(root, '#file-dropzone', 'label');
     const window = requiredWindow(root);
     const refusals = strings.section('refusals');
     const rail = required(root, '.tab-rail', 'div');

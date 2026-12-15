@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clockTime, formatNumber, formatPercent, fullTime, parseTimestamp, relativeTime, showTime, timeZoneName } from '../../static/js/lib/format.js';
+import { clockTime, formatNumber, formatPercent, fullTime, localInstant, parseTimestamp, relativeTime, showTime, timeZoneName } from '../../static/js/lib/format.js';
 
 test('numbers follow the language', () => {
     assert.equal(formatNumber(12345, 'en'), '12,345');
@@ -8,6 +8,17 @@ test('numbers follow the language', () => {
     assert.equal(formatNumber(12345, 'pl'), '12 345');
     assert.equal(formatNumber(1234, 'pl'), '1234');
     assert.equal(formatNumber(1.5, 'pl'), '1,5');
+});
+
+test('a wall-clock time becomes the exact moment it names in the viewer\'s zone', () => {
+    const instant = localInstant('2099-01-31T12:00');
+    assert.match(instant ?? '', /^2099-.*Z$/);
+    assert.equal(Date.parse(instant ?? ''), new Date(2099, 0, 31, 12).getTime());
+});
+
+test('an empty time field names no moment, and a broken one is refused', () => {
+    assert.equal(localInstant(''), null);
+    assert.throws(() => localInstant('soon'), RangeError);
 });
 
 test('percentages take a fraction and follow the language', () => {
