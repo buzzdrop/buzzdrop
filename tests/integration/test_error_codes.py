@@ -66,6 +66,36 @@ def test_upload_to_a_finished_share(client, key_release_upload):
                    'Unknown or already finalized key-release upload')
 
 
+@pytest.mark.parametrize('file_id', ['../escaped', '/tmp/escaped', '<script>alert(1)</script>'])
+def test_upload_with_an_id_the_server_never_minted(client, monkeypatch, file_id):
+    """Such an ID names no share, so it reaches neither storage nor the answer."""
+    def no_save(*_args):
+        pytest.fail('an unminted file_id reached storage')
+    monkeypatch.setattr(app_module.storage, 'save', no_save)
+    login(client)
+    assert_refused(post_upload(client, file_id), 409, 'share_unavailable',
+                   'Unknown or already finalized key-release upload')
+
+
+def test_upload_stores_and_answers_with_the_minted_id(client, key_share, monkeypatch):
+    """The blob's name and the answer come from the share row, not the request."""
+    login(client)
+    minted_id, _h = key_share(created_by='testuser')
+    find = app_module.file_repo.get_key_share
+    monkeypatch.setattr(app_module.file_repo, 'get_key_share',
+                        lambda _requested: find(minted_id))
+    saved = []
+    save = app_module.storage.save
+    monkeypatch.setattr(app_module.storage, 'save',
+                        lambda file_id, data: saved.append(file_id) or save(file_id, data))
+
+    response = post_upload(client, 'the-requests-copy')
+
+    assert response.status_code == 200
+    assert response.get_json()['file_id'] == minted_id
+    assert saved == [minted_id]
+
+
 def test_upload_to_another_accounts_share(client, key_share):
     login(client)
     other_id, _h = key_share(created_by='adminuser')
