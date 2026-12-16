@@ -50,15 +50,6 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
     const copyBtn = required(root, '#dz-copy-btn', 'button');
     const copyStatus = required(root, '#dz-copy-status', 'p');
 
-    /**
-     * Words for a refusal's code; one the page can't explain gets the
-     * general refusal.
-     * @param {string} code
-     */
-    function refusalMessage(code) {
-        try { return refusals.text(code); } catch { return refusals.text('create_failed'); }
-    }
-
     copyBtn.addEventListener('click', () => copyLink(copyBtn, linkInput, copyStatus));
 
     createBtn.addEventListener('click', async () => {
@@ -80,7 +71,7 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
                 created_at: new Date(now()).toISOString(), expiry_at: expiry,
             });
         } catch (err) {
-            errorEl.textContent = refusalMessage(/** @type {any} */ (err)?.code || 'create_failed');
+            errorEl.textContent = refusals.textOr(/** @type {any} */ (err)?.code, 'create_failed');
         } finally {
             createBtn.disabled = false;
         }

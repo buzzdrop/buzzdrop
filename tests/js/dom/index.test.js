@@ -911,9 +911,30 @@ describe('index page', () => {
             expect(requestLinkStatus()).toHaveTextContent(message);
             expect(requestLinkButton()).toHaveTextContent('Failed');
 
-            vi.advanceTimersByTime(FAILED_FLASH_MS);
+            vi.advanceTimersByTime(FAILED_FLASH_MS - 1);
+            expect(requestLinkButton()).toHaveTextContent('Failed');
+
+            vi.advanceTimersByTime(1);
             expect(requestLinkButton()).toHaveTextContent('Copy request link');
             expect(requestLinkStatus()).toHaveTextContent(message);
+        });
+
+        it('writes new text for each failed copy in a row, so that each is announced', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares', clipboard: 'blocked-entirely' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.createDropzone();
+
+            const announced = [];
+            for (let press = 0; press < 3; press++) {
+                await upload.copyRequestLink();
+                expect(requestLinkStatus())
+                    .toHaveTextContent('Your browser blocked clipboard access, so the request link was not copied.');
+                announced.push(requestLinkStatus().textContent);
+            }
+
+            // Assistive tech is silent when a live region gets the text it already had.
+            expect(announced[1]).not.toBe(announced[0]);
+            expect(announced[2]).not.toBe(announced[1]);
         });
 
         it('a new request link does not inherit the last one\'s "copied"', async () => {

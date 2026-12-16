@@ -134,15 +134,6 @@ export function initDropzoneList(root, initialZones, { now, strings, table, onCo
     }
 
     /**
-     * Words for a refused delete's code; one the page can't explain gets the
-     * general refusal.
-     * @param {string | undefined} code
-     */
-    function refusalMessage(code) {
-        try { return refusals.text(code || 'delete_failed'); } catch { return refusals.text('delete_failed'); }
-    }
-
-    /**
      * @param {Zone} zone
      * @param {HTMLTableRowElement} row
      */
@@ -167,7 +158,7 @@ export function initDropzoneList(root, initialZones, { now, strings, table, onCo
             zones.splice(zones.indexOf(zone), 1);
             show();
         } else {
-            error.textContent = refusalMessage(result.code);
+            error.textContent = refusals.textOr(result.code, 'delete_failed');
         }
     }
 

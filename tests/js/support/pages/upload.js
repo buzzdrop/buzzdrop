@@ -257,6 +257,17 @@ export function openUploadPage({
     let createHeldBack = Promise.resolve();
     /** The same for a delete (deleteDropzone's `meanwhile`). */
     let deleteHeldBack = Promise.resolve();
+    /**
+     * A request held back while the user does `meanwhile`: `until` is what the
+     * request waits for, `run` does it and then lets the request through.
+     * @param {() => void | Promise<void>} meanwhile
+     */
+    const holdBack = (meanwhile) => {
+        let letThrough = () => {};
+        /** @type {Promise<void>} */
+        const until = new Promise((resolve) => { letThrough = resolve; });
+        return { until, run: async () => { try { await meanwhile(); } finally { letThrough(); } } };
+    };
     /** @type {typeof globalThis.fetch} */
     const fetch = async (input, init) => {
         const url = String(input);
@@ -312,6 +323,8 @@ export function openUploadPage({
      * @param {string} memo
      */
     const zoneRow = (memo) => zoneRows().find((row) => computeAccessibleName(row) === memo);
+    /** Whether an error region of the page says anything. */
+    const saysWhyNot = () => screen.queryAllByRole('alert').some((region) => region.textContent?.trim());
     const zoneDeletes = () => server.log
         .filter((r) => r.method === 'POST' && /^\/dropzones\/[^/]+\/delete$/.test(new URL(r.url).pathname)).length;
     /** @param {string} name */
@@ -420,7 +433,7 @@ export function openUploadPage({
             const outcomes = navigations.length;
             await user.click(screen.getByRole('button', { name: words.send }));
             await waitUntil(() => expect(navigations.length > outcomes
-                || screen.queryAllByRole('alert').some((region) => region.textContent?.trim())).toBe(true), timeout);
+                || saysWhyNot()).toBe(true), timeout);
         },
         /**
          * Choose a file, enter the password and send it.
@@ -525,15 +538,15 @@ export function openUploadPage({
             const row = zoneRow(memo);
             if (!row) throw new Error(`no dropzone ${memo} on the page`);
             const before = zoneDeletes();
-            let letThrough = () => {};
-            if (meanwhile) deleteHeldBack = new Promise((resolve) => { letThrough = resolve; });
+            const held = meanwhile && holdBack(meanwhile);
+            if (held) deleteHeldBack = held.until;
             const { question, subject } = await answerConfirmation(page,
                 () => user.click(within(row).getByRole('button', { name: listWords.delete })),
                 { confirm, action: listWords.delete, language });
-            try { await meanwhile?.(); } finally { letThrough(); }
+            await held?.run();
             if (confirm) {
                 await waitUntil(() => expect(zoneRow(memo) === undefined
-                    || screen.queryAllByRole('alert').some((region) => region.textContent?.trim())).toBe(true));
+                    || saysWhyNot()).toBe(true));
             }
             return { question, subject, deleted: zoneDeletes() > before };
         },
@@ -573,16 +586,12 @@ export function openUploadPage({
         async createDropzone({ server: situation = 'ok', meanwhile } = {}) {
             DROPZONE_SITUATIONS[situation]?.(server);
             const button = screen.getByRole('button', { name: dropzoneWords.create });
-            if (meanwhile) {
-                let letThrough = () => {};
-                createHeldBack = new Promise((resolve) => { letThrough = resolve; });
-                await user.click(button);
-                try { await meanwhile(); } finally { letThrough(); }
-            } else {
-                await user.click(button);
-            }
+            const held = meanwhile && holdBack(meanwhile);
+            if (held) createHeldBack = held.until;
+            await user.click(button);
+            await held?.run();
             await waitUntil(() => expect(screen.queryByText(dropzoneWords.created) !== null
-                || screen.queryAllByRole('alert').some((region) => region.textContent?.trim())).toBe(true), timeout);
+                || saysWhyNot()).toBe(true), timeout);
         },
         /** Copy the new dropzone's request link; what was copied is clipboardText(). */
         copyRequestLink: () => user.click(screen.getByRole('button', { name: dropzoneWords.copyLink })),
