@@ -14,6 +14,10 @@ None.
 
 - **Pages look the same on every device: the App now serves its own font, Inter** (#510). Until now only people with Inter installed saw it, and everyone else got their system's font. The files are part of the image and come from your instance, never from another host.
 
+### Added
+
+- **Buzzdrop shows its logo in new-tab tiles and home-screen shortcuts** (#534). Pages declared only a tiny favicon, so tile-style start pages (such as Speed Dial) showed a plain letter. The App now ships an SVG icon, a touch icon, 192/512 px icons and a web manifest.
+
 ### Fixed
 
 - **The Copy button next to a new drop's password is no longer cut off on a narrow phone** (#510). In Polish it ran past the edge of a 375 px screen; the buttons now wrap.
