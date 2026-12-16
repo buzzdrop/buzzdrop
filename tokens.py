@@ -14,6 +14,9 @@ from flask import current_app, has_app_context
 from timestamps import now_iso, parse_timestamp, to_utc_iso, utcnow
 
 DEFAULT_TOKEN_EXPIRY_DAYS = 30
+# The longest lifetime a new token can ask for: a leaked one works until it
+# expires or is revoked (#526).
+MAX_TOKEN_EXPIRY_DAYS = 365
 TOKEN_HASH_ITERATIONS = 310_000
 TOKEN_HASH_BYTES = 32
 TOKEN_HASH_VERSION = 'pbkdf2-sha256-v1'

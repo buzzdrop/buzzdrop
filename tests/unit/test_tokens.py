@@ -6,7 +6,7 @@ from timestamps import now_iso
 import pytest
 
 from conftest import TICK
-from tokens import DEFAULT_TOKEN_EXPIRY_DAYS
+from tokens import DEFAULT_TOKEN_EXPIRY_DAYS, MAX_TOKEN_EXPIRY_DAYS
 
 DEFAULT_LIFETIME = timedelta(days=DEFAULT_TOKEN_EXPIRY_DAYS)
 
@@ -28,6 +28,11 @@ def clear_user_cache(monkeypatch):
     yield
     monkeypatch.undo()
     get_users.cache_clear()
+
+
+def test_a_token_lasts_at_most_365_days():
+    # A longer life weakens security: a leaked token works until it expires.
+    assert MAX_TOKEN_EXPIRY_DAYS == 365
 
 
 def test_generate_api_token_returns_hex_string(app):
