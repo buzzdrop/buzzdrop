@@ -1513,6 +1513,10 @@ def upload_file():
     if share.get('created_by') != g.username:
         return _fail('Key-release share belongs to another user', 'share_not_owned', 403)
 
+    # From here on, the ID /upload/begin minted and stored, not the request's
+    # copy of it: it names the blob on disk and goes into the share link.
+    unique_id = share['file_id']
+
     # An expiry names an exact moment (the browser sends toISOString()); a
     # wall-clock time alone would be read in the server's zone (#250).
     # Checked before the share is bound, so a refused upload can retry.
@@ -1533,9 +1537,6 @@ def upload_file():
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
         salt_hex = _envelope_salt(text_bytes[:_ENVELOPE_PREFIX_LENGTH])
-
-        # The file_id was minted by /upload/begin
-        unique_id = file_id
 
         # Binding V atomically claims the pending share — a racing second
         # finish loses here, before any blob or record is written.
@@ -1593,9 +1594,6 @@ def upload_file():
     # sends a neutral "drop.<ext>" and the real name rides inside the
     # ciphertext, so nothing here may store it (#246).
     if file and allowed_file(file.filename):
-        # The file_id was minted by /upload/begin
-        unique_id = file_id
-
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
         salt_hex = None
