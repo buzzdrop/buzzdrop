@@ -743,6 +743,25 @@ describe('index page', () => {
             await upload.pressDeleteDropzone('Tax documents');
             expect(screen.getByRole('alertdialog')).toBeVisible();
         });
+
+        it('keeps saying a delete failed when another, asked about meanwhile, goes through', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ memo: 'Payslips' });
+            await upload.createDropzone();
+            await upload.chooseView('dropzone_list');
+
+            // The failure arrives while the second dropzone's dialog is open.
+            await upload.deleteDropzone('Tax documents', {
+                confirm: true,
+                server: 'failing',
+                meanwhile: () => upload.pressDeleteDropzone('Payslips'),
+            });
+            await upload.confirmOpenDropzoneDelete();
+
+            await vi.waitFor(() => expect(upload.dropzonesShown()).toEqual(['Tax documents']));
+            expect(screen.getByText('Could not delete the dropzone. Please try again.')).toBeVisible();
+        });
     });
 
     describe('new dropzone', () => {

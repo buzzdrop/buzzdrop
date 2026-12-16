@@ -149,8 +149,10 @@ export function initDropzoneList(root, initialZones, { now, strings, table, onCo
     async function remove(zone, row) {
         // A second delete would race the first: its failure could outlive the row.
         if (deleting.has(zone)) return;
-        if (!await confirmDelete(row)) return;
+        // Cleared before the dialog, not after: another dropzone's delete may
+        // fail while it is open, and that message has to stay.
         error.textContent = '';
+        if (!await confirmDelete(row)) return;
         deleting.add(zone);
         let result;
         try {

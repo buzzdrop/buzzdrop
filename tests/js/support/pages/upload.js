@@ -592,6 +592,9 @@ export function openUploadPage({
          */
         pressDeleteDropzone: (memo) => user.click(
             within(/** @type {HTMLElement} */ (zoneRow(memo))).getByRole('button', { name: listWords.delete })),
+        /** Confirm the dropzone delete whose dialog pressDeleteDropzone left open. */
+        confirmOpenDropzoneDelete: () => answerConfirmation(page, async () => {},
+            { confirm: true, action: listWords.delete, language }),
         /** How many dropzone deletes the server has received. */
         dropzoneDeletes: zoneDeletes,
         /** Press Collect on a dropzone with a submission. */
