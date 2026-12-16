@@ -336,8 +336,16 @@
             <p id="dz-link-status" class="text-sm text-emerald-300"></p>
             <div class="mt-2 flex gap-2">
                 <input id="dz-link" type="text" readonly class="field-input flex-1 font-mono text-[0.8rem]">
-                <button id="dz-copy-btn" type="button" class="btn-secondary px-4 py-2">{{ _('Copy request link') }}</button>
+                <button id="dz-copy-btn" type="button" aria-label="{{ _('Copy request link') }}" class="btn-secondary px-4 py-2">
+                    <span class="btn-label">
+                        <span class="copy-label">{{ _('Copy request link') }}</span>
+                        <span class="btn-label-sizer" data-label="{{ _('Copy request link') }}" aria-hidden="true"></span>
+                        <span class="btn-label-sizer" data-label="{{ clipboard_feedback_strings.copied }}" aria-hidden="true"></span>
+                        <span class="btn-label-sizer" data-label="{{ clipboard_feedback_strings.failed }}" aria-hidden="true"></span>
+                    </span>
+                </button>
             </div>
+            <p id="dz-copy-status" class="mt-2 text-sm text-slate-300" role="status" aria-label="{{ _('Request link clipboard') }}"></p>
             <a href="{{ url_for('dropzone_list') }}" data-view-link="dropzone_list" class="mt-3 inline-block text-sm font-semibold text-honey-300 hover:text-honey-200">{{ _('See it in your dropzones') }}</a>
         </div>
     </section>

@@ -10,6 +10,9 @@
 export const COPIED_FLASH_MS = 2000;
 export const FAILED_FLASH_MS = 4000;
 
+/** Added to a message the status already shows; looks and reads the same. */
+const NO_BREAK_SPACE = '\u00a0';
+
 /**
  * A flash still on screen: its timer, and the label text it returns to.
  * @type {WeakMap<HTMLElement, {timer: ReturnType<typeof setTimeout>, resting: string | null}>}
@@ -27,9 +30,9 @@ const flashes = new WeakMap();
  * @property {HTMLElement} [label] - the element whose text flashes; the
  *   button's `.copy-label`, or the button itself, by default
  * @property {boolean} [keepStatus] - leave the message in `status` after the
- *   flash, for a status line that isn't only for copies. By default it is
- *   emptied, so that the next copy writes fresh text, which is what makes
- *   assistive tech announce it again.
+ *   flash, for a status line that isn't only for copies, or one that must
+ *   stay readable, such as a failure to copy a link shown once. By default it is
+ *   emptied.
  */
 
 /**
@@ -69,7 +72,9 @@ export function copyWithFeedback(button, source, feedback) {
  * @param {number} duration
  */
 function flash(button, { status, strings, label = button.querySelector('.copy-label') ?? button, keepStatus = false }, outcome, message, duration) {
-    status.textContent = message;
+    // Assistive tech announces a change of text, so the same outcome twice in
+    // a row must not write the same text twice.
+    status.textContent = status.textContent === message ? message + NO_BREAK_SPACE : message;
     // A re-click mid-flash must not capture "Copied!" as the text to return
     // to, which would leave the label stuck on it.
     const pending = flashes.get(button);

@@ -223,6 +223,24 @@ describe('in Polish', () => {
             .toEqual({ question: 'Usunąć tę skrytkę?', subject: 'Tax documents Oczekuje na zgłoszenie · Utworzono 5 sty 2025, 06:00 GMT-5', deleted: false });
     });
 
+    it('says in Polish that a dropzone could not be deleted', async () => {
+        const upload = openUploadPage({ account: 'with-shares', path: '/dropzones', language: 'pl' });
+
+        await upload.deleteDropzone('Tax documents', { confirm: true, server: 'failing' });
+
+        expect(screen.getByText('Nie udało się usunąć skrytki. Spróbuj ponownie.')).toBeVisible();
+    });
+
+    it('says in Polish that the request link was not copied', async () => {
+        const upload = openUploadPage({ account: 'no-shares', path: '/dropzones/new', language: 'pl', clipboard: 'blocked-entirely' });
+        await upload.enterDropzonePassword({ strength: 'strong' });
+        await upload.createDropzone();
+
+        await upload.copyRequestLink();
+
+        expect(screen.getByText('Przeglądarka zablokowała dostęp do schowka, więc nie skopiowano linku do skrytki.')).toBeVisible();
+    });
+
     it('writes the drop list\'s times in Polish', () => {
         openUploadPage({ account: 'with-shares', path: '/drops', language: 'pl' });
 

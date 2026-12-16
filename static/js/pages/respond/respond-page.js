@@ -85,15 +85,6 @@ export function initRespond(root, deps) {
         submitBtn.disabled = false;
     }
 
-    /**
-     * Words for a refusal's code; one the page can't explain gets the
-     * general refusal.
-     * @param {string | undefined} code
-     */
-    function refusalMessage(code) {
-        try { return refusals.text(code || 'invalid_submission'); } catch { return refusals.text('invalid_submission'); }
-    }
-
     submitBtn.addEventListener('click', async () => {
         errorEl.hidden = true;
         const payload = composer.getPayload();
@@ -135,7 +126,7 @@ export function initRespond(root, deps) {
         }
         progress.hide();
         if (result.kind === 'refused') {
-            fail(refusalMessage(result.code));
+            fail(refusals.textOr(result.code, 'invalid_submission'));
             return;
         }
         if (result.kind !== 'submitted') {

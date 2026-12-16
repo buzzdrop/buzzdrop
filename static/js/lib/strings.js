@@ -24,6 +24,9 @@
  * @typedef {object} Strings
  * @property {(key: string, values?: Record<string, string>) => string} text
  *   the string under `key`, with its placeholders filled
+ * @property {(key: string | undefined, fallback: string) => string} textOr
+ *   the string under `key`, or under `fallback` when there is no such string:
+ *   words for a server's code, which the page may not know
  * @property {(key: string, count: number, values?: Record<string, string>) => string} plural
  *   the form of the plural under `key` that `count` takes, with its
  *   placeholders filled; the count itself goes in `values`, formatted
@@ -86,9 +89,16 @@ export function stringsFrom(table, lang) {
         return value;
     }
 
+    /** @type {Strings['text']} */
+    function text(key, values = {}) {
+        return fill(/** @type {string} */ (lookUp(key, 'string', (value) => typeof value === 'string')), values);
+    }
+
     return {
-        text(key, values = {}) {
-            return fill(/** @type {string} */ (lookUp(key, 'string', (value) => typeof value === 'string')), values);
+        text,
+        textOr(key, fallback) {
+            const known = key !== undefined && Object.hasOwn(table, key) && typeof table[key] === 'string';
+            return text(known ? key : fallback);
         },
         plural(key, count, values = {}) {
             const forms = /** @type {PluralForms} */ (lookUp(key, 'plural', isPluralForms));

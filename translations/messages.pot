@@ -351,6 +351,14 @@ msgid "Your browser blocked clipboard access, so the drop link was not copied."
 msgstr ""
 
 #: templates/_clipboard_feedback_strings.html
+msgid "Request link copied to clipboard."
+msgstr ""
+
+#: templates/_clipboard_feedback_strings.html
+msgid "Your browser blocked clipboard access, so the request link was not copied."
+msgstr ""
+
+#: templates/_clipboard_feedback_strings.html
 msgid "One-click link copied to clipboard."
 msgstr ""
 
@@ -558,10 +566,6 @@ msgid "Copy request link"
 msgstr ""
 
 #: templates/_dropzones_strings.html
-msgid "Copied."
-msgstr ""
-
-#: templates/_dropzones_strings.html
 msgid "Collecting…"
 msgstr ""
 
@@ -615,6 +619,10 @@ msgstr[1] ""
 
 #: templates/_dropzones_strings.html
 msgid "Could not create the dropzone. Please try again."
+msgstr ""
+
+#: templates/_dropzones_strings.html
+msgid "Could not delete the dropzone. Please try again."
 msgstr ""
 
 #: templates/_dropzones_strings.html
@@ -1296,6 +1304,10 @@ msgstr ""
 
 #: templates/index.html
 msgid "Email me when a submission lands"
+msgstr ""
+
+#: templates/index.html
+msgid "Request link clipboard"
 msgstr ""
 
 #: templates/index.html

@@ -32,7 +32,8 @@ import { required, requiredData } from '../../lib/required.js';
  * @property {{ setRows: (rows: HTMLElement[]) => void }} table
  * @property {(zone: Zone) => void} onCollect
  * @property {(row: HTMLTableRowElement) => Promise<boolean>} confirmDelete - asks before a delete
- * @property {(zone: Zone) => Promise<{ kind: 'deleted' } | { kind: 'refused', code: string | undefined }>} deleteZone
+ * @property {(zone: Zone) => Promise<{ kind: 'deleted' } | { kind: 'refused', code: string | undefined }>} deleteZone -
+ *   rejects when the server gives no answer
  * @property {(count: number) => void} onCount - the list's length, each time it is shown
  */
 
@@ -57,8 +58,11 @@ export function zoneState(zone) {
  */
 export function initDropzoneList(root, initialZones, { now, strings, table, onCollect, confirmDelete, deleteZone, onCount }) {
     const zones = [...initialZones];
+    /** The zones whose delete the server hasn't answered yet. @type {Set<Zone>} */
+    const deleting = new Set();
     const locale = root.documentElement.lang || 'en';
     const statuses = strings.section('statuses');
+    const refusals = strings.section('refusals');
     const template = required(root, '#dropzone-row-template', 'template');
     const filled = required(root, '#dz-filled', 'div');
     const empty = required(root, '#dz-empty', 'div');
@@ -134,14 +138,27 @@ export function initDropzoneList(root, initialZones, { now, strings, table, onCo
      * @param {HTMLTableRowElement} row
      */
     async function remove(zone, row) {
-        if (!await confirmDelete(row)) return;
+        // A second delete would race the first: its failure could outlive the row.
+        if (deleting.has(zone)) return;
+        // Cleared before the dialog, not after: another dropzone's delete may
+        // fail while it is open, and that message has to stay.
         error.textContent = '';
-        const result = await deleteZone(zone);
+        if (!await confirmDelete(row)) return;
+        deleting.add(zone);
+        let result;
+        try {
+            result = await deleteZone(zone);
+        } catch {
+            error.textContent = strings.text('unreachable');
+            return;
+        } finally {
+            deleting.delete(zone);
+        }
         if (result.kind === 'deleted') {
             zones.splice(zones.indexOf(zone), 1);
             show();
-        } else if (result.code === 'login_required') {
-            error.textContent = strings.section('refusals').text('login_required');
+        } else {
+            error.textContent = refusals.textOr(result.code, 'delete_failed');
         }
     }
 

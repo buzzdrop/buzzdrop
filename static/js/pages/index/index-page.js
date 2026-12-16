@@ -103,6 +103,11 @@ export function initIndex(root, deps) {
         respondBase: endpoints.respondBase,
         now: deps.now,
         onCreated: list.add,
+        // The outcome stays on screen: the link is shown only this once, so
+        // whoever missed the button's flash must still see that it failed.
+        copyLink: (button, link, status) => copyWithFeedback(button, link, {
+            status, keepStatus: true, strings: pageStrings.section('clipboard-feedback'), subject: 'requestLink',
+        }),
     });
 
     // --- Drop list ---

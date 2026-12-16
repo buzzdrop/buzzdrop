@@ -359,6 +359,16 @@ msgstr ""
 "przesyłki."
 
 #: templates/_clipboard_feedback_strings.html
+msgid "Request link copied to clipboard."
+msgstr "Skopiowano do schowka link do skrytki."
+
+#: templates/_clipboard_feedback_strings.html
+msgid "Your browser blocked clipboard access, so the request link was not copied."
+msgstr ""
+"Przeglądarka zablokowała dostęp do schowka, więc nie skopiowano linku do "
+"skrytki."
+
+#: templates/_clipboard_feedback_strings.html
 msgid "One-click link copied to clipboard."
 msgstr "Skopiowano link z hasłem do schowka."
 
@@ -577,10 +587,6 @@ msgid "Copy request link"
 msgstr "Skopiuj link do skrytki"
 
 #: templates/_dropzones_strings.html
-msgid "Copied."
-msgstr "Skopiowano."
-
-#: templates/_dropzones_strings.html
 msgid "Collecting…"
 msgstr "Odbieranie…"
 
@@ -636,6 +642,10 @@ msgstr[2] "Pokazano %(first)s–%(last)s, łącznie %(count)s skrytek"
 #: templates/_dropzones_strings.html
 msgid "Could not create the dropzone. Please try again."
 msgstr "Nie udało się utworzyć skrytki. Spróbuj ponownie."
+
+#: templates/_dropzones_strings.html
+msgid "Could not delete the dropzone. Please try again."
+msgstr "Nie udało się usunąć skrytki. Spróbuj ponownie."
 
 #: templates/_dropzones_strings.html
 msgid "Your session has expired. Log in again to manage your dropzones."
@@ -1357,6 +1367,10 @@ msgstr "Dopisek"
 #: templates/index.html
 msgid "Email me when a submission lands"
 msgstr "Powiadom mnie e-mailem o nowym zgłoszeniu"
+
+#: templates/index.html
+msgid "Request link clipboard"
+msgstr "Schowek – link do skrytki"
 
 #: templates/index.html
 msgid "See it in your dropzones"

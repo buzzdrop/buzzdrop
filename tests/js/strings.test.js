@@ -22,6 +22,20 @@ test('an unknown key throws, naming it', () => {
     assert.throws(() => strings.text('copyed'), /"copyed"/);
 });
 
+test('textOr reads the string under the key, or the fallback when the key is missing or unknown', () => {
+    const strings = stringsFrom({ expired: 'Expired.', failed: 'Failed.' }, 'en');
+
+    assert.equal(strings.textOr('expired', 'failed'), 'Expired.');
+    assert.equal(strings.textOr('teapot', 'failed'), 'Failed.');
+    assert.equal(strings.textOr(undefined, 'failed'), 'Failed.');
+});
+
+test('textOr throws when the fallback is unknown, naming it', () => {
+    const strings = stringsFrom({ expired: 'Expired.' }, 'en');
+
+    assert.throws(() => strings.textOr('teapot', 'failed'), /"failed"/);
+});
+
 test('a section holds its own strings', () => {
     const strings = stringsFrom({ 'clipboard-feedback': { failed: 'Failed' } }, 'en');
 

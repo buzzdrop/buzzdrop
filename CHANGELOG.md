@@ -18,6 +18,8 @@ None.
 
 - **The Copy button next to a new drop's password is no longer cut off on a narrow phone** (#510). In Polish it ran past the edge of a 375 px screen; the buttons now wrap.
 - **Logging out while a page is still loading no longer leaves you logged in** (#520). A script or a background request that finished just after the logout could bring the session back, with no "Logged out successfully" message. A session now lasts `PERMANENT_SESSION_LIFETIME` (8 hours by default) from the last page you opened; background requests no longer extend it.
+- **A dropzone that can't be deleted now says why** (#522): the server can't be reached, the page is from an earlier session, or something else went wrong. Until now only an expired session had a message, and otherwise the row just stayed. A dropzone already deleted, for example in another tab, leaves the list.
+- **Copy request link says when the copy failed, and works over plain HTTP** (#522). Until now a blocked copy did nothing visible, and the link, which is shown only once, could be lost.
 
 ## 0.4.0 — 2026-12-12
 
