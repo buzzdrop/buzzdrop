@@ -72,7 +72,7 @@ The reversed flow (`docs/adr/0001-dropzone-reverse-flow.md`): a requester create
 
 1. The browser draws a random dropzone secret `s` (32B) and a salt, then the BKV3 ladder from the dropzone password: `master = PBKDF2-SHA256(password, salt, 600k)`, `Kw = HKDF(master, salt, 'dz-wrap')`, `V = HKDF(master, salt, 'ver')`.
 2. `wS = AES-GCM(Kw, s)`; `SV = HKDF(s, 'submit')` — proof of request-link possession, one-way over a random secret so not offline-crackable like `V`.
-3. `POST /api/dropzones` `{salt, ws, v, sv, expiry, notify_on_submission, notification_email, memo}` → `{dropzone_id}`. The server stores those and never sees `s` or the password.
+3. `POST /api/dropzones` `{salt, ws, v, sv, expiry, notify_on_submission, notification_email, memo}` → `{dropzone_id}`. The server stores those and never sees `s` or the password. It refuses an `expiry` by the same rule as `/upload` (400 `invalid_expiry`).
 4. The browser assembles the request link `/dropzone/<id>#s=<hex>`: `s` rides in the fragment and never reaches the server. One zone, one link — a dead link means a new dropzone.
 
 ### Submission (responder)

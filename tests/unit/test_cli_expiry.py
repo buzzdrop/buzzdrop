@@ -27,7 +27,7 @@ def test_an_expiry_without_a_zone_is_refused_before_anything_is_sent(raw):
         buzz.expiry_argument(raw)
 
 
-@pytest.mark.parametrize('raw, sent', zip(MOMENTS_IN_RANGE, [FIRST_MOMENT, LAST_MOMENT]))
+@pytest.mark.parametrize('raw, sent', list(zip(MOMENTS_IN_RANGE, [FIRST_MOMENT, LAST_MOMENT])))
 def test_the_first_and_last_moments_utc_can_name_are_sent(raw, sent):
     assert buzz.expiry_argument(raw) == to_utc_iso(sent)
 

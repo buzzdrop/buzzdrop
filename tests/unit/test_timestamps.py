@@ -74,7 +74,7 @@ def test_parse_expiry_refuses_a_time_without_an_offset(raw):
         parse_expiry(raw)
 
 
-@pytest.mark.parametrize('raw, stored', zip(MOMENTS_IN_RANGE, [FIRST_MOMENT, LAST_MOMENT]))
+@pytest.mark.parametrize('raw, stored', list(zip(MOMENTS_IN_RANGE, [FIRST_MOMENT, LAST_MOMENT])))
 def test_parse_expiry_takes_the_first_and_last_moments_utc_can_name(raw, stored):
     assert parse_expiry(raw) == to_utc_iso(stored)
 
