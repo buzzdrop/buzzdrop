@@ -1693,6 +1693,82 @@
           }
         },
         {
+          "name": "before-year-1",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "expiry": "0001-01-01T00:59:59.999+01:00"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_expiry",
+              "error": "Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00"
+            }
+          }
+        },
+        {
+          "name": "after-year-9999",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "expiry": "9999-12-31T23:00:00.000-01:00"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_expiry",
+              "error": "Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00"
+            }
+          }
+        },
+        {
           "name": "upload",
           "as": "testuser",
           "request": {
@@ -4643,6 +4719,68 @@
               "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
               "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
               "expiry": "2099-01-01T00:00"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_expiry",
+              "error": "Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00"
+            }
+          }
+        },
+        {
+          "name": "expiry-before-year-1",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "expiry": "0001-01-01T00:59:59.999+01:00"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_expiry",
+              "error": "Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00"
+            }
+          }
+        },
+        {
+          "name": "expiry-after-year-9999",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "expiry": "9999-12-31T23:00:00.000-01:00"
             }
           },
           "response": {

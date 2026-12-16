@@ -20,6 +20,7 @@ None.
 - **Logging out while a page is still loading no longer leaves you logged in** (#520). A script or a background request that finished just after the logout could bring the session back, with no "Logged out successfully" message. A session now lasts `PERMANENT_SESSION_LIFETIME` (8 hours by default) from the last page you opened; background requests no longer extend it.
 - **A dropzone that can't be deleted now says why** (#522): the server can't be reached, the page is from an earlier session, or something else went wrong. Until now only an expired session had a message, and otherwise the row just stayed. A dropzone already deleted, for example in another tab, leaves the list.
 - **Copy request link says when the copy failed, and works over plain HTTP** (#522). Until now a blocked copy did nothing visible, and the link, which is shown only once, could be lost.
+- **An expiry outside the years 1 to 9999 is refused instead of failing with a server error** (#526). `POST /upload` and `POST /api/dropzones` answer 400 `invalid_expiry`, and `POST /api/token` answers 400 `invalid_expiry_days` when `expires_in_days` goes past the year 9999. `buzz --expiry` says the time is out of range and sends nothing.
 
 ## 0.4.0 — 2026-12-12
 

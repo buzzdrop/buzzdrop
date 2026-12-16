@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from conftest import FIRST_MOMENT, LAST_MOMENT, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE
 from timestamps import (
     now_iso,
     parse_expiry,
@@ -69,6 +70,17 @@ def test_parse_expiry_takes_an_exact_moment_and_stores_it_in_utc():
 @pytest.mark.parametrize('raw', ['2026-10-08T21:00', '2026-10-08', 'tomorrow', ''])
 def test_parse_expiry_refuses_a_time_without_an_offset(raw):
     # A wall-clock time without a zone can't be pinned to an instant.
+    with pytest.raises(ValueError):
+        parse_expiry(raw)
+
+
+@pytest.mark.parametrize('raw, stored', zip(MOMENTS_IN_RANGE, [FIRST_MOMENT, LAST_MOMENT]))
+def test_parse_expiry_takes_the_first_and_last_moments_utc_can_name(raw, stored):
+    assert parse_expiry(raw) == to_utc_iso(stored)
+
+
+@pytest.mark.parametrize('raw', MOMENTS_OUT_OF_RANGE)
+def test_parse_expiry_refuses_a_moment_utc_cannot_name(raw):
     with pytest.raises(ValueError):
         parse_expiry(raw)
 

@@ -350,7 +350,7 @@ function canonicalHex(value) {
 
 /**
  * timestamps.parse_expiry: an exact moment, an ISO time with a zone (the
- * page sends `Date.toISOString()`). `undefined` for anything else, which
+ * page sends `Date.toISOString()`), in years 1 to 9999 once in UTC. `undefined` for anything else, which
  * app.py refuses with a 400; null for no expiry.
  * @param {string | null} value
  * @returns {Date | null | undefined}
@@ -359,7 +359,8 @@ function parseExpiry(value) {
     if (!value) return null;
     if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(value)) return undefined;
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    const year = date.getUTCFullYear(); // NaN for a date that doesn't exist
+    return year >= 1 && year <= 9999 ? date : undefined;
 }
 
 /**

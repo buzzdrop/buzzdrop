@@ -1237,7 +1237,12 @@ def create_api_token():
         return {'error': 'expires_in_days must be a positive integer',
                 'code': 'invalid_expiry_days'}, 400
 
-    expires_at = utcnow() + timedelta(days=requested_expiry_days)
+    try:
+        expires_at = utcnow() + timedelta(days=requested_expiry_days)
+    except OverflowError:  # past year 9999, or past what timedelta holds (#526)
+        return {'error': 'expires_in_days is too large',
+                'code': 'invalid_expiry_days'}, 400
+
     try:
         raw_token = generate_api_token(requested_username, expires_at=expires_at,
                                        label=data.get('label'))
