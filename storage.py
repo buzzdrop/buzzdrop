@@ -10,6 +10,10 @@ import boto3
 from botocore.exceptions import ClientError
 
 
+# How much of a stored blob retrieve() reads, and yields, at a time.
+READ_CHUNK_BYTES = 8192
+
+
 class StorageBackend(ABC):
     """Abstract base class for storage backends."""
     
@@ -146,7 +150,7 @@ class LocalStorage(StorageBackend):
         try:
             with open(path, 'rb') as f:
                 while True:
-                    chunk = f.read(8192)  # 8KB chunks
+                    chunk = f.read(READ_CHUNK_BYTES)
                     if not chunk:
                         break
                     yield chunk
@@ -249,7 +253,7 @@ class S3Storage(StorageBackend):
             response = self.client.get_object(Bucket=self.bucket, Key=s3_key)
             
             # Stream the response body in chunks
-            for chunk in iter(lambda: response['Body'].read(8192), b''):
+            for chunk in iter(lambda: response['Body'].read(READ_CHUNK_BYTES), b''):
                 yield chunk
         
         except ClientError as e:

@@ -22,7 +22,7 @@ import pytest
 
 from conftest import TICK
 from db import create_backend
-from db.sqlite_backend import _MAX_VARS_PER_STATEMENT
+from db.sqlite_backend import _MAX_VARS_PER_STATEMENT, _TICKET_HEX_LENGTH
 
 # How long, in these tests, a share may stay pending and a release may wait
 # for its download or collection.
@@ -272,6 +272,24 @@ def test_release_mints_download_ticket(backend):
         bytes.fromhex(_download_ticket(_H))).hexdigest()
 
 
+def _malformed_tickets(ticket):
+    """What isn't a ticket, the real one a character short or long included."""
+    assert len(ticket) == _TICKET_HEX_LENGTH
+    return ('', 'nothex', None, 42, ticket[:-1], ticket + '0', 'g' * _TICKET_HEX_LENGTH,
+            'ż' * _TICKET_HEX_LENGTH, '٣' * _TICKET_HEX_LENGTH, ticket.upper())
+
+
+def test_claim_download_with_a_malformed_ticket(backend):
+    _bound_share(backend)
+    assert backend.files.attempt_key_release('f1', _V, 3, False)['status'] == 'ok'
+    ticket = _download_ticket(_H)
+
+    for junk in _malformed_tickets(ticket):
+        result = backend.files.claim_download_with_ticket('f1', junk, '1.2.3.4')
+        assert result['status'] == 'forbidden', junk
+    assert backend.files.claim_download_with_ticket('f1', ticket, '1.2.3.4')['status'] == 'ok'
+
+
 def test_claim_download_with_ticket(backend):
     _bound_share(backend)
 
@@ -449,6 +467,25 @@ def test_attempt_key_release_lockout_preserves_report(backend):
     result = backend.files.attempt_key_release('f1', 'dd' * 32, 1, False)
     assert result['status'] == 'locked'
     assert backend.files.get_by_id('f1')['decryption_success'] is True
+
+
+@pytest.mark.parametrize('max_attempts', [1, 2, 3])
+def test_attempt_key_release_takes_the_right_verifier_on_the_last_attempt(backend, max_attempts):
+    _bound_share(backend)
+    for used in range(1, max_attempts):
+        miss = backend.files.attempt_key_release('f1', 'cc' * 32, max_attempts, False)
+        assert (miss['status'], miss['attempts_remaining']) == ('denied', max_attempts - used)
+
+    assert backend.files.attempt_key_release('f1', _V, max_attempts, False)['status'] == 'ok'
+
+
+def test_attempt_key_release_when_the_limit_drops_below_the_attempts_made(backend):
+    """The operator lowers the setting between two attempts."""
+    _bound_share(backend)
+    for _ in range(2):
+        assert backend.files.attempt_key_release('f1', 'cc' * 32, 3, False)['status'] == 'denied'
+
+    assert backend.files.attempt_key_release('f1', _V, 1, False)['status'] == 'locked'
 
 
 def test_attempt_key_release_burn_on_lockout(backend):
@@ -866,6 +903,29 @@ def test_attempt_dropzone_release_lockout(backend):
         'dz-1', _DZ_V, 1, False)['status'] == 'locked'
 
 
+@pytest.mark.parametrize('max_attempts', [1, 2, 3])
+def test_attempt_dropzone_release_takes_the_right_verifier_on_the_last_attempt(backend, max_attempts):
+    _consumed_zone(backend)
+    for used in range(1, max_attempts):
+        miss = backend.files.attempt_dropzone_release('dz-1', _WRONG_V, max_attempts, False)
+        assert (miss['status'], miss['attempts_remaining']) == ('denied', max_attempts - used)
+
+    assert backend.files.attempt_dropzone_release('dz-1', _DZ_V, max_attempts, False)['status'] == 'ok'
+
+
+def test_attempt_dropzone_release_race_never_exceeds_max(backend):
+    """max=1 + 8 concurrent misses: the counter stops at 1, all locked."""
+    _consumed_zone(backend)
+    workers = 8
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(
+            lambda _: backend.files.attempt_dropzone_release('dz-1', _WRONG_V, 1, False),
+            range(workers)))
+
+    assert {result['status'] for result in results} == {'locked'}
+    assert backend.files.get_dropzone('dz-1')['attempts'] == 1
+
+
 def test_attempt_dropzone_release_burn_on_lockout(backend):
     _consumed_zone(backend)
     result = backend.files.attempt_dropzone_release('dz-1', _WRONG_V, 1, True)
@@ -1176,7 +1236,7 @@ def test_collect_dropzone_submission_malformed_ticket(backend):
     """A garbage ticket answers 'claimed' — it never reaches
     bytes.fromhex, so no 500."""
     _released_zone(backend)
-    for junk in ('nothex', 'aa', None):
+    for junk in _malformed_tickets(_dz_collect_ticket(_DZ_WS)):
         result = backend.files.collect_dropzone_submission(
             'dz-1', '1.2.3.4', junk)
         assert result['status'] == 'claimed', junk

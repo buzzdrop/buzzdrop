@@ -14,6 +14,8 @@ import re
 from html.parser import HTMLParser
 from io import BytesIO
 
+from app import HSTS_MAX_AGE_SECONDS
+
 
 EXPECTED_HEADERS = [
     'Content-Security-Policy',
@@ -158,9 +160,12 @@ def test_referrer_policy(client):
 def test_hsts_header(client):
     response = client.get('/drops/new')
     hsts = response.headers['Strict-Transport-Security']
-    assert 'max-age=' in hsts
-    max_age = int(re.search(r'max-age=(\d+)', hsts).group(1))
-    assert max_age >= 86400, "HSTS max-age should be meaningful"
+    assert hsts == f'max-age={HSTS_MAX_AGE_SECONDS}; includeSubDomains'
+
+
+def test_hsts_lasts_a_year():
+    """A shorter one leaves a returning visitor open to a downgrade."""
+    assert HSTS_MAX_AGE_SECONDS == 365 * 24 * 3600
 
 
 def test_nosniff_header(client):

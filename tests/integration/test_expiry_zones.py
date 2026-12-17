@@ -73,3 +73,11 @@ def test_an_expiry_that_is_not_an_exact_moment_is_refused(
     # pending share can still be finished with a corrected expiry.
     assert files_store.get_by_id(file_id) is None
     assert files_store.get_key_share(file_id)['v'] is None
+
+
+@pytest.mark.parametrize('data', [{}, {'expiry': ''}])
+def test_a_drop_without_an_expiry_never_expires(files_store, key_release_upload, client, data):
+    login_user(client, 'testuser', 'password')
+    file_id, _h, _receipt, response = key_release_upload(data=data)
+    assert response.status_code == 200
+    assert files_store.get_by_id(file_id)['expiry_at'] is None

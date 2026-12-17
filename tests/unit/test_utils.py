@@ -322,3 +322,39 @@ def test_cleanup_orphaned_files_skips_young_files(tmp_path, monkeypatch):
 
     assert removed == 1
     assert young.exists() and not old.exists()
+
+
+def test_a_password_hash_has_a_salt_of_16_characters():
+    """A shorter one brings back precomputed tables."""
+    from auth.env_backend import PASSWORD_SALT_LENGTH, hash_password
+    assert PASSWORD_SALT_LENGTH == 16
+    _method, salt, _digest = hash_password('password').split('$')
+    assert len(salt) == PASSWORD_SALT_LENGTH
+
+
+@pytest.mark.parametrize('password', ['', 'p', 'zażółć', '🔑' * 1000, 'z\u0307'])
+def test_a_password_of_any_length_is_checked_whole(password):
+    from werkzeug.security import check_password_hash
+    from auth.env_backend import hash_password
+    hashed = hash_password(password)
+    assert check_password_hash(hashed, password)
+    assert not check_password_hash(hashed, password + 'x')
+
+
+@pytest.mark.parametrize('filename, allowed', [
+    ('', False), ('.', False), ('drop.', False), ('.txt', True), ('a.b.txt', True), ('drop.txt ', False),
+])
+def test_allowed_file_at_the_edges_of_a_name(app, filename, allowed):
+    with app.app_context():
+        assert allowed_file(filename) is allowed
+
+
+def test_cleanup_with_no_minimum_age_removes_a_file_made_this_instant(tmp_path, monkeypatch):
+    import os, time
+    from utils import cleanup_orphaned_files
+    (tmp_path / 'orphan').write_bytes(b'')
+    now = 1_750_000_000
+    os.utime(tmp_path / 'orphan', (now, now))
+    monkeypatch.setattr(time, 'time', lambda: float(now))
+
+    assert cleanup_orphaned_files(str(tmp_path), tracked_files=set()) == 1

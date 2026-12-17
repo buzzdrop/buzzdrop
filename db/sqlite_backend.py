@@ -31,6 +31,12 @@ _SQLITE_MAGIC = b'SQLite format 3\x00'
 # SQLite variable limit is 999 (newer builds allow more); chunk well under it.
 _MAX_VARS_PER_STATEMENT = 500
 
+# How long a writer waits for another's lock before "database is locked".
+_BUSY_TIMEOUT_MS = 10_000
+
+# A download or collect ticket is an HKDF-SHA256 output, 32 bytes, as hex.
+_TICKET_HEX_LENGTH = 64
+
 _SAFE_IDENTIFIER = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 
 
@@ -342,9 +348,9 @@ def _download_ticket(h_hex: str) -> str:
 
 
 def _is_valid_ticket(ticket_hex) -> bool:
-    """A claim ticket is 64 lowercase hex — anything else fails as
-    'claimed' before it can reach bytes.fromhex."""
-    return (isinstance(ticket_hex, str) and len(ticket_hex) == 64
+    """A ticket is _TICKET_HEX_LENGTH lowercase hex characters — anything
+    else is refused before it can reach bytes.fromhex."""
+    return (isinstance(ticket_hex, str) and len(ticket_hex) == _TICKET_HEX_LENGTH
             and all(c in '0123456789abcdef' for c in ticket_hex))
 
 
@@ -802,9 +808,7 @@ class SQLiteFileStore(_SQLiteStoreBase, FileStore):
 
             presented = (
                 _ticket_digest(ticket_hex)
-                if isinstance(ticket_hex, str)
-                and len(ticket_hex) == 64
-                and all(c in '0123456789abcdef' for c in ticket_hex)
+                if _is_valid_ticket(ticket_hex)
                 else None
             )
             if (row is None or row['ticket_hash'] is None
@@ -1563,7 +1567,7 @@ class SQLiteBackend(Backend):
             # busy_timeout first: switching to WAL takes a lock, and a
             # second process opening a fresh file must wait for it, not
             # fail with "database is locked" (#386).
-            conn.execute('PRAGMA busy_timeout=10000')
+            conn.execute(f'PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}')
             conn.execute('PRAGMA journal_mode=WAL')
             # Overwrite deleted pages — reduces (but does not eliminate,
             # see docs/true-one-time.md §10) H residue in the db file.

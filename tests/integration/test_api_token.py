@@ -1,6 +1,7 @@
 """Integration tests for API token authentication and the /api/token endpoint."""
 import io
 import os
+import sys
 from datetime import timedelta
 import pytest
 
@@ -109,8 +110,9 @@ def test_create_token_unknown_user(admin_client):
     assert resp.status_code == 404
 
 
-def test_create_token_rejects_invalid_expiry(user_client):
-    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': 0})
+@pytest.mark.parametrize('days', [0, -1, '0', '-1'])
+def test_create_token_rejects_invalid_expiry(user_client, days):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': days})
     assert resp.status_code == 400
     assert resp.get_json()['error'] == 'expires_in_days must be a positive integer'
 
@@ -121,22 +123,28 @@ def test_create_token_accepts_an_expiry_of_one_day(user_client, db_instance, clo
     assert resp.get_json()['expires_at'] == clock.iso(timedelta(days=1))
 
 
-@pytest.mark.parametrize('expires_in_days', [1.5, True, float('inf')])
+# The last two look like digits to str.isdigit(), and int() refuses both: it
+# reads no superscript and no more than sys.get_int_max_str_digits() digits.
+@pytest.mark.parametrize('expires_in_days', [
+    1.5, '1.5', True, None, '', ' ', 'thirty', [], float('inf'), float('-inf'), float('nan'),
+    '²', '9' * (sys.get_int_max_str_digits() + 1),
+])
 def test_create_token_rejects_non_integer_expiry_values(user_client, expires_in_days):
     resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': expires_in_days})
     assert resp.status_code == 400
     assert resp.get_json()['error'] == 'expires_in_days must be a positive integer'
 
 
-def test_create_token_accepts_the_longest_lifetime(user_client, db_instance, clock):
-    resp = user_client.post('/api/token', headers=_csrf_headers(user_client),
-                            json={'expires_in_days': MAX_TOKEN_EXPIRY_DAYS})
+@pytest.mark.parametrize('days', [MAX_TOKEN_EXPIRY_DAYS, float(MAX_TOKEN_EXPIRY_DAYS), f' {MAX_TOKEN_EXPIRY_DAYS} '])
+def test_create_token_accepts_the_longest_lifetime(user_client, db_instance, clock, days):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': days})
     assert resp.status_code == 201
     assert resp.get_json()['expires_at'] == clock.iso(timedelta(days=MAX_TOKEN_EXPIRY_DAYS))
 
 
 # One day too long, and more days than a date can hold (#526).
-@pytest.mark.parametrize('days', [MAX_TOKEN_EXPIRY_DAYS + 1, timedelta.max.days + 1])
+@pytest.mark.parametrize('days', [
+    MAX_TOKEN_EXPIRY_DAYS + 1, str(MAX_TOKEN_EXPIRY_DAYS + 1), timedelta.max.days + 1, 1e308])
 def test_create_token_rejects_a_longer_lifetime(user_client, db_instance, days):
     resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': days})
     assert resp.status_code == 400
@@ -163,14 +171,26 @@ def test_create_token_without_a_label_stores_none(user_client, db_instance, body
     assert _created_token_labels(user_client) == [None]
 
 
-def test_create_token_accepts_a_label_of_the_maximum_length(user_client, db_instance):
-    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': 'x' * TOKEN_LABEL_MAX_LENGTH})
+# The limit counts characters, not bytes, so each of these has the most: in
+# one byte each, two, four, and as letters with a combining accent of their own.
+LONGEST_LABELS = [
+    'x' * TOKEN_LABEL_MAX_LENGTH,
+    'ż' * TOKEN_LABEL_MAX_LENGTH,
+    '🔑' * TOKEN_LABEL_MAX_LENGTH,
+    'z\u0307' * (TOKEN_LABEL_MAX_LENGTH // 2),
+]
+
+
+@pytest.mark.parametrize('label', LONGEST_LABELS)
+def test_create_token_accepts_a_label_of_the_maximum_length(user_client, db_instance, label):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': f' {label} '})
     assert resp.status_code == 201
-    assert _created_token_labels(user_client) == ['x' * TOKEN_LABEL_MAX_LENGTH]
+    assert _created_token_labels(user_client) == [label]
 
 
 @pytest.mark.parametrize('label, error', [
-    ('x' * (TOKEN_LABEL_MAX_LENGTH + 1), f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters'),
+    *((label + label[-1], f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters')
+      for label in LONGEST_LABELS),
     ('line\nbreak', 'label must not contain control characters'),
     ('line\u2028break', 'label must not contain control characters'),
     ('zero\u200bwidth', 'label must not contain control characters'),
@@ -445,3 +465,14 @@ def test_upload_token_sets_uploaded_by(app, client, db_instance, key_share):
         repo = FileRepository()
         entry = repo.get_by_id(file_id)
     assert entry['uploaded_by'] == 'testuser'
+
+
+# SQLite's largest INTEGER, the type of a token's id.
+MAX_SQLITE_INTEGER = 2**63 - 1
+
+
+@pytest.mark.parametrize('token_id', [0, MAX_SQLITE_INTEGER])
+def test_revoking_an_id_no_token_has_is_a_404(user_client, db_instance, token_id):
+    """A larger id still answers 500: it is left out until that is fixed."""
+    resp = user_client.post(f'/api/tokens/{token_id}/revoke', headers=_csrf_headers(user_client))
+    assert resp.status_code == 404

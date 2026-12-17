@@ -6,7 +6,10 @@ from timestamps import now_iso
 import pytest
 
 from conftest import TICK
-from tokens import DEFAULT_TOKEN_EXPIRY_DAYS, MAX_TOKEN_EXPIRY_DAYS
+from tokens import (
+    DEFAULT_TOKEN_EXPIRY_DAYS, MAX_TOKEN_EXPIRY_DAYS, TOKEN_HASH_BYTES,
+    TOKEN_HASH_ITERATIONS,
+)
 
 DEFAULT_LIFETIME = timedelta(days=DEFAULT_TOKEN_EXPIRY_DAYS)
 
@@ -333,3 +336,31 @@ def test_list_api_tokens_filters_expired_and_legacy_tokens(app, db_instance, clo
         assert tokens[0]['username'] == 'testuser'
         assert tokens[0]['expires_at'] is not None
         assert len(table.all()) == 1
+
+
+def test_a_token_hash_takes_310000_iterations():
+    """Another count orphans every stored token, and a lower one makes a stolen
+    database cheaper to search."""
+    assert TOKEN_HASH_ITERATIONS == 310_000
+
+
+def test_a_token_hash_is_32_bytes():
+    """Another length orphans every stored token."""
+    assert TOKEN_HASH_BYTES == 32
+
+
+@pytest.mark.parametrize('raw_token', ['', 'a' * 64, 'żółć', '🔑', 'a' * 100_000])
+def test_a_token_is_hashed_with_those_parameters(app, raw_token):
+    """Any text a client sends as a token gets a hash, whatever its length."""
+    from tokens import _get_token_hash_secret, _hash_token
+    with app.app_context():
+        expected = hashlib.pbkdf2_hmac(
+            'sha256', raw_token.encode(), _get_token_hash_secret(),
+            TOKEN_HASH_ITERATIONS, dklen=TOKEN_HASH_BYTES)
+        assert _hash_token(raw_token) == expected.hex()
+
+
+def test_list_api_tokens_of_no_tokens(app, db_instance):
+    with app.app_context():
+        from tokens import list_api_tokens
+        assert list_api_tokens() == []

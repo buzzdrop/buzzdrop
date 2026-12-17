@@ -1,11 +1,12 @@
 """Storage backend prefix reads and sizes — the envelope salt and the
 download Content-Length come from these."""
 import os
+from io import BytesIO
 from unittest.mock import MagicMock
 
 import pytest
 
-from storage import LocalStorage, S3Storage, StorageError
+from storage import READ_CHUNK_BYTES, LocalStorage, S3Storage, StorageError
 
 
 @pytest.fixture
@@ -68,3 +69,58 @@ def test_s3_size_reads_content_length():
 
     assert storage.size('uploads/uuid') == 512
     client.head_object.assert_called_once_with(Bucket='bucket', Key='uploads/uuid')
+
+
+# How many bytes a blob has, and the sizes of the chunks it is read in.
+CHUNKED_SIZES = [
+    (0, []),
+    (1, [1]),
+    (READ_CHUNK_BYTES - 1, [READ_CHUNK_BYTES - 1]),
+    (READ_CHUNK_BYTES, [READ_CHUNK_BYTES]),
+    (READ_CHUNK_BYTES + 1, [READ_CHUNK_BYTES, 1]),
+    (2 * READ_CHUNK_BYTES, [READ_CHUNK_BYTES, READ_CHUNK_BYTES]),
+]
+
+
+@pytest.mark.parametrize('size, chunk_sizes', CHUNKED_SIZES)
+def test_local_retrieve_reads_the_whole_blob_in_chunks(local, size, chunk_sizes):
+    data = os.urandom(size)
+    path = _write(local, data=data)
+
+    chunks = list(local.retrieve(path))
+
+    assert [len(chunk) for chunk in chunks] == chunk_sizes
+    assert b''.join(chunks) == data
+
+
+@pytest.mark.parametrize('size, chunk_sizes', CHUNKED_SIZES)
+def test_s3_retrieve_reads_the_whole_blob_in_chunks(size, chunk_sizes):
+    data = os.urandom(size)
+    storage = S3Storage('bucket', 'key', 'secret')
+    storage.client = MagicMock()
+    storage.client.get_object.return_value = {'Body': BytesIO(data)}
+
+    chunks = list(storage.retrieve('uploads/uuid'))
+
+    assert [len(chunk) for chunk in chunks] == chunk_sizes
+    assert b''.join(chunks) == data
+
+
+@pytest.mark.parametrize('length', [23, 24, 25])
+def test_local_read_prefix_around_the_blobs_own_length(local, length):
+    data = b'BKV3-salt-and-ciphertext'
+    assert local.read_prefix(_write(local, data=data), length) == data[:length]
+
+
+@pytest.mark.parametrize('pages, keys', [
+    ([{}], []),
+    ([{'Contents': [{'Key': 'uploads/a'}]}], ['uploads/a']),
+    ([{'Contents': [{'Key': 'uploads/a'}]}, {'Contents': [{'Key': 'uploads/b'}]}], ['uploads/a', 'uploads/b']),
+])
+def test_s3_list_files_goes_through_every_page(pages, keys):
+    """S3 lists at most 1000 objects to a page."""
+    storage = S3Storage('bucket', 'key', 'secret')
+    storage.client = MagicMock()
+    storage.client.get_paginator.return_value.paginate.return_value = pages
+
+    assert storage.list_files() == keys

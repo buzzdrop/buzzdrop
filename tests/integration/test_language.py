@@ -14,6 +14,7 @@ from flask import url_for
 from werkzeug.exceptions import InternalServerError
 
 from app import handle_server_error
+import i18n
 from conftest import CSRF_TOKEN
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -154,11 +155,16 @@ def test_the_language_cookie_flags(client):
 
     cookie = response.headers['Set-Cookie']
     assert cookie.startswith('lang=pl;')
-    assert 'Max-Age=31536000' in cookie
+    assert f'Max-Age={i18n.LANGUAGE_COOKIE_MAX_AGE}' in cookie.split('; ')
     assert 'SameSite=Lax' in cookie
     assert 'HttpOnly' in cookie
     assert 'Path=/' in cookie
     assert 'Secure' not in cookie  # SESSION_COOKIE_SECURE is off under test
+
+
+def test_the_language_cookie_lasts_a_year():
+    """The browser counts it down: what the App hands it is all there is to test."""
+    assert i18n.LANGUAGE_COOKIE_MAX_AGE == 365 * 24 * 3600
 
 
 def test_the_language_cookie_is_secure_when_session_cookies_are(app, client):

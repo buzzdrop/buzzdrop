@@ -1,5 +1,7 @@
 """Unit tests for configuration validation and session cookie hardening."""
 import os
+import re
+import runpy
 import subprocess
 import sys
 
@@ -326,3 +328,36 @@ def test_get_config_strips_whitespace(monkeypatch):
     monkeypatch.setenv('FLASK_ENV', ' production ')
 
     assert get_config() is ProductionConfig
+
+
+NUMBERS_FROM_THE_ENVIRONMENT = [
+    'PERMANENT_SESSION_LIFETIME', 'MAX_CONTENT_LENGTH', 'SMTP_PORT', 'SMTP_TIMEOUT_SECONDS',
+    'TRUSTED_PROXY_HOPS', 'KEY_RELEASE_MAX_ATTEMPTS', 'KEY_SHARE_PENDING_TTL_SECONDS',
+    'KEY_RELEASE_DOWNLOAD_TTL_SECONDS', 'DROPZONE_MAX_ATTEMPTS', 'DROPZONE_COLLECT_TTL_SECONDS',
+    'EXPIRY_SWEEP_INTERVAL_SECONDS',
+]
+
+
+def _fresh_config():
+    """config.py run again: it reads the environment when it loads."""
+    return runpy.run_path(config.__file__)['Config']
+
+
+@pytest.mark.parametrize('name', NUMBERS_FROM_THE_ENVIRONMENT)
+def test_a_number_is_read_from_the_environment(monkeypatch, name):
+    monkeypatch.setenv(name, ' 4321 ')
+    assert getattr(_fresh_config(), name) == 4321
+
+
+@pytest.mark.parametrize('name', NUMBERS_FROM_THE_ENVIRONMENT)
+@pytest.mark.parametrize('value', ['', 'ten', '1.5', '1e3', 'inf', 'nan'])
+def test_a_setting_that_is_not_a_whole_number_stops_the_start(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError, match='invalid literal for int'):
+        _fresh_config()
+
+
+def test_every_number_from_the_environment_is_tested():
+    with open(config.__file__, encoding='utf-8') as source:
+        found = re.findall(r"int\(\s*os\.getenv\('(\w+)'", source.read())
+    assert sorted(found) == sorted(NUMBERS_FROM_THE_ENVIRONMENT)
