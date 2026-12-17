@@ -93,9 +93,10 @@ export async function openRespondPage({
         const button = queryButton();
         if (button) expect(button).toBeEnabled();
     });
-    /** @param {string} name */
-    const toFile = (name) => new window.File([new Uint8Array([120])], name);
-    const selectFile = (/** @type {string} */ name) => user.upload(screen.getByLabelText(words.file), toFile(name));
+    /** @param {string} name @param {number} [size] - in bytes */
+    const toFile = (name, size = 1) => new window.File([new Uint8Array(size).fill(120)], name);
+    const selectFile = (/** @type {string} */ name, /** @type {number | undefined} */ size = undefined) => user.upload(
+        screen.getByLabelText(words.file), toFile(name, size));
     const writeNote = async (/** @type {string} */ text) => {
         await user.click(screen.getByRole('tab', { name: words.noteTab }));
         const field = screen.getByLabelText(words.note);
@@ -115,8 +116,8 @@ export async function openRespondPage({
         selectFile,
         writeNote,
         submit,
-        async submitFile(/** @type {string} */ name) {
-            await selectFile(name);
+        async submitFile(/** @type {string} */ name, /** @type {number | undefined} */ size = undefined) {
+            await selectFile(name, size);
             await submit();
         },
         async submitNote(/** @type {string} */ text) {

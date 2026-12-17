@@ -3,7 +3,7 @@
 // sv = HKDF(s,'submit'), the proof of link possession. s itself is never
 // sent; everything the server stores is ciphertext or one-way material.
 
-import { MIN_PLAINTEXT_LENGTH } from '../../lib/bkp.js';
+import { MAX_NAME_BYTES, MIN_PLAINTEXT_LENGTH } from '../../lib/bkp.js';
 import { MIN_SUBMISSION_LENGTH } from '../../lib/dropzone-crypto.js';
 
 /**
@@ -34,9 +34,9 @@ import { MIN_SUBMISSION_LENGTH } from '../../lib/dropzone-crypto.js';
  *   | { kind: 'unreachable' }} SubmitResult
  */
 
-// Room in a note's request for all but the note itself: the other fields and
+// Room in a request for all but the sealed file or note: the other fields and
 // the multipart headers and boundaries, up to 70 characters each.
-export const NOTE_FORM_BYTES = 1024;
+export const FORM_BYTES = 1024;
 
 /**
  * The longest note, in bytes, that fits in a request of `maxRequestBytes`: sealing
@@ -45,8 +45,21 @@ export const NOTE_FORM_BYTES = 1024;
  * @returns {number}
  */
 export function maxNoteBytes(maxRequestBytes) {
-    const sealed = Math.floor((maxRequestBytes - NOTE_FORM_BYTES) / 4) * 3;
+    const sealed = Math.floor((maxRequestBytes - FORM_BYTES) / 4) * 3;
     return Math.max(0, sealed - MIN_SUBMISSION_LENGTH - MIN_PLAINTEXT_LENGTH);
+}
+
+/**
+ * The longest file called `name`, in bytes, that fits in a request of
+ * `maxRequestBytes`: sealing adds an envelope and the name. Below zero when
+ * not even an empty file fits.
+ * @param {number} maxRequestBytes - the server's cap on the whole request
+ * @param {string} name
+ * @returns {number}
+ */
+export function maxFileBytes(maxRequestBytes, name) {
+    const nameBytes = Math.min(new TextEncoder().encode(name).length, MAX_NAME_BYTES);
+    return maxRequestBytes - FORM_BYTES - MIN_SUBMISSION_LENGTH - MIN_PLAINTEXT_LENGTH - nameBytes;
 }
 
 /**

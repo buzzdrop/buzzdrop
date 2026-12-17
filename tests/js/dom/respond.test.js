@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maxNoteBytes, NOTE_FORM_BYTES } from '../../../static/js/features/dropzone/index.js';
+import { FORM_BYTES, maxFileBytes, maxNoteBytes } from '../../../static/js/features/dropzone/index.js';
 import { openRespondPage, screen } from '../support/pages/respond.js';
 
 const submitButton = () => screen.getByRole('button', { name: 'Encrypt and submit' });
@@ -101,10 +101,12 @@ describe('respond page', () => {
     });
 
     describe('what the composer refuses, with nothing sent', () => {
-        // A request this big has room for a short note only. The note starts
-        // with two-byte letters: the cap counts bytes.
-        const REQUEST_BYTES = NOTE_FORM_BYTES + 128;
+        // A request this big has room for a short note or file only. The note
+        // and the file's name have two-byte letters: the cap counts bytes.
+        const REQUEST_BYTES = FORM_BYTES + 128;
         const LONGEST_NOTE = 'żó'.padEnd(maxNoteBytes(REQUEST_BYTES) - 2, 'x');
+        const FILE_NAME = 'żółć.pdf';
+        const LONGEST_FILE = maxFileBytes(REQUEST_BYTES, FILE_NAME);
 
         it('no file chosen', async () => {
             const page = await openRespondPage();
@@ -133,9 +135,9 @@ describe('respond page', () => {
             expect(page.requestsSent()).toEqual([]);
         });
 
-        it('a file or a note exactly at the size cap is not refused', async () => {
-            const withFile = await openRespondPage({ maxBytes: 1 });
-            await withFile.submitFile('invoice.pdf');
+        it('the longest file and the longest note that fit in a request are not refused', async () => {
+            const withFile = await openRespondPage({ maxBytes: REQUEST_BYTES });
+            await withFile.submitFile(FILE_NAME, LONGEST_FILE);
             expect(withFile.requestsSent()).toHaveLength(1);
 
             const withNote = await openRespondPage({ maxBytes: REQUEST_BYTES });
@@ -143,16 +145,16 @@ describe('respond page', () => {
             expect(withNote.requestsSent()).toHaveLength(1);
         });
 
-        it('a file one byte over the server\'s size cap', async () => {
-            const page = await openRespondPage({ maxBytes: 0 });
+        it('a file one byte longer than fits in a request', async () => {
+            const page = await openRespondPage({ maxBytes: REQUEST_BYTES });
 
-            await page.submitFile('invoice.pdf');
+            await page.submitFile(FILE_NAME, LONGEST_FILE + 1);
 
             expect(screen.getByText('That file is too large for this server.')).toBeVisible();
             expect(page.requestsSent()).toEqual([]);
         });
 
-        it('a note one byte over the server\'s size cap', async () => {
+        it('a note one byte longer than fits in a request', async () => {
             const page = await openRespondPage({ maxBytes: REQUEST_BYTES });
 
             await page.submitNote(`${LONGEST_NOTE}x`);

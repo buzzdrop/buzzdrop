@@ -5,7 +5,8 @@
 // is real.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDropzone, collectDropzone, deleteDropzone, maxNoteBytes, NOTE_FORM_BYTES, submitToDropzone } from '../../static/js/features/dropzone/index.js';
+import { createDropzone, collectDropzone, deleteDropzone, FORM_BYTES, maxFileBytes, maxNoteBytes, submitToDropzone } from '../../static/js/features/dropzone/index.js';
+import { MAX_NAME_BYTES } from '../../static/js/lib/bkp.js';
 import { createDropzoneSecrets, openDropzone, sealSubmission } from '../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
@@ -343,7 +344,8 @@ const LONGEST_BOUNDARY = 70;
 async function longestBody(form) {
     const response = new Response(form);
     const boundary = /boundary=(.+)$/.exec(String(response.headers.get('Content-Type')))?.[1] ?? '';
-    const body = await response.text();
+    // One character per byte: a file's ciphertext isn't text.
+    const body = new TextDecoder('latin1').decode(await response.arrayBuffer());
     assert.ok(boundary && body.includes(boundary));
     return body.replaceAll(boundary, '-'.repeat(LONGEST_BOUNDARY)).length;
 }
@@ -359,19 +361,50 @@ for (const maxBytes of [4096, 4097, 4098, 4099]) {
 
         const fits = await noteText(longest);
         assert.ok(await longestBody(fits.form) <= maxBytes);
-        assert.ok(fits.length <= maxBytes - NOTE_FORM_BYTES);
-        assert.ok((await noteText(longest + 1)).length > maxBytes - NOTE_FORM_BYTES);
+        assert.ok(fits.length <= maxBytes - FORM_BYTES);
+        assert.ok((await noteText(longest + 1)).length > maxBytes - FORM_BYTES);
     });
 }
 
 test('a one-byte note needs room for its envelope, in base64', async () => {
     const { form } = await submitWith({ kind: 'text', bytes: new Uint8Array(1) }, { status: 200, body: '{}' });
-    const smallest = NOTE_FORM_BYTES + String(form.get('note_text')).length;
+    const smallest = FORM_BYTES + String(form.get('note_text')).length;
 
     assert.equal(maxNoteBytes(smallest), 1);
     assert.equal(maxNoteBytes(smallest - 1), 0);
     // Never negative, however small the cap.
     assert.equal(maxNoteBytes(0), 0);
+});
+
+// The name travels inside the ciphertext, in UTF-8 and cut at MAX_NAME_BYTES.
+for (const [what, name] of [
+    ['a short name', 'plan.txt'],
+    ['a name of two-byte letters', 'żółć.txt'],
+    ['the longest name sent whole', 'n'.repeat(MAX_NAME_BYTES)],
+    ['a name one byte too long to be sent whole', 'n'.repeat(MAX_NAME_BYTES + 1)],
+]) {
+    test(`the longest file under ${what} fits in the request, and fills its share`, async () => {
+        const maxBytes = MAX_NAME_BYTES + 4096;
+        const longest = maxFileBytes(maxBytes, name);
+        const submitFile = async (/** @type {number} */ length) => {
+            const { form } = await submitWith({ kind: 'file', name, bytes: new Uint8Array(length) }, { status: 200, body: '{}' });
+            return { form, length: /** @type {File} */ (form.get('file')).size };
+        };
+
+        const fits = await submitFile(longest);
+        assert.ok(await longestBody(fits.form) <= maxBytes);
+        assert.equal(fits.length, maxBytes - FORM_BYTES);
+        assert.equal((await submitFile(longest + 1)).length, maxBytes - FORM_BYTES + 1);
+    });
+}
+
+test('an empty file needs room for its envelope and its name', async () => {
+    const { form } = await submitWith({ kind: 'file', name: 'plan.txt', bytes: new Uint8Array(0) }, { status: 200, body: '{}' });
+    const smallest = FORM_BYTES + /** @type {File} */ (form.get('file')).size;
+
+    assert.equal(maxFileBytes(smallest, 'plan.txt'), 0);
+    // Below zero, so that even an empty file is over it.
+    assert.equal(maxFileBytes(smallest - 1, 'plan.txt'), -1);
 });
 
 for (const [what, reply, expected] of /** @type {const} */ ([
