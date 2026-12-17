@@ -49,6 +49,10 @@ Each pointer names when to read it. Folder-level `CLAUDE.md` files load on their
 - **Tests** (fixtures, JS test spec, protocol fake, E2E) → `tests/CLAUDE.md`.
 - **CLI** (`cli/buzz`) → `cli/CLAUDE.md`.
 
+## Coding standards
+
+- **No magic numbers.** A number that carries a meaning (a limit, a threshold, a ratio, a duration, a size, a score) gets a named constant, in Python, browser JS, the CLI and tests alike: `MIN_ENTROPY_BITS`, not `45`. The name says what the number is for, and a comment says why it has that value when that isn't obvious. Code that needs the same number imports the constant; where it can't, see `tests/CLAUDE.md` §Boundaries. A number that only does its plain job stays bare: `0` or `1` as an index or a step, `-1` from `indexOf`, example data in a test. When you change code that has a magic number, name it in the same change.
+
 ## Invariants
 
 - **Timestamps are UTC** (`timestamps.py`, #250). Write every stored time with `now_iso()`/`to_utc_iso()`: ISO 8601 with `+00:00`, always with microseconds, because the SQL text comparisons depend on it. Compare against `utcnow()`. Never use a naive `datetime.now()`.

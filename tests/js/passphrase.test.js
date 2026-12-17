@@ -4,10 +4,15 @@ import test from 'node:test';
 import { EFF_WORDLIST } from '../../static/js/lib/eff-wordlist.js';
 import {
     assessPassword,
+    COMMON_PASSWORD_BITS,
+    DIGIT_TAIL_PENALTY_BITS,
     generatePassphrase,
     MAX_PASSPHRASE_WORDS,
     MIN_ENTROPY_BITS,
     MIN_PASSPHRASE_WORDS,
+    REPETITIVE_MAX_BITS,
+    SEQUENTIAL_MAX_BITS,
+    SIMPLE_PASSWORD_CREDIT,
     STRONG_ENTROPY_BITS,
 } from '../../static/js/lib/passphrase.js';
 
@@ -83,6 +88,7 @@ test('common passwords are blocked, including leet variants', () => {
         const result = assessPassword(pw);
         assert.equal(result.blocked, true, `${pw} should be blocked`);
         assert.equal(result.strength, 'common');
+        assert.equal(result.bits, COMMON_PASSWORD_BITS);
     }
 });
 
@@ -147,32 +153,43 @@ test('too few or too many words are scored by their characters, not as a passphr
 const creditPerCharacter = (password, pool) => assessPassword(password).bits / (password.length * Math.log2(pool));
 
 test('one kind of character earns four fifths below 12 characters', () => {
-    assert.ok(Math.abs(creditPerCharacter('qmxkwtzbnph', 26) - 0.8) < 0.001);
+    assert.ok(Math.abs(creditPerCharacter('qmxkwtzbnph', 26) - SIMPLE_PASSWORD_CREDIT) < 0.001);
     assert.ok(Math.abs(creditPerCharacter('qmxkwtzbnphv', 26) - 1) < 0.001);
     // 36 characters, letters and digits, still count as one kind; 43 don't.
-    assert.ok(Math.abs(creditPerCharacter('q7mx2kw9tz4', 36) - 0.8) < 0.001);
+    assert.ok(Math.abs(creditPerCharacter('q7mx2kw9tz4', 36) - SIMPLE_PASSWORD_CREDIT) < 0.001);
     assert.ok(Math.abs(creditPerCharacter('7#2%9&4*8!3', 43) - 1) < 0.001);
 });
 
 test('fewer than four different characters are capped at 20 bits', () => {
-    assert.equal(assessPassword('qmxqqmxxmqxmmq').bits, 20);
-    assert.ok(assessPassword('qmxkqmxxmqxmmq').bits > 20);
+    assert.equal(assessPassword('qmxqqmxxmqxmmq').bits, REPETITIVE_MAX_BITS);
+    assert.ok(assessPassword('qmxkqmxxmqxmmq').bits > REPETITIVE_MAX_BITS);
 });
 
 test('a token written twice is already a repetition, capped at 20 bits', () => {
-    assert.equal(assessPassword('q#mx%kwq#mx%kw').bits, 20);
-    assert.ok(assessPassword('q#mx%kwq#mx%kt').bits > 20);
+    assert.equal(assessPassword('q#mx%kwq#mx%kw').bits, REPETITIVE_MAX_BITS);
+    assert.ok(assessPassword('q#mx%kwq#mx%kt').bits > REPETITIVE_MAX_BITS);
 });
 
 test('input is sequential when more than 6 in 10 of its steps are', () => {
     // 15 steps each: 9 sequential (exactly 0.6), then 10.
-    assert.ok(assessPassword('abcdefghijmxtkwr').bits > 30);
-    assert.equal(assessPassword('abcdefghijkxtmwr').bits, 30);
+    assert.ok(assessPassword('abcdefghijmxtkwr').bits > SEQUENTIAL_MAX_BITS);
+    assert.equal(assessPassword('abcdefghijkxtmwr').bits, SEQUENTIAL_MAX_BITS);
+});
+
+test("a keyboard row's first key starts a sequence only with its neighbour", () => {
+    // 15 steps, 9 of them sequential without the pair (exactly 0.6), so the
+    // pair alone decides.
+    /** @param {string} pair */
+    const isBlocked = (pair) => assessPassword(`abcdefghijmt${pair}fm`).blocked;
+    for (const [firstKey, neighbour, outsideRow] of ['qwz', 'as7', 'zxk', '01k']) {
+        assert.equal(isBlocked(firstKey + neighbour), true, `${firstKey}${neighbour} is a step`);
+        assert.equal(isBlocked(firstKey + outsideRow), false, `${firstKey}${outsideRow} is not a step`);
+    }
 });
 
 test('two digits at the end cost 8 bits, one does not', () => {
     assert.ok(Math.abs(assessPassword('qmxkwtzbnphv7').bits - 13 * Math.log2(36)) < 0.001);
-    assert.ok(Math.abs(assessPassword('qmxkwtzbnphv27').bits - (14 * Math.log2(36) - 8)) < 0.001);
+    assert.ok(Math.abs(assessPassword('qmxkwtzbnphv27').bits - (14 * Math.log2(36) - DIGIT_TAIL_PENALTY_BITS)) < 0.001);
 });
 
 test('a draw past the last whole run of the wordlist is thrown away', (t) => {

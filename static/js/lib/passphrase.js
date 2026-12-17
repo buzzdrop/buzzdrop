@@ -31,6 +31,28 @@ export const MIN_ENTROPY_BITS = 45;
 // At/above this the meter reports "strong" (a 6-word EFF phrase is ~77.5).
 export const STRONG_ENTROPY_BITS = 75;
 
+// What a password with a known weakness is worth. All three are below
+// MIN_ENTROPY_BITS, so any of them blocks it.
+export const COMMON_PASSWORD_BITS = 10;
+export const REPETITIVE_MAX_BITS = 20;
+export const SEQUENTIAL_MAX_BITS = 30;
+
+// Fewer different characters than this count as repetitive.
+const MIN_DISTINCT_CHARACTERS = 4;
+// A larger share of sequential steps than this makes a password sequential.
+const MAX_SEQUENTIAL_FRACTION = 0.6;
+
+// "word + year": this many digits at the end, or more, cost the penalty.
+const MIN_TAIL_DIGITS = 2;
+const DIGIT_TAIL = new RegExp(`\\d{${MIN_TAIL_DIGITS},}$`);
+export const DIGIT_TAIL_PENALTY_BITS = 8;
+
+// A password both shorter than this and drawn from a pool no larger than
+// letters of one case plus digits (26 + 10) keeps only part of its bits.
+const SIMPLE_PASSWORD_LENGTH = 12;
+const SIMPLE_POOL_MAX_SIZE = 36;
+export const SIMPLE_PASSWORD_CREDIT = 0.8;
+
 // The usual suspects, plus a few topical ones. Compared against the
 // lowercase, leet-normalized password and its digit/punct-stripped core.
 const COMMON_PASSWORDS = new Set([
@@ -123,7 +145,7 @@ function sequentialFraction(password) {
         for (const row of KEYBOARD_ROWS) {
             const ai = row.indexOf(a);
             const bi = row.indexOf(b);
-            if (ai !== -1 && Math.abs(ai - bi) === 1) {
+            if (ai !== -1 && bi !== -1 && Math.abs(ai - bi) === 1) {
                 sequential++;
                 break;
             }
@@ -189,7 +211,7 @@ export function assessPassword(password) {
     const stripped = lowered.replace(/[\d\W_]+$/g, '');
     const candidates = [normalizeLeet(lowered), normalizeLeet(stripped)];
     if (candidates.some((c) => COMMON_PASSWORDS.has(c))) {
-        return { strength: 'common', bits: 10, blocked: true };
+        return { strength: 'common', bits: COMMON_PASSWORD_BITS, blocked: true };
     }
 
     // Exact dice math when every token is an EFF word — this is the case
@@ -204,20 +226,20 @@ export function assessPassword(password) {
 
     // Structural penalties: patterns make the effective pool tiny no
     // matter how long the string is.
-    if (isRepetition(password) || new Set(password).size < 4) {
-        bits = Math.min(bits, 20);
+    if (isRepetition(password) || new Set(password).size < MIN_DISTINCT_CHARACTERS) {
+        bits = Math.min(bits, REPETITIVE_MAX_BITS);
     }
-    if (sequentialFraction(password) > 0.6) {
+    if (sequentialFraction(password) > MAX_SEQUENTIAL_FRACTION) {
         // "abcd...z" and friends: entropy is really just (start, length).
-        bits = Math.min(bits, 30);
+        bits = Math.min(bits, SEQUENTIAL_MAX_BITS);
     }
     // "word + year" tail adds far less than the raw math suggests.
-    if (/\d{2,4}$/.test(password) && /[a-zA-Z]/.test(password.slice(0, -2))) {
-        bits -= 8;
+    if (DIGIT_TAIL.test(password) && /[a-zA-Z]/.test(password.slice(0, -MIN_TAIL_DIGITS))) {
+        bits -= DIGIT_TAIL_PENALTY_BITS;
     }
     // Composition rules buy little; a single-class password is cheap.
-    if (password.length < 12 && pool <= 36) {
-        bits = Math.min(bits, password.length * Math.log2(pool) * 0.8);
+    if (password.length < SIMPLE_PASSWORD_LENGTH && pool <= SIMPLE_POOL_MAX_SIZE) {
+        bits = Math.min(bits, password.length * Math.log2(pool) * SIMPLE_PASSWORD_CREDIT);
     }
     return rated(Math.max(0, bits));
 }
