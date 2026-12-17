@@ -384,6 +384,7 @@ for (const [what, name] of [
     ['a name one byte too long to be sent whole', 'n'.repeat(MAX_NAME_BYTES + 1)],
 ]) {
     test(`the longest file under ${what} fits in the request, and fills its share`, async () => {
+        // Room for the longest name, the form and the envelope, and some data.
         const maxBytes = MAX_NAME_BYTES + 4096;
         const longest = maxFileBytes(maxBytes, name);
         const submitFile = async (/** @type {number} */ length) => {
