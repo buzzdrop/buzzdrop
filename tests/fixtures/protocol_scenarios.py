@@ -48,6 +48,12 @@ FILE_CONTENT = 'BKV3 dummy ciphertext'
 NOTE_BYTES = b'BKV3 dummy note ciphertext'
 # An expiry is an exact moment: the page sends Date.toISOString() (#250).
 PAST_EXPIRY = '2000-01-01T00:00:00.000Z'
+# The server stores years 1 to 9999 in UTC (#526): the last moment on each
+# side of both limits, one millisecond (a JS Date's smallest step) apart.
+BEFORE_YEAR_1 = '0001-01-01T00:59:59.999+01:00'
+FIRST_EXPIRY = '0001-01-01T01:00:00.000+01:00'
+LAST_EXPIRY = '9999-12-31T22:59:59.999-01:00'
+AFTER_YEAR_9999 = '9999-12-31T23:00:00.000-01:00'
 MISSING_ID = '00000000-0000-4000-8000-00000000dead'
 
 # What the browser sends: features/share-protocol sets both on begin and on the
@@ -290,7 +296,17 @@ SCENARIOS = [
         'name': 'upload-expiry-without-zone',
         'steps': [begin(), upload_file('no-zone', expiry='2099-01-01T00:00'),
                   upload_file('garbage', expiry='next tuesday'),
+                  upload_file('before-year-1', expiry=BEFORE_YEAR_1),
+                  upload_file('after-year-9999', expiry=AFTER_YEAR_9999),
                   upload_file(expiry='2099-01-01T00:00:00.000Z')],
+    },
+    {
+        'name': 'upload-first-expiry',
+        'steps': [begin(), upload_file(expiry=FIRST_EXPIRY)],
+    },
+    {
+        'name': 'upload-last-expiry',
+        'steps': [begin(), upload_file(expiry=LAST_EXPIRY)],
     },
     {
         'name': 'upload-refinish',
@@ -446,6 +462,10 @@ SCENARIOS = [
                   {**dz_create('bad-ws', ws='short')},
                   {**dz_create('bad-v', v='cc' * 31)},
                   {**dz_create('bad-expiry', expiry='2099-01-01T00:00')},
+                  dz_create('expiry-before-year-1', expiry=BEFORE_YEAR_1),
+                  dz_create('expiry-after-year-9999', expiry=AFTER_YEAR_9999),
+                  dz_create('first-expiry', expiry=FIRST_EXPIRY),
+                  dz_create('last-expiry', expiry=LAST_EXPIRY),
                   {**dz_create('non-dict'), 'json': 'just-a-string'},
                   {**dz_create('no-csrf'), 'headers': JSON},
                   dz_create('notify-no-email', notify_on_submission=True),

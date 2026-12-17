@@ -348,18 +348,40 @@ function canonicalHex(value) {
     return typeof value === 'string' ? value.trim().toLowerCase() : value;
 }
 
+/** An ISO time with a zone. */
+const EXACT_MOMENT = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/;
+
 /**
  * timestamps.parse_expiry: an exact moment, an ISO time with a zone (the
- * page sends `Date.toISOString()`). `undefined` for anything else, which
- * app.py refuses with a 400; null for no expiry.
+ * page sends `Date.toISOString()`), in years 1 to 9999 once in UTC.
+ * `undefined` for anything else, which app.py refuses with a 400; null for
+ * no expiry.
  * @param {string | null} value
  * @returns {Date | null | undefined}
  */
 function parseExpiry(value) {
     if (!value) return null;
-    if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(value)) return undefined;
+    if (!EXACT_MOMENT.test(value)) return undefined;
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    const year = date.getUTCFullYear(); // NaN when Date can't read the value
+    return year >= 1 && year <= 9999 ? date : undefined;
+}
+
+/**
+ * app.py's 400 for an expiry `parseExpiry` refused: a moment outside years
+ * 1 to 9999 is told apart from a value that names no exact moment.
+ * @param {unknown} value
+ * @returns {FakeResponse}
+ */
+function expiryRefusal(value) {
+    const outOfRange = typeof value === 'string' && EXACT_MOMENT.test(value)
+        && !Number.isNaN(Date.parse(value));
+    return json(400, {
+        error: outOfRange
+            ? 'Expiry must fall in years 1 to 9999 in UTC'
+            : 'Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00',
+        code: 'invalid_expiry',
+    });
 }
 
 /**
@@ -585,10 +607,7 @@ export function makeProtocolFake(opts = {}) {
         }
         const expiryAt = parseExpiry(field('expiry'));
         if (expiryAt === undefined) {
-            return json(400, {
-                error: 'Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00',
-                code: 'invalid_expiry',
-            });
+            return expiryRefusal(field('expiry'));
         }
 
         const noteText = field('note_text');
@@ -930,17 +949,11 @@ export function makeProtocolFake(opts = {}) {
         let expiryAt = null;
         if (data.expiry) {
             if (typeof data.expiry !== 'string') {
-                return json(400, {
-                    error: 'Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00',
-                    code: 'invalid_expiry',
-                });
+                return expiryRefusal(data.expiry);
             }
             const parsed = parseExpiry(data.expiry);
             if (parsed === undefined || parsed === null) {
-                return json(400, {
-                    error: 'Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00',
-                    code: 'invalid_expiry',
-                });
+                return expiryRefusal(data.expiry);
             }
             expiryAt = parsed;
         }

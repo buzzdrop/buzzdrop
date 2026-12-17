@@ -34,7 +34,7 @@ The server renders the BKV3 envelope salt into the view page config, so nothing 
   - Requires the `file_id`, `key_verifier` and `receipt_hash` form fields.
   - For a file, the multipart `file` part's filename is a neutral `drop.<ext>` (#246): only the extension is read, for the `ALLOWED_EXTENSIONS` check — the real name is inside the ciphertext, and the row stores the label `File`. A client that still sends a real name gets the same treatment: extension checked, name discarded.
   - Refuses to finish another account's share (403).
-  - Refuses an `expiry` that isn't an ISO time with a zone (400, `timestamps.parse_expiry`). The check runs before the bind, so the share can retry. The browser sends `Date.toISOString()`.
+  - Refuses an `expiry` that isn't an ISO time with a zone, or falls outside years 1 to 9999 in UTC (400, `timestamps.parse_expiry`). The check runs before the bind, so the share can retry. The browser sends `Date.toISOString()`.
   - Binds V to the pending share atomically, stores the encrypted blob and returns the share link. On a storage or DB failure the pending share is burned.
 - `/view/<file_id>` (GET): Shows the download confirmation page.
   - A drop that was already opened, released (even if never downloaded), expired, never bound or never existed gets one uniform 404 "There's no drop at this link" page (`_drop_gone`, `templates/error.html`). The same applies on `/view/<file_id>/confirm`, so the page doesn't reveal which case it is; its wording is true even for a drop that never existed (`CONTEXT.md`, Dead link). `/download/<id>` without a ticket answers a uniform 403 whatever the drop's state (#240).
@@ -72,7 +72,7 @@ The reversed flow (`docs/adr/0001-dropzone-reverse-flow.md`): a requester create
 
 1. The browser draws a random dropzone secret `s` (32B) and a salt, then the BKV3 ladder from the dropzone password: `master = PBKDF2-SHA256(password, salt, 600k)`, `Kw = HKDF(master, salt, 'dz-wrap')`, `V = HKDF(master, salt, 'ver')`.
 2. `wS = AES-GCM(Kw, s)`; `SV = HKDF(s, 'submit')` — proof of request-link possession, one-way over a random secret so not offline-crackable like `V`.
-3. `POST /api/dropzones` `{salt, ws, v, sv, expiry, notify_on_submission, notification_email, memo}` → `{dropzone_id}`. The server stores those and never sees `s` or the password.
+3. `POST /api/dropzones` `{salt, ws, v, sv, expiry, notify_on_submission, notification_email, memo}` → `{dropzone_id}`. The server stores those and never sees `s` or the password. It refuses an `expiry` by the same rule as `/upload` (400 `invalid_expiry`).
 4. The browser assembles the request link `/dropzone/<id>#s=<hex>`: `s` rides in the fragment and never reaches the server. One zone, one link — a dead link means a new dropzone.
 
 ### Submission (responder)

@@ -1594,7 +1594,11 @@ def expiry_argument(raw: str) -> str:
         raise argparse.ArgumentTypeError(
             f'{raw!r} needs a time zone, e.g. 2025-12-31T23:59+01:00 '
             'or 2025-12-31T22:59Z')
-    return moment.astimezone(timezone.utc).isoformat(timespec='microseconds')
+    try:
+        return moment.astimezone(timezone.utc).isoformat(timespec='microseconds')
+    except OverflowError:  # outside years 1 to 9999 once in UTC (#526)
+        raise argparse.ArgumentTypeError(
+            f'{raw!r} is out of range: it must fall in years 1 to 9999 in UTC')
 
 
 def upload(server: str, token: str, filename: str, encrypted: bytes,

@@ -10,7 +10,9 @@ from flask import url_for
 
 import app as app_module
 from auth import get_users
-from conftest import CSRF_TOKEN, multipart_request
+from conftest import (
+    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, multipart_request,
+)
 from tokens import TOKEN_LABEL_MAX_LENGTH
 
 
@@ -108,6 +110,21 @@ def test_upload_with_a_zoneless_expiry(client, key_release_upload):
     _id, _h, _r, response = key_release_upload(data={'expiry': '2099-01-01T00:00'})
     assert_refused(response, 400, 'invalid_expiry',
                    'Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00')
+
+
+@pytest.mark.parametrize('expiry', MOMENTS_OUT_OF_RANGE)
+def test_upload_with_an_expiry_out_of_range(client, key_release_upload, expiry):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': expiry})
+    assert_refused(response, 400, 'invalid_expiry',
+                   'Expiry must fall in years 1 to 9999 in UTC')
+
+
+@pytest.mark.parametrize('expiry', MOMENTS_IN_RANGE)
+def test_upload_with_the_first_and_last_expiry_in_range(client, key_release_upload, expiry):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': expiry})
+    assert response.status_code == 200
 
 
 def test_upload_of_a_disallowed_type(client, key_release_upload):

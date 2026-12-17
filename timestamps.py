@@ -44,12 +44,21 @@ def parse_timestamp(value: Optional[str]) -> Optional[datetime]:
     return moment
 
 
+class ExpiryOutOfRange(ValueError):
+    """An exact moment, but outside years 1 to 9999 in UTC (#526)."""
+
+
 def parse_expiry(raw: str) -> str:
     """An uploader's expiry as the stored form. It must name an exact
     moment, an ISO time with an offset (the browser sends
     ``Date.toISOString()``): a wall-clock time alone would be read in
-    whatever zone the server runs in. Raises ValueError otherwise."""
+    whatever zone the server runs in. Raises ValueError otherwise, and its
+    subclass ExpiryOutOfRange for a moment the stored form can't hold."""
     # 'Z' by hand: fromisoformat takes it only from Python 3.11.
     if raw[-1:] in ('Z', 'z'):
         raw = raw[:-1] + '+00:00'
-    return to_utc_iso(datetime.fromisoformat(raw))
+    moment = datetime.fromisoformat(raw)
+    try:
+        return to_utc_iso(moment)
+    except OverflowError as exc:
+        raise ExpiryOutOfRange('the moment is out of range in UTC') from exc

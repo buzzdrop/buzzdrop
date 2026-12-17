@@ -207,6 +207,23 @@ def reset_user_cache():
 TICK = timedelta(microseconds=1)
 
 
+# The first and last moments a time can name in UTC, each with the closest one
+# outside it: written in a zone where it still fits, so it leaves the range
+# only once converted (#526).
+FIRST_MOMENT = datetime.min.replace(tzinfo=timezone.utc)
+LAST_MOMENT = datetime.max.replace(tzinfo=timezone.utc)
+MOMENTS_IN_RANGE = [
+    FIRST_MOMENT.astimezone(timezone(timedelta(hours=1))).isoformat(),
+    LAST_MOMENT.astimezone(timezone(timedelta(hours=-1))).isoformat(),
+]
+MOMENTS_OUT_OF_RANGE = [
+    (datetime.min + timedelta(hours=1) - TICK).replace(
+        tzinfo=timezone(timedelta(hours=1))).isoformat(),
+    (datetime.max - timedelta(hours=1) + TICK).replace(
+        tzinfo=timezone(timedelta(hours=-1))).isoformat(),
+]
+
+
 class StoppedClock:
     """The app's clock, standing still until a test moves it."""
 

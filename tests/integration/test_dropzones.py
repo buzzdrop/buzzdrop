@@ -22,7 +22,9 @@ from app import (
     DROPZONE_MEMO_MAX_LENGTH,
 )
 from auth import get_users
-from conftest import CSRF_TOKEN, TICK, receipt_pair
+from conftest import (
+    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, TICK, receipt_pair,
+)
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -315,6 +317,28 @@ def test_create_dropzone_rejects_zoneless_expiry(client):
         headers=CSRF_HEADERS)
     assert response.status_code == 400
     assert response.get_json()['code'] == 'invalid_expiry'
+
+
+@pytest.mark.parametrize('expiry', MOMENTS_OUT_OF_RANGE)
+def test_create_dropzone_rejects_an_expiry_out_of_range(client, expiry):
+    login_user(client)
+    response = client.post(
+        url_for('create_dropzone'),
+        json=_create_payload(expiry=expiry),
+        headers=CSRF_HEADERS)
+    assert response.status_code == 400
+    assert response.get_json() == {
+        'error': 'Expiry must fall in years 1 to 9999 in UTC', 'code': 'invalid_expiry'}
+
+
+@pytest.mark.parametrize('expiry', MOMENTS_IN_RANGE)
+def test_create_dropzone_accepts_the_first_and_last_expiry_in_range(client, expiry):
+    login_user(client)
+    response = client.post(
+        url_for('create_dropzone'),
+        json=_create_payload(expiry=expiry),
+        headers=CSRF_HEADERS)
+    assert response.status_code == 200
 
 
 def test_create_dropzone_notify_needs_an_account_email(client):
