@@ -123,7 +123,7 @@ function sequentialFraction(password) {
         for (const row of KEYBOARD_ROWS) {
             const ai = row.indexOf(a);
             const bi = row.indexOf(b);
-            if (ai !== -1 && Math.abs(ai - bi) === 1) {
+            if (ai !== -1 && bi !== -1 && Math.abs(ai - bi) === 1) {
                 sequential++;
                 break;
             }

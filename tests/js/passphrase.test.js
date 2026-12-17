@@ -170,6 +170,17 @@ test('input is sequential when more than 6 in 10 of its steps are', () => {
     assert.equal(assessPassword('abcdefghijkxtmwr').bits, 30);
 });
 
+test("a keyboard row's first key starts a sequence only with its neighbour", () => {
+    // 15 steps, 9 of them sequential without the pair (exactly 0.6), so the
+    // pair alone decides.
+    /** @param {string} pair */
+    const isBlocked = (pair) => assessPassword(`abcdefghijmt${pair}fm`).blocked;
+    for (const [firstKey, neighbour, outsideRow] of ['qwz', 'as7', 'zxk', '01k']) {
+        assert.equal(isBlocked(firstKey + neighbour), true, `${firstKey}${neighbour} is a step`);
+        assert.equal(isBlocked(firstKey + outsideRow), false, `${firstKey}${outsideRow} is not a step`);
+    }
+});
+
 test('two digits at the end cost 8 bits, one does not', () => {
     assert.ok(Math.abs(assessPassword('qmxkwtzbnphv7').bits - 13 * Math.log2(36)) < 0.001);
     assert.ok(Math.abs(assessPassword('qmxkwtzbnphv27').bits - (14 * Math.log2(36) - 8)) < 0.001);
