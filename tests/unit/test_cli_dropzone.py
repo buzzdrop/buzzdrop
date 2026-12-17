@@ -67,3 +67,91 @@ def test_key_data_a_byte_off_is_refused(monkeypatch, capsys, field, value, messa
         _collect(monkeypatch, **{field: value})
 
     assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('field, message', [
+    ('salt', 'malformed dropzone data'), ('wk', 'malformed dropzone data'),
+    ('ws', 'malformed release response'),
+])
+@pytest.mark.parametrize('value', ['', None, 'zz', 'aaa'])
+def test_key_data_that_is_missing_or_not_hex_is_refused(monkeypatch, capsys, field, message, value):
+    with pytest.raises(SystemExit):
+        _collect(monkeypatch, **{field: value})
+
+    assert message in capsys.readouterr().err
+
+
+class _Blob(_Answer):
+    """A submission's answer, its body handed out in chunks as requests does."""
+
+    def __init__(self, blob, content_length):
+        super().__init__({})
+        self.blob = blob
+        self.headers = {} if content_length is None else {'Content-Length': str(content_length)}
+        self.chunk_sizes = []
+
+    def iter_content(self, chunk_size):
+        for start in range(0, len(self.blob), chunk_size):
+            chunk = self.blob[start:start + chunk_size]
+            self.chunk_sizes.append(len(chunk))
+            yield chunk
+
+
+ENVELOPE_BYTES = 4 + 12 + 8 + 32 + 2 + len('a.bin') + 16
+
+
+@pytest.mark.parametrize('says_its_length', [True, False])
+@pytest.mark.parametrize('size, chunks', [
+    (0, [ENVELOPE_BYTES]),
+    (1, [ENVELOPE_BYTES + 1]),
+    (buzz.DOWNLOAD_CHUNK_SIZE - ENVELOPE_BYTES, [buzz.DOWNLOAD_CHUNK_SIZE]),
+    (buzz.DOWNLOAD_CHUNK_SIZE - ENVELOPE_BYTES + 1, [buzz.DOWNLOAD_CHUNK_SIZE, 1]),
+])
+def test_a_submission_is_saved_whole_whatever_its_chunks(
+        monkeypatch, tmp_path, size, chunks, says_its_length):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    data = b'x' * size
+    password_zone = buzz.create_dropzone_secrets('pw')
+    key, iv = b'k' * 32, b'i' * buzz._IV_LEN
+    plaintext = b'BKP-FIL2' + b'r' * 32 + (5).to_bytes(2, 'big') + b'a.bin' + data
+    blob = b'BKD1' + iv + AESGCM(key).encrypt(iv, plaintext, None)
+    answer = _Blob(blob, len(blob) if says_its_length else None)
+
+    def respond(method, server, token, path, **_kwargs):
+        if path.endswith('/release'):
+            return _Answer({'ws': password_zone['ws']})
+        if path.endswith('/submission'):
+            return answer
+        return _Answer({'salt': password_zone['salt'], 'status': 'active', 'submission': {
+            'wk': (iv + AESGCM(password_zone['s']).encrypt(iv, key, None)).hex(), 'type': 'file'}})
+
+    monkeypatch.setattr(buzz, '_dropzone_request', respond)
+    monkeypatch.setattr(buzz, '_report_dropzone_result', lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
+    buzz.cmd_dropzone_collect(argparse.Namespace(
+        server=None, insecure=False, dropzone_id='dz-1', password='pw', output=str(tmp_path)))
+
+    assert answer.chunk_sizes == chunks
+    assert (tmp_path / 'a.bin').read_bytes() == data
+
+
+@pytest.mark.parametrize('remaining, words', [
+    (1, 'incorrect password (1 attempts remaining)'),
+    (0, 'incorrect password (0 attempts remaining)'),
+    (None, 'incorrect password.'),
+])
+def test_a_wrong_password_says_how_many_attempts_are_left(monkeypatch, capsys, remaining, words):
+    def respond(method, server, token, path, **_kwargs):
+        if path.endswith('/release'):
+            refusal = _Answer({} if remaining is None else {'attempts_remaining': remaining})
+            refusal.ok, refusal.status_code = False, 403
+            return refusal
+        return _Answer({'salt': SALT, 'status': 'active', 'submission': {'wk': WK, 'type': 'file'}})
+
+    monkeypatch.setattr(buzz, '_dropzone_request', respond)
+    monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
+    with pytest.raises(SystemExit):
+        buzz.cmd_dropzone_collect(argparse.Namespace(
+            server=None, insecure=False, dropzone_id='dz-1', password='pw', output=None))
+
+    assert words in capsys.readouterr().err

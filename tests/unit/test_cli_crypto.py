@@ -91,6 +91,34 @@ def test_the_longest_name_is_65535_bytes():
     assert import_buzz()._MAX_NAME_BYTES == 65535
 
 
+def test_a_key_takes_600000_iterations():
+    """Another count opens nothing already stored, nor what the browser makes."""
+    assert import_buzz().ITERATIONS == 600_000
+
+
+def test_the_sizes_inside_an_envelope():
+    """The receipt, the name's length, the iv, the tag and a dropzone's secret."""
+    buzz = import_buzz()
+    assert (buzz._RECEIPT_LEN, buzz._NAME_LEN_BYTES, buzz._IV_LEN, buzz._TAG_LEN,
+            buzz._DZ_SECRET_LEN) == (32, 2, 12, 16, 32)
+
+
+def test_a_generated_passphrase_has_6_words():
+    """Fewer are easier to guess."""
+    assert import_buzz().PASSPHRASE_WORDS == 6
+
+
+@pytest.mark.parametrize('name, js_file', [
+    ('ITERATIONS', 'kdf.js'), ('PASSPHRASE_WORDS', 'passphrase.js'),
+])
+def test_the_cli_and_the_browser_keep_the_same_number(name, js_file):
+    import re
+    js_path = os.path.join(os.path.dirname(__file__), '..', '..', 'static', 'js', 'lib', js_file)
+    with open(js_path, encoding='utf-8') as source:
+        in_js = re.search(rf'const {name} = ([\d_]+);', source.read()).group(1)
+    assert getattr(import_buzz(), name) == int(in_js)
+
+
 @requires_cryptography
 def test_encrypt_output_length():
     buzz = import_buzz()
@@ -194,6 +222,48 @@ def test_encrypt_cuts_the_name_at_what_its_length_field_holds(over):
     assert data == b'data'
 
 
+@requires_cryptography
+@pytest.mark.parametrize('letters, tail', [
+    ('ż', '\ufffd'),    # two bytes: the odd limit falls inside one
+    ('🔑', '\ufffd'),   # four bytes: three of the last one fit
+    ('€a', '€'),        # three and one: the cut falls between two letters
+    ('z\u0307', ''),    # a letter and its accent, three bytes: they all fit
+])
+def test_encrypt_cuts_a_name_by_bytes_not_letters(letters, tail):
+    """The cut may fall inside a letter; the name still opens, its broken last
+    letter shown as U+FFFD, and the data after it is whole."""
+    buzz = import_buzz()
+    fit = buzz._MAX_NAME_BYTES // len(letters.encode())
+    h = os.urandom(buzz._H_LEN)
+    blob, _v, _rh = buzz.encrypt_file(b'data', 'pw', h, name=letters * (fit + 1))
+
+    data, _receipt, name = buzz.decrypt_file(blob, 'pw', h)
+    assert name == letters * fit + tail
+    assert data == b'data'
+
+
+@requires_cryptography
+@pytest.mark.parametrize('name', ['', 'a', 'ż', '🔑', 'z\u0307'])
+@pytest.mark.parametrize('data', [b'', b'x'])
+def test_encrypt_takes_the_smallest_files_and_names(name, data):
+    buzz = import_buzz()
+    h = os.urandom(buzz._H_LEN)
+    blob, _v, _rh = buzz.encrypt_file(data, 'pw', h, name=name)
+    opened, _receipt, opened_name = buzz.decrypt_file(blob, 'pw', h)
+    assert (opened, opened_name) == (data, name)
+
+
+@requires_cryptography
+@pytest.mark.parametrize('length', [0, 1, 15, 16, 31, 32, 47])
+def test_decrypt_refuses_an_envelope_cut_short(length):
+    """Before its salt, its iv or its tag is whole: 4, 20 and 32 bytes of a
+    drop come before its ciphertext, and 16 more are its tag."""
+    from cryptography.exceptions import InvalidTag
+    buzz = import_buzz()
+    with pytest.raises((ValueError, InvalidTag)):
+        buzz.decrypt_file(V3_FIXTURE[:length], FIXTURE_PASSWORD, h=V3_FIXTURE_H)
+
+
 # The shortest plaintexts: header(8) + receipt(32) + name length(2) + name.
 NO_NAME = b'BKP-FIL2' + b'r' * 32 + b'\x00\x00'
 TWO_LETTER_NAME = b'BKP-FIL2' + b'r' * 32 + b'\x00\x02ab'
@@ -258,11 +328,13 @@ def test_unwrap_takes_a_wrapped_key_of_exactly_its_size():
 
 @pytest.mark.parametrize('size, text', [
     (0, '0.0 B'),
+    (1, '1.0 B'),
     (1023, '1023.0 B'),
     (1024, '1.0 KB'),
     (1024 ** 2, '1.0 MB'),
     (1024 ** 3, '1.0 GB'),
     (1024 ** 4, '1.0 TB'),
+    (1024 ** 5, '1024.0 TB'),  # the last unit there is
 ])
 def test_format_size_changes_unit_at_1024(size, text):
     assert import_buzz()._format_size(size) == text
@@ -318,6 +390,13 @@ def test_unicode_password():
     assert data == original
 
 
+@pytest.mark.parametrize('count', [0, 1, 2])
+def test_generate_passphrase_of_a_few_words(monkeypatch, count):
+    buzz = import_buzz()
+    monkeypatch.setattr(buzz.secrets, 'choice', lambda words: words[-1])
+    assert buzz.generate_passphrase(count) == '-'.join(['zoom'] * count)
+
+
 def test_generate_passphrase_format():
     buzz = import_buzz()
     phrase = buzz.generate_passphrase()
@@ -334,7 +413,7 @@ def test_generate_passphrase_format():
         else:
             parts.append(raw[i])
             i += 1
-    assert len(parts) == 6
+    assert len(parts) == buzz.PASSPHRASE_WORDS
     for part in parts:
         assert part in buzz._WORDS
 
@@ -369,7 +448,7 @@ def test_generate_passphrase_entropy():
     import math
     buzz = import_buzz()
     bits_per_word = math.log2(len(buzz._WORDS))
-    assert 6 * bits_per_word >= 75
+    assert buzz.PASSPHRASE_WORDS * bits_per_word >= 75
 
 
 def test_generate_passphrase_is_random():

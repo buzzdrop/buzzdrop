@@ -1081,6 +1081,15 @@ _WRAPPED_KEY_LEN = _IV_LEN + _DZ_SECRET_LEN + _TAG_LEN
 _MIN_SUBMISSION_LEN = len(MAGIC_BKD1) + _IV_LEN + _TAG_LEN
 # An upload goes out in chunks of this many bytes, to draw its progress bar.
 UPLOAD_CHUNK_SIZE = 64 * 1024
+# The most of a submission read at a time, to draw its progress bar.
+DOWNLOAD_CHUNK_SIZE = 64 * 1024
+# How long a request may go without an answer, in seconds: each step of the
+# setup, a call that carries no file, and one that may carry a file.
+SETUP_TIMEOUT = 15
+CALL_TIMEOUT = 30
+TRANSFER_TIMEOUT = 120
+# Words in a generated passphrase, the web app's PASSPHRASE_WORDS.
+PASSPHRASE_WORDS = 6
 
 
 # ---------------------------------------------------------------------------
@@ -1126,7 +1135,7 @@ def _zip_path(path: str) -> bytes:
     return buf.getvalue()
 
 
-def generate_passphrase(n: int = 6) -> str:
+def generate_passphrase(n: int = PASSPHRASE_WORDS) -> str:
     """Return n random words from the EFF list joined by hyphens.
 
     Each word adds log2(7776) ~ 12.92 bits, so the default of 6 words
@@ -1229,7 +1238,7 @@ def setup_token(server_override: str = None,
     # Log in — CSRF-gated (#465): the anonymous session's token comes
     # from the login page itself, and rides back in the form field.
     try:
-        login_page = session.get(f"{server}/login", timeout=15)
+        login_page = session.get(f"{server}/login", timeout=SETUP_TIMEOUT)
         csrf_token = _csrf_token_from_page(login_page.text)
         if not csrf_token:
             print(
@@ -1243,7 +1252,7 @@ def setup_token(server_override: str = None,
             data={'username': username, 'password': password,
                   'csrf_token': csrf_token},
             allow_redirects=True,
-            timeout=15,
+            timeout=SETUP_TIMEOUT,
         )
     except requests.ConnectionError:
         print(f"Error: could not connect to {server}", file=sys.stderr)
@@ -1276,7 +1285,7 @@ def setup_token(server_override: str = None,
             f"{server}/api/token",
             json={'username': username, 'label': label},
             headers={'X-CSRF-Token': csrf_token},
-            timeout=15,
+            timeout=SETUP_TIMEOUT,
         )
     except requests.RequestException as exc:
         print(f"Error: token request failed: {exc}", file=sys.stderr)
@@ -1543,7 +1552,7 @@ def upload_begin(server: str, token: str) -> dict | None:
                 'X-Requested-With': 'XMLHttpRequest',
                 
             },
-            timeout=30,
+            timeout=CALL_TIMEOUT,
         )
     except requests.RequestException as exc:
         print(f"Error: upload begin failed: {exc}", file=sys.stderr)
@@ -1665,7 +1674,7 @@ def upload(server: str, token: str, filename: str, encrypted: bytes,
         print("Uploading...", end=' ', flush=True)
 
     try:
-        resp = session.send(prepared, timeout=120)
+        resp = session.send(prepared, timeout=TRANSFER_TIMEOUT)
     except requests.ConnectionError:
         print(f"\nError: could not connect to {server}", file=sys.stderr)
         sys.exit(1)
@@ -1797,7 +1806,7 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
                 **(extra_headers or {}),
             },
             json=json_body,
-            timeout=120,
+            timeout=TRANSFER_TIMEOUT,
             stream=stream,
         )
     except requests.ConnectionError:
@@ -1866,7 +1875,7 @@ def _report_dropzone_result(server: str, token: str, dropzone_id: str,
                 'success': bool(success),
                 'receipt': receipt.hex() if receipt else None,
             },
-            timeout=30,
+            timeout=CALL_TIMEOUT,
         )
     except requests.RequestException:
         pass
@@ -2042,7 +2051,7 @@ def cmd_dropzone_collect(args) -> None:
     done = 0
     if total:
         _render_progress(0, total, "Downloading")
-    for chunk in resp.iter_content(chunk_size=65536):
+    for chunk in resp.iter_content(chunk_size=DOWNLOAD_CHUNK_SIZE):
         chunks.append(chunk)
         done += len(chunk)
         if total:
@@ -2206,7 +2215,7 @@ def main():
     parser.add_argument('file', help='File to share')
     parser.add_argument(
         '-p', '--password',
-        help='Encryption password (default: random 6-word passphrase)',
+        help=f'Encryption password (default: random {PASSPHRASE_WORDS}-word passphrase)',
     )
     parser.add_argument(
         '-z', '--zip',

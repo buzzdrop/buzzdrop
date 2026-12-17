@@ -6,7 +6,7 @@ import pytest
 from conftest import (
     FIRST_MOMENT, LAST_MOMENT, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, import_buzz,
 )
-from timestamps import to_utc_iso
+from timestamps import parse_expiry, to_utc_iso
 
 
 buzz = import_buzz()
@@ -21,7 +21,16 @@ def test_an_expiry_with_a_zone_is_sent_in_utc(raw, sent):
     assert buzz.expiry_argument(raw) == sent
 
 
-@pytest.mark.parametrize('raw', ['2026-12-31T23:59', '2026-12-31', 'soon'])
+@pytest.mark.parametrize('raw', [
+    '2028-02-29T12:00Z', '2028-03-01T00:30+01:00', '2026-10-08T14:00+14:00',
+    '2026-10-08T23:59+23:59', '2026-10-08T21:00:00.000001Z', '2026-10-08T21:00:00z',
+])
+def test_the_cli_sends_what_the_server_would_have_stored(raw):
+    assert buzz.expiry_argument(raw) == parse_expiry(raw)
+
+
+@pytest.mark.parametrize('raw', ['2026-12-31T23:59', '2026-12-31', 'soon', '', ' ', 'Z',
+                                 '2027-02-29T12:00Z', '2026-10-08T21:00+24:00', '10000-01-01T00:00Z'])
 def test_an_expiry_without_a_zone_is_refused_before_anything_is_sent(raw):
     with pytest.raises(argparse.ArgumentTypeError, match='time zone'):
         buzz.expiry_argument(raw)
