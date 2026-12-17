@@ -15,7 +15,7 @@ const encoder = new TextEncoder();
 
 const HEADER = encoder.encode('BKP-FIL2');
 // Random 32-byte receipt encrypted inside the payload.
-const RECEIPT_LENGTH = 32;
+export const RECEIPT_LENGTH = 32;
 // The filename field's length prefix is 2 bytes big-endian — a name past
 // 65535 utf-8 bytes doesn't survive anyway, so pack() truncates there.
 const NAME_LENGTH_BYTES = 2;

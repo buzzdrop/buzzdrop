@@ -47,6 +47,10 @@ const LEVEL = {
  *   composer's, whose field is 'shared-password' (templates/_password_gate.html)
  */
 
+/** The bits that fill the strength meter: well past "strong", so that "fair"
+ * doesn't read as nearly done. */
+export const METER_FULL_BITS = 90;
+
 /**
  * Wire up the password field.
  * @param {Document} root
@@ -82,10 +86,9 @@ export function initPasswordGate(root, { strings, lang, onChange, idPrefix = '' 
         strengthRegion.hidden = false;
         const level = LEVEL[result.strength];
         strengthBar.className = `pw-fill ${level.fill}`;
-        // Scale ~90 bits to a full bar so "fair" doesn't read as nearly done.
         // The meter holds the fill once, for the bar's width and for
         // assistive tech alike.
-        const fill = Math.min(100, Math.round((result.bits / 90) * 100));
+        const fill = Math.min(100, Math.round((result.bits / METER_FULL_BITS) * 100));
         strengthMeter.style.setProperty('--strength-fill', `${fill}%`);
         strengthMeter.setAttribute('aria-valuenow', String(fill));
         strengthMeter.setAttribute('aria-valuetext', levels.text(level.levelKey));

@@ -38,19 +38,19 @@ export const REPETITIVE_MAX_BITS = 20;
 export const SEQUENTIAL_MAX_BITS = 30;
 
 // Fewer different characters than this count as repetitive.
-const MIN_DISTINCT_CHARACTERS = 4;
+export const MIN_DISTINCT_CHARACTERS = 4;
 // A larger share of sequential steps than this makes a password sequential.
-const MAX_SEQUENTIAL_FRACTION = 0.6;
+export const MAX_SEQUENTIAL_FRACTION = 0.6;
 
 // "word + year": this many digits at the end, or more, cost the penalty.
-const MIN_TAIL_DIGITS = 2;
+export const MIN_TAIL_DIGITS = 2;
 const DIGIT_TAIL = new RegExp(`\\d{${MIN_TAIL_DIGITS},}$`);
 export const DIGIT_TAIL_PENALTY_BITS = 8;
 
 // A password both shorter than this and drawn from a pool no larger than
 // letters of one case plus digits (26 + 10) keeps only part of its bits.
-const SIMPLE_PASSWORD_LENGTH = 12;
-const SIMPLE_POOL_MAX_SIZE = 36;
+export const SIMPLE_PASSWORD_LENGTH = 12;
+export const SIMPLE_POOL_MAX_SIZE = 36;
 export const SIMPLE_PASSWORD_CREDIT = 0.8;
 
 // The usual suspects, plus a few topical ones. Compared against the

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAX_NAME_BYTES, MIN_PLAINTEXT_LENGTH, packPayload, parsePayload } from '../../static/js/lib/bkp.js';
+import {
+    encodeName, MAX_NAME_BYTES, MIN_PLAINTEXT_LENGTH, packPayload, parsePayload, RECEIPT_LENGTH,
+} from '../../static/js/lib/bkp.js';
 
 const encoder = new TextEncoder();
 const CORRUPT = { message: 'Invalid password or corrupted data' };
@@ -68,4 +70,41 @@ test('a plaintext that ends exactly after its name parses', () => {
 test('a plaintext shorter than its declared name is rejected', () => {
     const { plain } = packPayload(new Uint8Array(0), 'a.txt');
     assert.throws(() => parsePayload(plain.slice(0, plain.length - 1)), CORRUPT);
+});
+
+test('a receipt is 32 bytes: the server keeps its SHA-256', () => {
+    assert.equal(RECEIPT_LENGTH, 32);
+});
+
+// The cut counts bytes, so it can fall inside a letter: the name still opens,
+// its broken last letter shown as U+FFFD, as the CLI's decoder shows it.
+for (const [letters, tail] of [
+    ['ż', '\ufffd'], // two bytes, and the limit is odd
+    ['🔑', '\ufffd'], // four bytes, three of the last one kept
+    ['€a', '€'], // three and one: the cut falls between two letters
+    ['z\u0307', ''], // a letter and its accent, three bytes: they all fit
+]) {
+    test(`a name of ${JSON.stringify(letters)} cut at its byte limit opens with what was kept`, () => {
+        const fit = Math.floor(MAX_NAME_BYTES / encoder.encode(letters).length);
+        const name = letters.repeat(fit + 1);
+        assert.equal(encodeName(name).length <= MAX_NAME_BYTES, true);
+
+        const opened = parsePayload(packPayload(encoder.encode('data'), name).plain);
+        assert.equal(opened.name, letters.repeat(fit) + tail);
+        assert.deepEqual(opened.data, encoder.encode('data'));
+    });
+}
+
+test('a name of multi-byte letters is counted in bytes, not letters', () => {
+    for (const name of ['', 'a', 'ż', '🔑', 'z\u0307']) {
+        const opened = parsePayload(packPayload(new Uint8Array(0), name).plain);
+        assert.equal(opened.name, name);
+    }
+    assert.equal(encodeName('🔑').length, 4);
+});
+
+test('a plaintext whose name length points past its end by one byte is rejected', () => {
+    const { plain } = packPayload(new Uint8Array(0), 'a.txt');
+    plain[MIN_PLAINTEXT_LENGTH - 1] += 1;
+    assert.throws(() => parsePayload(plain), CORRUPT);
 });

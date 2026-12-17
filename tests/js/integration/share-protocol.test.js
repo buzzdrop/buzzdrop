@@ -2,7 +2,7 @@
 // pages can't show through their screens (docs/frontend-test-strategy.md §7,
 // JS integration).
 import { describe, expect, it, vi } from 'vitest';
-import { claimShare, createShare } from '../../../static/js/features/share-protocol/index.js';
+import { BASE64_CHUNK_BYTES, claimShare, createShare } from '../../../static/js/features/share-protocol/index.js';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
 import { makeProtocolFake } from '../support/protocol-fake.js';
 
@@ -163,6 +163,25 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
         const result = await createShare({ kind: 'text', bytes }, PASSWORD, NO_OPTIONS, createDeps(fake));
 
         if (result.kind !== 'created') throw new Error(`the note was not created: ${JSON.stringify(result)}`);
+        const opened = await claimShare(saltedShare(fake, result.fileId), PASSWORD, claimDeps(fake, result.fileId));
+        expect(opened.kind === 'opened' && opened.data).toEqual(bytes);
+    });
+
+    // A note's sealed blob is its bytes and MIN_BLOB_LENGTH of envelope.
+    it.each([
+        ['empty', 0],
+        ['a byte short of a chunk', BASE64_CHUNK_BYTES - 1],
+        ['exactly a chunk', BASE64_CHUNK_BYTES],
+        ['a byte over a chunk', BASE64_CHUNK_BYTES + 1],
+        ['exactly two chunks', 2 * BASE64_CHUNK_BYTES],
+    ])('a note sealed into %s arrives whole', async (_what, blobLength) => {
+        const fake = makeProtocolFake({ csrfToken: CSRF_TOKEN });
+        const bytes = new Uint8Array(Math.max(blobLength - shareCrypto.MIN_BLOB_LENGTH, 0)).fill(97);
+
+        const result = await createShare({ kind: 'text', bytes }, PASSWORD, NO_OPTIONS, createDeps(fake));
+
+        if (result.kind !== 'created') throw new Error(`the note was not created: ${JSON.stringify(result)}`);
+        expect(fake.state.files.get(result.fileId)?.blob?.length).toBe(Math.max(blobLength, shareCrypto.MIN_BLOB_LENGTH));
         const opened = await claimShare(saltedShare(fake, result.fileId), PASSWORD, claimDeps(fake, result.fileId));
         expect(opened.kind === 'opened' && opened.data).toEqual(bytes);
     });

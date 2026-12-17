@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     createDropzoneSecrets, deriveSubmitVerifier, MIN_SUBMISSION_LENGTH, openDropzone, SALT_LENGTH, sealSubmission,
-    WRAPPED_LENGTH,
+    SECRET_LENGTH, WRAPPED_LENGTH,
 } from '../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
@@ -21,6 +21,10 @@ test('a dropzone salt is 16 bytes', () => {
     assert.equal(SALT_LENGTH, 16);
 });
 
+test("a dropzone's secret is 32 bytes", () => {
+    assert.equal(SECRET_LENGTH, 32);
+});
+
 test('a wrapped key is 60 bytes: iv (12), key (32) and tag (16)', () => {
     assert.equal(WRAPPED_LENGTH, 60);
 });
@@ -33,7 +37,7 @@ test('createDropzoneSecrets hands the server only derived, one-way material', as
     const secrets = await createDropzoneSecrets(PASSWORD);
 
     assert.ok(secrets.s instanceof Uint8Array);
-    assert.equal(secrets.s.length, 32);
+    assert.equal(secrets.s.length, SECRET_LENGTH);
     assert.match(secrets.salt, /^[0-9a-f]{32}$/);
     assert.match(secrets.ws, HEX120);
     assert.match(secrets.v, HEX64);

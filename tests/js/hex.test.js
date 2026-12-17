@@ -20,3 +20,14 @@ test('hexToBytes rejects a missing or non-string value', () => {
     // @ts-expect-error -- a JSON field of the wrong type reaches the runtime guard
     assert.throws(() => hexToBytes([]), INVALID_HEX);
 });
+
+test('hexToBytes takes no characters, and two, and nothing between', () => {
+    assert.deepEqual([...hexToBytes('')], []);
+    assert.deepEqual([...hexToBytes('0f')], [15]);
+    assert.throws(() => hexToBytes('f'), INVALID_HEX);
+    // Digits of other scripts, and a letter one past f.
+    assert.throws(() => hexToBytes('٣٣'), INVALID_HEX);
+    assert.throws(() => hexToBytes('０１'), INVALID_HEX);
+    assert.throws(() => hexToBytes('0g'), INVALID_HEX);
+    assert.throws(() => hexToBytes(' 0f'), INVALID_HEX);
+});

@@ -454,6 +454,9 @@ function appendOptions(form, options) {
     if (options.notificationEmail) form.append('notification_email', options.notificationEmail);
 }
 
+/** How many bytes toBase64 turns into characters at a time. */
+export const BASE64_CHUNK_BYTES = 0x8000;
+
 /**
  * Base64 in chunks: spreading a whole large blob into String.fromCharCode
  * overruns the engine's argument limit (JavaScriptCore's is low).
@@ -461,10 +464,9 @@ function appendOptions(form, options) {
  * @returns {string}
  */
 function toBase64(bytes) {
-    const CHUNK = 0x8000;
     let binary = '';
-    for (let i = 0; i < bytes.length; i += CHUNK) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    for (let i = 0; i < bytes.length; i += BASE64_CHUNK_BYTES) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK_BYTES));
     }
     return btoa(binary);
 }

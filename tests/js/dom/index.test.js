@@ -1,6 +1,7 @@
 import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { COPIED_FLASH_MS, FAILED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
+import { METER_FULL_BITS } from '../../../static/js/features/password-gate/index.js';
 import { settleClipboard } from '../support/clipboard.js';
 import { PASSWORDS, openUploadPage, screen } from '../support/pages/upload.js';
 
@@ -283,7 +284,7 @@ describe('index page', () => {
             expect(strengthMeter()).toHaveAttribute('aria-valuenow', '99');
         });
 
-        it('caps the meter at full past 90 bits', async () => {
+        it(`caps the meter at full past ${METER_FULL_BITS} bits`, async () => {
             const upload = openUploadPage();
 
             await upload.enterPassword(SEVEN_WORDS);
