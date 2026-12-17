@@ -382,6 +382,7 @@ for (const [what, name] of [
     ['a name of two-byte letters', 'żółć.txt'],
     ['the longest name sent whole', 'n'.repeat(MAX_NAME_BYTES)],
     ['a name one byte too long to be sent whole', 'n'.repeat(MAX_NAME_BYTES + 1)],
+    ['a name cut in the middle of a two-byte letter', 'ż'.repeat(Math.ceil(MAX_NAME_BYTES / 2))],
 ]) {
     test(`the longest file under ${what} fits in the request, and fills its share`, async () => {
         // Room for the longest name, the form and the envelope, and some data.
