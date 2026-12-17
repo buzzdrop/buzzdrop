@@ -3,7 +3,7 @@
 // sv = HKDF(s,'submit'), the proof of link possession. s itself is never
 // sent; everything the server stores is ciphertext or one-way material.
 
-import { MAX_NAME_BYTES, MIN_PLAINTEXT_LENGTH } from '../../lib/bkp.js';
+import { encodeName, MIN_PLAINTEXT_LENGTH } from '../../lib/bkp.js';
 import { MIN_SUBMISSION_LENGTH } from '../../lib/dropzone-crypto.js';
 
 /**
@@ -58,8 +58,7 @@ export function maxNoteBytes(maxRequestBytes) {
  * @returns {number}
  */
 export function maxFileBytes(maxRequestBytes, name) {
-    const nameBytes = Math.min(new TextEncoder().encode(name).length, MAX_NAME_BYTES);
-    return maxRequestBytes - FORM_BYTES - MIN_SUBMISSION_LENGTH - MIN_PLAINTEXT_LENGTH - nameBytes;
+    return maxRequestBytes - FORM_BYTES - MIN_SUBMISSION_LENGTH - MIN_PLAINTEXT_LENGTH - encodeName(name).length;
 }
 
 /**

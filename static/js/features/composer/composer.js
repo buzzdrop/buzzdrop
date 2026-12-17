@@ -24,12 +24,13 @@ import { required, requiredWindow } from '../../lib/required.js';
  * @property {Strings} strings - the composer's section of the page strings:
  *   `chooseFile`, `writeNote` and a `refusals` section with
  *   `type_not_allowed` — plus `file_too_large` and `note_too_large`, which
- *   are read only when `maxFileBytes` and `maxNoteBytes` are given
+ *   are read only when `maxFileBytesFor` and `maxNoteBytes` are given
  * @property {string[]} allowedExtensions - lowercase, without the dot
- * @property {(name: string) => number} [maxFileBytes] - the longest file
- *   of that name, in bytes; a larger one is refused here. Without it there
- *   is no client-side size check and the server refuses instead
- * @property {number} [maxNoteBytes] - the same for a note, in UTF-8 bytes
+ * @property {(name: string) => number} [maxFileBytesFor] - the longest
+ *   file of that name, in bytes; a larger one is refused here. Without it
+ *   there is no client-side size check and the server refuses instead
+ * @property {number} [maxNoteBytes] - the longest note, in UTF-8 bytes;
+ *   refused, or left to the server, in the same way
  * @property {(mode: 'file' | 'text') => void} [onModeChange] - after every
  *   tab switch (the index page re-labels its send button from the mode)
  */
@@ -48,7 +49,7 @@ import { required, requiredWindow } from '../../lib/required.js';
  * @param {ComposerOptions} options
  * @returns {Composer}
  */
-export function initComposer(root, { strings, allowedExtensions, maxFileBytes, maxNoteBytes, onModeChange }) {
+export function initComposer(root, { strings, allowedExtensions, maxFileBytesFor, maxNoteBytes, onModeChange }) {
     const dropzone = required(root, '#file-dropzone', 'label');
     const window = requiredWindow(root);
     const refusals = strings.section('refusals');
@@ -227,7 +228,7 @@ export function initComposer(root, { strings, allowedExtensions, maxFileBytes, m
                 rejectFile(fileField);
                 return null;
             }
-            if (maxFileBytes !== undefined && file.size > maxFileBytes(file.name)) {
+            if (maxFileBytesFor !== undefined && file.size > maxFileBytesFor(file.name)) {
                 fileError.textContent = refusals.text('file_too_large');
                 return null;
             }

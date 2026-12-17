@@ -74,7 +74,7 @@ export function initRespond(root, deps) {
     const composer = initComposer(root, {
         strings: pageStrings.section('composer'),
         allowedExtensions: config.allowedExtensions,
-        maxFileBytes: (name) => maxFileBytes(config.maxBytes, name),
+        maxFileBytesFor: (name) => maxFileBytes(config.maxBytes, name),
         maxNoteBytes: maxNoteBytes(config.maxBytes),
     });
 
