@@ -86,6 +86,9 @@ class Config:
     # Upload settings
     UPLOAD_FOLDER = os.getenv('UPLOAD_FOLDER', 'uploads')
     MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH', str(100 * 1024 * 1024)))
+    # Flask's own limit on a form field (500,000 bytes by default) is off: a
+    # note is one, and MAX_CONTENT_LENGTH already bounds the whole form (#527).
+    MAX_FORM_MEMORY_SIZE = None
     ALLOWED_EXTENSIONS: Set[str] = set(
         os.getenv('ALLOWED_EXTENSIONS', 'txt,pdf,png,jpg,jpeg,gif,doc,docx,xls,xlsx').split(',')
     )

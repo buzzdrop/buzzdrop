@@ -13,7 +13,9 @@
   - Changing `FLASK_SECRET_KEY` logs everyone out, and changing `TOKEN_HASH_SECRET` invalidates every API token.
 - **Storage:** `STORAGE_BACKEND` (`local`: files in `UPLOAD_FOLDER` with UUID names; `s3`: under `uploads/{uuid}` keys, `storage.py`), `UPLOAD_FOLDER`
 - **S3:** `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`
-- **Limits:** `MAX_CONTENT_LENGTH` (default 100 MB), `ALLOWED_EXTENSIONS`
+- **Limits:**
+  - `MAX_CONTENT_LENGTH` (default 100 MB): the size of a whole request, so it caps files and notes alike. A note travels encrypted and base64-encoded, so the longest one is about three quarters of it, and the server holds it in memory while it arrives. `MAX_FORM_MEMORY_SIZE`, Flask's separate limit on a form field, is off and isn't an env var.
+  - `ALLOWED_EXTENSIONS`
 - **Session cookies:**
   - `SESSION_COOKIE_SECURE`: default true, but false in development/testing, since dev runs over HTTP
   - `SESSION_COOKIE_HTTPONLY`: default true

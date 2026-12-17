@@ -24,10 +24,11 @@ import { required, requiredWindow } from '../../lib/required.js';
  * @property {Strings} strings - the composer's section of the page strings:
  *   `chooseFile`, `writeNote` and a `refusals` section with
  *   `type_not_allowed` — plus `file_too_large` and `note_too_large`, which
- *   are read only when `maxBytes` is given
+ *   are read only when `maxFileBytes` and `maxNoteBytes` are given
  * @property {string[]} allowedExtensions - lowercase, without the dot
- * @property {number} [maxBytes] - the server's size cap in bytes; without
- *   it there is no client-side size check and the server refuses instead
+ * @property {number} [maxFileBytes] - the largest file the server takes;
+ *   without it there is no client-side size check and the server refuses instead
+ * @property {number} [maxNoteBytes] - the same for a note, in UTF-8 bytes
  * @property {(mode: 'file' | 'text') => void} [onModeChange] - after every
  *   tab switch (the index page re-labels its send button from the mode)
  */
@@ -46,7 +47,7 @@ import { required, requiredWindow } from '../../lib/required.js';
  * @param {ComposerOptions} options
  * @returns {Composer}
  */
-export function initComposer(root, { strings, allowedExtensions, maxBytes, onModeChange }) {
+export function initComposer(root, { strings, allowedExtensions, maxFileBytes, maxNoteBytes, onModeChange }) {
     const dropzone = required(root, '#file-dropzone', 'label');
     const window = requiredWindow(root);
     const refusals = strings.section('refusals');
@@ -210,7 +211,7 @@ export function initComposer(root, { strings, allowedExtensions, maxBytes, onMod
                     noteField.focus();
                     return null;
                 }
-                if (maxBytes !== undefined && new TextEncoder().encode(text).length > maxBytes) {
+                if (maxNoteBytes !== undefined && new TextEncoder().encode(text).length > maxNoteBytes) {
                     noteError.textContent = refusals.text('note_too_large');
                     return null;
                 }
@@ -225,7 +226,7 @@ export function initComposer(root, { strings, allowedExtensions, maxBytes, onMod
                 rejectFile(fileField);
                 return null;
             }
-            if (maxBytes !== undefined && file.size > maxBytes) {
+            if (maxFileBytes !== undefined && file.size > maxFileBytes) {
                 fileError.textContent = refusals.text('file_too_large');
                 return null;
             }

@@ -11,7 +11,8 @@ from flask import url_for
 import app as app_module
 from auth import get_users
 from conftest import (
-    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, multipart_request,
+    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, NOTE_TEXT_LENGTH,
+    multipart_request,
 )
 from tokens import TOKEN_LABEL_MAX_LENGTH
 
@@ -163,6 +164,30 @@ def test_upload_as_large_as_the_limit(client, app, key_share, restore_config):
 def test_upload_too_large(client, app, key_share, restore_config):
     login(client)
     body = upload_body(key_share()[0])
+    app.config['MAX_CONTENT_LENGTH'] = len(body['data']) - 1
+    response = client.post('/upload', **body, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert_refused(response, 413, 'file_too_large', 'File too large')
+
+
+def note_upload_body(file_id):
+    """A long note, in multipart form as the browser sends it."""
+    return multipart_request({
+        'note_text': 'A' * NOTE_TEXT_LENGTH, 'type': 'text', 'file_id': file_id,
+        'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
+        'csrf_token': CSRF_TOKEN})
+
+
+def test_upload_of_a_note_as_large_as_the_limit(client, app, key_share, restore_config):
+    login(client)
+    body = note_upload_body(key_share()[0])
+    app.config['MAX_CONTENT_LENGTH'] = len(body['data'])
+    response = client.post('/upload', **body, headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+
+
+def test_upload_of_a_note_too_large(client, app, key_share, restore_config):
+    login(client)
+    body = note_upload_body(key_share()[0])
     app.config['MAX_CONTENT_LENGTH'] = len(body['data']) - 1
     response = client.post('/upload', **body, headers={'X-Requested-With': 'XMLHttpRequest'})
     assert_refused(response, 413, 'file_too_large', 'File too large')

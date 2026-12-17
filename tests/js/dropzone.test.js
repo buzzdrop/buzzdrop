@@ -5,7 +5,7 @@
 // is real.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDropzone, collectDropzone, deleteDropzone, submitToDropzone } from '../../static/js/features/dropzone/index.js';
+import { createDropzone, collectDropzone, deleteDropzone, maxNoteBytes, NOTE_FORM_BYTES, submitToDropzone } from '../../static/js/features/dropzone/index.js';
 import { createDropzoneSecrets, openDropzone, sealSubmission } from '../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
@@ -330,6 +330,42 @@ test('submitToDropzone sends a note as base64, sealed with no name', async () =>
     const opened = await open(Uint8Array.from(atob(String(form.get('note_text'))), (c) => c.charCodeAt(0)));
     assert.equal(opened.name, '');
     assert.equal(new TextDecoder().decode(opened.data), 'zażółć');
+});
+
+// A multipart boundary is at most 70 characters (RFC 2046); which one a
+// request gets is up to the browser.
+const LONGEST_BOUNDARY = 70;
+
+/**
+ * The size of `form` as a multipart body, under the longest boundary.
+ * @param {FormData} form
+ */
+async function longestBody(form) {
+    const response = new Response(form);
+    const boundary = /boundary=(.+)$/.exec(String(response.headers.get('Content-Type')))?.[1] ?? '';
+    const body = await response.text();
+    assert.ok(boundary && body.includes(boundary));
+    return body.replaceAll(boundary, '-'.repeat(LONGEST_BOUNDARY)).length;
+}
+
+// Base64 grows in steps of three bytes, so the caps cover each remainder.
+for (const maxBytes of [4096, 4097, 4098, 4099]) {
+    test(`the longest note for a ${maxBytes}-byte request fits in it, and fills its share`, async () => {
+        const longest = maxNoteBytes(maxBytes);
+        const noteText = async (/** @type {number} */ length) => {
+            const { form } = await submitWith({ kind: 'text', bytes: new Uint8Array(length) }, { status: 200, body: '{}' });
+            return { form, length: String(form.get('note_text')).length };
+        };
+
+        const fits = await noteText(longest);
+        assert.ok(await longestBody(fits.form) <= maxBytes);
+        assert.ok(fits.length <= maxBytes - NOTE_FORM_BYTES);
+        assert.ok((await noteText(longest + 1)).length > maxBytes - NOTE_FORM_BYTES);
+    });
+}
+
+test('no note fits in a request that the rest of the form fills', () => {
+    assert.equal(maxNoteBytes(NOTE_FORM_BYTES), 0);
 });
 
 for (const [what, reply, expected] of /** @type {const} */ ([
