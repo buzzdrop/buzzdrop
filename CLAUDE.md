@@ -52,6 +52,7 @@ Each pointer names when to read it. Folder-level `CLAUDE.md` files load on their
 ## Coding standards
 
 - **No magic numbers.** A number that carries a meaning (a limit, a threshold, a ratio, a duration, a size, a score) gets a named constant, in Python, browser JS, the CLI and tests alike: `MIN_ENTROPY_BITS`, not `45`. The name says what the number is for, and a comment says why it has that value when that isn't obvious. Code that needs the same number imports the constant; where it can't, see `tests/CLAUDE.md` §Boundaries. A number that only does its plain job stays bare: `0` or `1` as an index or a step, `-1` from `indexOf`, example data in a test. When you change code that has a magic number, name it in the same change.
+- **Every limit is tested, with its edge cases.** Code that adds or changes a limit comes with tests of both sides of its boundary and of every edge case that applies to it, in the same PR. A limit is any value that behaviour turns on: a size, a length, a count, a time, a rate, a minimum or maximum. This holds for Python, browser JS and the CLI alike, and a review checks it. Which edge cases, with examples: `tests/CLAUDE.md` §Boundaries.
 
 ## Invariants
 

@@ -28,6 +28,34 @@ When behaviour turns on a specific value (a time, a length, a size, a count, a m
 - A drop that expires at a given moment: the `clock` fixture (`conftest.py`) stops the app's clock, and `TICK` is its smallest step. The link works at `clock.iso(TICK)` and is gone at `clock.iso()`.
 - At most 255 characters: 255 accepted, 256 refused. A range needs both ends: for 1 to 10, test 0, 1, 10 and 11.
 
+**Then go through the edge cases.** Both sides of the boundary can pass while the limit is wrong for an unusual value: a name cut at 65,535 bytes was tested on both sides, but only with one-byte letters, so never with a cut in the middle of a letter (#543). Test every one of these that applies to the limit:
+
+- **Empty, zero, one, negative, missing.**
+- **Text:** multi-byte letters, emoji, combining marks, and a cut in the middle of a letter; characters against bytes.
+- **Numbers:** not a number, a fraction, infinity, larger than the type holds.
+- **Times:** the exact moment, time zones, a leap day, the first and last year accepted.
+- **Lists:** no items, one, exactly a full page or batch, one more.
+- **Repeated or simultaneous actions at the limit:** the last attempt, a second click, two requests at once.
+- **Limits that work together**, such as a name and a file that share one request.
+- **The same limit in two places** (browser and server, CLI and server): both tested, and they agree.
+
+No limit and no edge case that applies is left out, in new code or changed code. When something else enforces the limit (`requests`, the browser), test that we hand it the right value and what we do when it strikes.
+
+In JS, a name whose cut falls inside a two-byte letter, since `MAX_NAME_BYTES` is odd (`js/dropzone.test.js`):
+
+```js
+const name = 'ż'.repeat(Math.ceil(MAX_NAME_BYTES / 2));
+```
+
+In Python, the last moment UTC can name and the first it can't, one microsecond apart, written in a zone behind UTC:
+
+```python
+@pytest.mark.parametrize('raw, accepted', [
+    ('9999-12-31T18:59:59.999999-05:00', True),
+    ('9999-12-31T19:00:00-05:00', False),
+])
+```
+
 **A test never keeps its own copy of a limit.** It imports the one the code uses, with `+ 1` or `- 1` for the other side (`TOKEN_LABEL_MAX_LENGTH + 1`). The import is the reference to the real value: it can't go stale the way a copy, or a comment saying where a copy came from, can.
 
 - **The code has a bare number:** give it a name there first (`MAX_STATUS_IDS` in `app.py`), and use the name in both places.
