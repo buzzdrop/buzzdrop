@@ -26,7 +26,7 @@ import { required, requiredWindow } from '../../lib/required.js';
  *   `type_not_allowed` — plus `file_too_large` and `note_too_large`, which
  *   are read only when `maxFileBytes` and `maxNoteBytes` are given
  * @property {string[]} allowedExtensions - lowercase, without the dot
- * @property {number} [maxFileBytes] - the largest file the server takes;
+ * @property {number} [maxFileBytes] - refuse a larger file here;
  *   without it there is no client-side size check and the server refuses instead
  * @property {number} [maxNoteBytes] - the same for a note, in UTF-8 bytes
  * @property {(mode: 'file' | 'text') => void} [onModeChange] - after every

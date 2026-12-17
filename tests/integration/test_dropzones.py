@@ -23,7 +23,7 @@ from app import (
 )
 from auth import get_users
 from conftest import (
-    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, NOTE_TEXT_LENGTH, TICK,
+    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT, TICK,
     multipart_request, receipt_pair,
 )
 
@@ -689,7 +689,7 @@ def test_submit_text_note(client, files_store):
 
 def _long_note_body():
     """A long note, in multipart form as the browser sends it."""
-    blob = BLOB.ljust(NOTE_TEXT_LENGTH // 4 * 3, b'\x99')
+    blob = BLOB.ljust(OVER_FLASKS_FIELD_LIMIT // 4 * 3, b'\x99')
     return multipart_request({
         'sv': _SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH, 'type': 'text',
         'note_text': base64.b64encode(blob).decode()})

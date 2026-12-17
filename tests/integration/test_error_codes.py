@@ -11,7 +11,7 @@ from flask import url_for
 import app as app_module
 from auth import get_users
 from conftest import (
-    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, NOTE_TEXT_LENGTH,
+    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT,
     multipart_request,
 )
 from tokens import TOKEN_LABEL_MAX_LENGTH
@@ -172,7 +172,7 @@ def test_upload_too_large(client, app, key_share, restore_config):
 def note_upload_body(file_id):
     """A long note, in multipart form as the browser sends it."""
     return multipart_request({
-        'note_text': 'A' * NOTE_TEXT_LENGTH, 'type': 'text', 'file_id': file_id,
+        'note_text': 'A' * OVER_FLASKS_FIELD_LIMIT, 'type': 'text', 'file_id': file_id,
         'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
         'csrf_token': CSRF_TOKEN})
 

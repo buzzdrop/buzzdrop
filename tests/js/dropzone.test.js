@@ -364,8 +364,14 @@ for (const maxBytes of [4096, 4097, 4098, 4099]) {
     });
 }
 
-test('no note fits in a request that the rest of the form fills', () => {
-    assert.equal(maxNoteBytes(NOTE_FORM_BYTES), 0);
+test('a one-byte note needs room for its envelope, in base64', async () => {
+    const { form } = await submitWith({ kind: 'text', bytes: new Uint8Array(1) }, { status: 200, body: '{}' });
+    const smallest = NOTE_FORM_BYTES + String(form.get('note_text')).length;
+
+    assert.equal(maxNoteBytes(smallest), 1);
+    assert.equal(maxNoteBytes(smallest - 1), 0);
+    // Never negative, however small the cap.
+    assert.equal(maxNoteBytes(0), 0);
 });
 
 for (const [what, reply, expected] of /** @type {const} */ ([

@@ -405,7 +405,7 @@ def ticket_headers(ticket):
 
 # The length of a note's base64 field one step past the limit Flask puts on a
 # form field by default; the App's only limit is MAX_CONTENT_LENGTH (#527).
-NOTE_TEXT_LENGTH = Flask.default_config['MAX_FORM_MEMORY_SIZE'] + 4
+OVER_FLASKS_FIELD_LIMIT = Flask.default_config['MAX_FORM_MEMORY_SIZE'] + 4
 
 
 def multipart_request(data):
