@@ -23,6 +23,7 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 - **An expiry outside the years 1 to 9999 is refused instead of failing with a server error** (#526). `POST /upload` and `POST /api/dropzones` answer 400 `invalid_expiry`. `buzz --expiry` says the time is out of range and sends nothing.
 - **A note over about 375 kB is no longer refused as too large** (#527). Notes now follow `MAX_CONTENT_LENGTH` (100 MB by default), like files. Encryption and encoding add a third, so the longest note is about three quarters of it, and the dropzone page refuses a longer one before sending it. The server holds a note in memory while it arrives, about three times `MAX_CONTENT_LENGTH` for the longest one, and a request crafted to waste memory can take about eight times: if yours is short of memory, lower it.
 - **A strong password is no longer refused as a keyboard sequence it doesn't contain** (#528). `q`, `a`, `z` or `0` before an unrelated character, as in `qz` or `a7`, counted as a step along a keyboard row, so a password with a few of these could be called weak. The mistake only made the check too strict: no weak password got through.
+- **The dropzone page refuses a file just under the size limit before sending it** (#541). `MAX_CONTENT_LENGTH` covers the whole request, which is slightly larger than the file. Until now such a file was sent in full and only then refused as too large.
 
 ## 0.4.0 — 2026-12-12
 

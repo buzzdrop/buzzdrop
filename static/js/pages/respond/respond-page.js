@@ -8,7 +8,7 @@ import { required, requiredWindow } from '../../lib/required.js';
 import * as dropzoneCrypto from '../../lib/dropzone-crypto.js';
 import { restoreFragmentAfterLanguageSwitch, stashFragmentForLanguageSwitch } from '../../lib/one-click-link.js';
 import { initComposer } from '../../features/composer/index.js';
-import { maxNoteBytes, submitToDropzone } from '../../features/dropzone/index.js';
+import { maxFileBytes, maxNoteBytes, submitToDropzone } from '../../features/dropzone/index.js';
 import { createProgressBar } from '../../features/progress-bar/index.js';
 import { readStrings } from '../../lib/strings.js';
 import { hexToBytes } from '../../lib/hex.js';
@@ -74,7 +74,7 @@ export function initRespond(root, deps) {
     const composer = initComposer(root, {
         strings: pageStrings.section('composer'),
         allowedExtensions: config.allowedExtensions,
-        maxFileBytes: config.maxBytes,
+        maxFileSizeGivenName: (name) => maxFileBytes(config.maxBytes, name),
         maxNoteBytes: maxNoteBytes(config.maxBytes),
     });
 

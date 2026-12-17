@@ -24,6 +24,15 @@ export const MAX_NAME_BYTES = 0xffff;
 export const MIN_PLAINTEXT_LENGTH = HEADER.length + RECEIPT_LENGTH + NAME_LENGTH_BYTES;
 
 /**
+ * The filename as the payload carries it: utf-8, cut at MAX_NAME_BYTES.
+ * @param {string} name
+ * @returns {Bytes}
+ */
+export function encodeName(name) {
+    return encoder.encode(name).slice(0, MAX_NAME_BYTES);
+}
+
+/**
  * The 'BKP-FIL2' plaintext for `data`, and the fresh random receipt packed
  * into it — the caller reports the receipt back once the payload decrypts.
  * @param {Bytes} data
@@ -32,7 +41,7 @@ export const MIN_PLAINTEXT_LENGTH = HEADER.length + RECEIPT_LENGTH + NAME_LENGTH
  */
 export function packPayload(data, name) {
     const receipt = globalThis.crypto.getRandomValues(new Uint8Array(RECEIPT_LENGTH));
-    const nameBytes = encoder.encode(name).slice(0, MAX_NAME_BYTES);
+    const nameBytes = encodeName(name);
     const headLen = HEADER.length + RECEIPT_LENGTH + NAME_LENGTH_BYTES + nameBytes.length;
     const plain = new Uint8Array(headLen + data.length);
     plain.set(HEADER);
