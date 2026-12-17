@@ -70,7 +70,7 @@ The remaining dropzone routes are `@api_auth_required` (Bearer token or session 
 ## API tokens (`tokens.py`)
 
 - `generate_api_token(username, label=…)` stores a PBKDF2-HMAC-SHA256 fingerprint in the `api_tokens` table and returns the raw 64-character token, which is shown once. The optional label (`normalize_token_label`, which `generate_api_token` applies: trimmed, at most 64 characters, no control characters, else `InvalidTokenLabel`, which `/api/token` answers with `400 invalid_label`) is user data: the users page escapes it and marks it `translate="no"`.
-- `/api/token` refuses an `expires_in_days` over `MAX_TOKEN_EXPIRY_DAYS` (365) with `400 invalid_expiry_days`. Tokens issued before the limit existed keep the expiry they were given.
+- `/api/token` refuses an `expires_in_days` over `MAX_TOKEN_EXPIRY_DAYS` (365) with `400 invalid_expiry_days`, and `generate_api_token` raises `ValueError` for a later `expires_at`, so no other caller can pass the limit. Tokens issued before the limit existed keep the expiry they were given.
 - `validate_api_token(raw_token)` returns the username or None, and updates `last_used_at`.
 - `revoke_api_token(raw_token)` removes the entry.
 

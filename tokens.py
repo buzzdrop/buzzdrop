@@ -150,9 +150,13 @@ def generate_api_token(username: str, expires_at: Optional[datetime] = None,
 
     Raises:
         InvalidTokenLabel: the label is one normalize_token_label refuses.
+        ValueError: expires_at is over MAX_TOKEN_EXPIRY_DAYS away. A caller
+            that takes the lifetime from a request checks it first.
     """
     label = normalize_token_label(label)
     now = utcnow()
+    if expires_at and expires_at > now + timedelta(days=MAX_TOKEN_EXPIRY_DAYS):
+        raise ValueError(f'a token can last at most {MAX_TOKEN_EXPIRY_DAYS} days')
     raw_token = secrets.token_hex(32)
     token_hash = _hash_token(raw_token)
     expires_at = expires_at or (now + timedelta(days=DEFAULT_TOKEN_EXPIRY_DAYS))
