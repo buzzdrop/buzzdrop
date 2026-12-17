@@ -1218,7 +1218,10 @@ def create_api_token():
     Response JSON: {"token": "<raw_token>", "expires_at": "<ISO timestamp>"}
     ← shown once, store securely
     """
-    from tokens import DEFAULT_TOKEN_EXPIRY_DAYS, InvalidTokenLabel, generate_api_token
+    from tokens import (
+        DEFAULT_TOKEN_EXPIRY_DAYS, MAX_TOKEN_EXPIRY_DAYS, InvalidTokenLabel,
+        generate_api_token,
+    )
     if not _session_csrf_required():
         return {'error': 'CSRF validation failed', 'code': 'csrf_failed'}, 403
     data = request.get_json(silent=True) or {}
@@ -1243,12 +1246,11 @@ def create_api_token():
         return {'error': 'expires_in_days must be a positive integer',
                 'code': 'invalid_expiry_days'}, 400
 
-    try:
-        expires_at = utcnow() + timedelta(days=requested_expiry_days)
-    except OverflowError:  # past year 9999, or past what timedelta holds (#526)
-        return {'error': 'expires_in_days is too large',
+    if requested_expiry_days > MAX_TOKEN_EXPIRY_DAYS:
+        return {'error': f'expires_in_days can be at most {MAX_TOKEN_EXPIRY_DAYS}',
                 'code': 'invalid_expiry_days'}, 400
 
+    expires_at = utcnow() + timedelta(days=requested_expiry_days)
     try:
         raw_token = generate_api_token(requested_username, expires_at=expires_at,
                                        label=data.get('label'))

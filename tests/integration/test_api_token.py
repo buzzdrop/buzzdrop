@@ -4,8 +4,7 @@ import os
 from datetime import timedelta
 import pytest
 
-from conftest import LAST_MOMENT
-from tokens import TOKEN_LABEL_MAX_LENGTH
+from tokens import MAX_TOKEN_EXPIRY_DAYS, TOKEN_LABEL_MAX_LENGTH
 
 
 def _csrf_headers(client):
@@ -129,24 +128,21 @@ def test_create_token_rejects_non_integer_expiry_values(user_client, expires_in_
     assert resp.get_json()['error'] == 'expires_in_days must be a positive integer'
 
 
-def test_create_token_accepts_the_last_expiry_a_date_can_hold(user_client, db_instance, clock):
-    days = (LAST_MOMENT - clock.now).days
-    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': days})
-    assert resp.status_code == 201
-    assert resp.get_json()['expires_at'] == clock.iso(timedelta(days=days))
-    assert user_client.get('/api/tokens').status_code == 200
-
-
-# One day past the last date, and one past what a timedelta holds.
-@pytest.mark.parametrize('past_the_limit', [
-    lambda clock: (LAST_MOMENT - clock.now).days + 1,
-    lambda clock: timedelta.max.days + 1,
-], ids=['past-year-9999', 'past-timedelta'])
-def test_create_token_rejects_an_expiry_past_the_last_date(user_client, db_instance, clock, past_the_limit):
+def test_create_token_accepts_the_longest_lifetime(user_client, db_instance, clock):
     resp = user_client.post('/api/token', headers=_csrf_headers(user_client),
-                            json={'expires_in_days': past_the_limit(clock)})
+                            json={'expires_in_days': MAX_TOKEN_EXPIRY_DAYS})
+    assert resp.status_code == 201
+    assert resp.get_json()['expires_at'] == clock.iso(timedelta(days=MAX_TOKEN_EXPIRY_DAYS))
+
+
+# One day too long, and more days than a date can hold (#526).
+@pytest.mark.parametrize('days', [MAX_TOKEN_EXPIRY_DAYS + 1, timedelta.max.days + 1])
+def test_create_token_rejects_a_longer_lifetime(user_client, db_instance, days):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'expires_in_days': days})
     assert resp.status_code == 400
-    assert resp.get_json() == {'error': 'expires_in_days is too large', 'code': 'invalid_expiry_days'}
+    assert resp.get_json() == {
+        'error': f'expires_in_days can be at most {MAX_TOKEN_EXPIRY_DAYS}',
+        'code': 'invalid_expiry_days'}
     assert _created_token_labels(user_client) == []
 
 

@@ -6,7 +6,7 @@ from timestamps import now_iso
 import pytest
 
 from conftest import TICK
-from tokens import DEFAULT_TOKEN_EXPIRY_DAYS
+from tokens import DEFAULT_TOKEN_EXPIRY_DAYS, MAX_TOKEN_EXPIRY_DAYS
 
 DEFAULT_LIFETIME = timedelta(days=DEFAULT_TOKEN_EXPIRY_DAYS)
 
@@ -28,6 +28,34 @@ def clear_user_cache(monkeypatch):
     yield
     monkeypatch.undo()
     get_users.cache_clear()
+
+
+def test_a_token_lasts_at_most_365_days():
+    # A longer life weakens security: a leaked token works until it expires.
+    assert MAX_TOKEN_EXPIRY_DAYS == 365
+
+
+def test_generate_api_token_takes_the_longest_lifetime(app, db_instance, clock):
+    with app.app_context():
+        from app import get_backend
+        from tokens import generate_api_token
+
+        longest = timedelta(days=MAX_TOKEN_EXPIRY_DAYS)
+        generate_api_token('testuser', expires_at=clock.now + longest)
+        [entry] = get_backend().tokens.all()
+        assert entry['expires_at'] == clock.iso(longest)
+
+
+def test_generate_api_token_refuses_a_longer_lifetime(app, db_instance, clock):
+    # /api/token answers 400 first; this holds for any other caller (#526).
+    with app.app_context():
+        from app import get_backend
+        from tokens import generate_api_token
+
+        with pytest.raises(ValueError, match='at most 365 days'):
+            generate_api_token(
+                'testuser', expires_at=clock.now + timedelta(days=MAX_TOKEN_EXPIRY_DAYS) + TICK)
+        assert get_backend().tokens.all() == []
 
 
 def test_generate_api_token_returns_hex_string(app):
