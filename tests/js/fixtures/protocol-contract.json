@@ -1726,7 +1726,7 @@
             },
             "json": {
               "code": "invalid_expiry",
-              "error": "Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00"
+              "error": "Expiry must fall in years 1 to 9999 in UTC"
             }
           }
         },
@@ -1764,7 +1764,7 @@
             },
             "json": {
               "code": "invalid_expiry",
-              "error": "Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00"
+              "error": "Expiry must fall in years 1 to 9999 in UTC"
             }
           }
         },
@@ -4913,7 +4913,7 @@
             },
             "json": {
               "code": "invalid_expiry",
-              "error": "Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00"
+              "error": "Expiry must fall in years 1 to 9999 in UTC"
             }
           }
         },
@@ -4944,7 +4944,7 @@
             },
             "json": {
               "code": "invalid_expiry",
-              "error": "Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00"
+              "error": "Expiry must fall in years 1 to 9999 in UTC"
             }
           }
         },

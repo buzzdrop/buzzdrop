@@ -117,7 +117,7 @@ def test_upload_with_an_expiry_out_of_range(client, key_release_upload, expiry):
     login(client)
     _id, _h, _r, response = key_release_upload(data={'expiry': expiry})
     assert_refused(response, 400, 'invalid_expiry',
-                   'Expiry must be an ISO 8601 time with a time zone, e.g. 2026-12-31T23:59+01:00')
+                   'Expiry must fall in years 1 to 9999 in UTC')
 
 
 @pytest.mark.parametrize('expiry', MOMENTS_IN_RANGE)
