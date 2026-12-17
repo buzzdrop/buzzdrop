@@ -3,6 +3,9 @@
 // sv = HKDF(s,'submit'), the proof of link possession. s itself is never
 // sent; everything the server stores is ciphertext or one-way material.
 
+import { MIN_PLAINTEXT_LENGTH } from '../../lib/bkp.js';
+import { MIN_SUBMISSION_LENGTH } from '../../lib/dropzone-crypto.js';
+
 /**
  * @typedef {import('../../lib/hex.js').Bytes} Bytes
  * @typedef {import('../../lib/dropzone-crypto.js').DropzoneCrypto} DropzoneCrypto
@@ -30,6 +33,21 @@
  *   | { kind: 'throttled' }
  *   | { kind: 'unreachable' }} SubmitResult
  */
+
+// Room in a note's request for all but the note itself: the other fields and
+// the multipart headers and boundaries, up to 70 characters each.
+export const NOTE_FORM_BYTES = 1024;
+
+/**
+ * The longest note, in bytes, that fits in a request of `maxRequestBytes`: sealing
+ * adds an envelope, and base64 turns every 3 bytes into 4.
+ * @param {number} maxRequestBytes - the server's cap on the whole request
+ * @returns {number}
+ */
+export function maxNoteBytes(maxRequestBytes) {
+    const sealed = Math.floor((maxRequestBytes - NOTE_FORM_BYTES) / 4) * 3;
+    return Math.max(0, sealed - MIN_SUBMISSION_LENGTH - MIN_PLAINTEXT_LENGTH);
+}
 
 /**
  * Seal `submission` under the link's secret and upload it. Rejects when

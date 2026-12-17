@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 import dotenv
 import pytest
+from flask import Flask
 from werkzeug.test import EnvironBuilder
 
 # Run on a host clock that is neither UTC nor Warsaw time, so a timestamp
@@ -402,12 +403,19 @@ def ticket_headers(ticket):
     return {'X-Requested-With': 'XMLHttpRequest', 'X-Download-Ticket': ticket}
 
 
+# The length of a note's base64 field one step past the limit Flask puts on a
+# form field by default; the App's only limit is MAX_CONTENT_LENGTH (#527).
+OVER_FLASKS_FIELD_LIMIT = Flask.default_config['MAX_FORM_MEMORY_SIZE'] + 4
+
+
 def multipart_request(data):
     """
     A multipart form as ``client.post`` arguments, encoded once: its size is
-    ``len(request['data'])``, what MAX_CONTENT_LENGTH is compared with.
+    ``len(request['data'])``, what MAX_CONTENT_LENGTH is compared with. The
+    content type is named because without a file part the default is a
+    URL-encoded form.
     """
-    builder = EnvironBuilder(method='POST', data=data)
+    builder = EnvironBuilder(method='POST', data=data, content_type='multipart/form-data')
     try:
         environ = builder.get_environ()
         return {'data': environ['wsgi.input'].read(),

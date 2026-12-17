@@ -21,6 +21,7 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 - **A dropzone that can't be deleted now says why** (#522): the server can't be reached, the page is from an earlier session, or something else went wrong. Until now only an expired session had a message, and otherwise the row just stayed. A dropzone already deleted, for example in another tab, leaves the list.
 - **Copy request link says when the copy failed, and works over plain HTTP** (#522). Until now a blocked copy did nothing visible, and the link, which is shown only once, could be lost.
 - **An expiry outside the years 1 to 9999 is refused instead of failing with a server error** (#526). `POST /upload` and `POST /api/dropzones` answer 400 `invalid_expiry`. `buzz --expiry` says the time is out of range and sends nothing.
+- **A note over about 375 kB is no longer refused as too large** (#527). Notes now follow `MAX_CONTENT_LENGTH` (100 MB by default), like files. Encryption and encoding add a third, so the longest note is about three quarters of it, and the dropzone page refuses a longer one before sending it. The server holds a note in memory while it arrives, about three times `MAX_CONTENT_LENGTH` for the longest one, and a request crafted to waste memory can take about eight times: if yours is short of memory, lower it.
 
 ## 0.4.0 — 2026-12-12
 

@@ -23,7 +23,8 @@ from app import (
 )
 from auth import get_users
 from conftest import (
-    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, TICK, receipt_pair,
+    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT, TICK,
+    multipart_request, receipt_pair,
 )
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
@@ -684,6 +685,39 @@ def test_submit_text_note(client, files_store):
     assert sub['type'] == 'text'
     with open(sub['path'], 'rb') as handle:
         assert handle.read() == BLOB
+
+
+def _long_note_body():
+    """A long note, in multipart form as the browser sends it."""
+    blob = BLOB.ljust(OVER_FLASKS_FIELD_LIMIT // 4 * 3, b'\x99')
+    return multipart_request({
+        'sv': _SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH, 'type': 'text',
+        'note_text': base64.b64encode(blob).decode()})
+
+
+def test_submit_note_as_large_as_the_limit(client, app, monkeypatch):
+    login_user(client)
+    dropzone_id = _create_zone(client)
+    body = _long_note_body()
+    monkeypatch.setitem(app.config, 'MAX_CONTENT_LENGTH', len(body['data']))
+    response = client.post(
+        url_for('submit_dropzone', dropzone_id=dropzone_id), **body,
+        headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 200
+
+
+def test_submit_note_too_large_leaves_the_link_alive(client, app, monkeypatch):
+    login_user(client)
+    dropzone_id = _create_zone(client)
+    body = _long_note_body()
+    monkeypatch.setitem(app.config, 'MAX_CONTENT_LENGTH', len(body['data']) - 1)
+    response = client.post(
+        url_for('submit_dropzone', dropzone_id=dropzone_id), **body,
+        headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert response.status_code == 413
+    assert response.get_json()['code'] == 'file_too_large'
+
+    assert _submit(client, dropzone_id, sub_type='text').status_code == 200
 
 
 def test_submit_note_without_text_is_invalid(client):

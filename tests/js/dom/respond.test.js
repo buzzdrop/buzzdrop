@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { maxNoteBytes, NOTE_FORM_BYTES } from '../../../static/js/features/dropzone/index.js';
 import { openRespondPage, screen } from '../support/pages/respond.js';
 
 const submitButton = () => screen.getByRole('button', { name: 'Encrypt and submit' });
@@ -100,9 +101,10 @@ describe('respond page', () => {
     });
 
     describe('what the composer refuses, with nothing sent', () => {
-        // Six letters, more bytes: the cap counts bytes.
-        const NOTE = 'zażółć';
-        const NOTE_BYTES = new TextEncoder().encode(NOTE).length;
+        // A request this big has room for a short note only. The note starts
+        // with two-byte letters: the cap counts bytes.
+        const REQUEST_BYTES = NOTE_FORM_BYTES + 128;
+        const LONGEST_NOTE = 'żó'.padEnd(maxNoteBytes(REQUEST_BYTES) - 2, 'x');
 
         it('no file chosen', async () => {
             const page = await openRespondPage();
@@ -136,8 +138,8 @@ describe('respond page', () => {
             await withFile.submitFile('invoice.pdf');
             expect(withFile.requestsSent()).toHaveLength(1);
 
-            const withNote = await openRespondPage({ maxBytes: NOTE_BYTES });
-            await withNote.submitNote(NOTE);
+            const withNote = await openRespondPage({ maxBytes: REQUEST_BYTES });
+            await withNote.submitNote(LONGEST_NOTE);
             expect(withNote.requestsSent()).toHaveLength(1);
         });
 
@@ -151,9 +153,9 @@ describe('respond page', () => {
         });
 
         it('a note one byte over the server\'s size cap', async () => {
-            const page = await openRespondPage({ maxBytes: NOTE_BYTES - 1 });
+            const page = await openRespondPage({ maxBytes: REQUEST_BYTES });
 
-            await page.submitNote(NOTE);
+            await page.submitNote(`${LONGEST_NOTE}x`);
 
             expect(screen.getByText('That note is too large for this server.')).toBeVisible();
             expect(page.requestsSent()).toEqual([]);
