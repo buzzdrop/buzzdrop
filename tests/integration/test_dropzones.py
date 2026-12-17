@@ -327,7 +327,8 @@ def test_create_dropzone_rejects_an_expiry_out_of_range(client, expiry):
         json=_create_payload(expiry=expiry),
         headers=CSRF_HEADERS)
     assert response.status_code == 400
-    assert response.get_json()['code'] == 'invalid_expiry'
+    assert response.get_json() == {
+        'error': 'Expiry must fall in years 1 to 9999 in UTC', 'code': 'invalid_expiry'}
 
 
 @pytest.mark.parametrize('expiry', MOMENTS_IN_RANGE)
