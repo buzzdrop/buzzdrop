@@ -28,7 +28,7 @@ When behaviour turns on a specific value (a time, a length, a size, a count, a m
 - A drop that expires at a given moment: the `clock` fixture (`conftest.py`) stops the app's clock, and `TICK` is its smallest step. The link works at `clock.iso(TICK)` and is gone at `clock.iso()`.
 - At most 255 characters: 255 accepted, 256 refused. A range needs both ends: for 1 to 10, test 0, 1, 10 and 11.
 
-**Then go through the edge cases.** Both sides of the boundary can pass while the limit is wrong for an unusual value: a name cut at 65,535 bytes was tested on both sides, but only with one-byte letters, so never with a cut in the middle of a letter (#543). Test every one of these that applies to the limit:
+**Then go through the edge cases.** Both sides of the boundary can pass while the limit is wrong for an unusual value: a name cut at 65,535 bytes was tested on both sides, but only with one-byte letters, so never with a cut in the middle of a letter (#543). A limit on a value that comes from outside (a request, a file, the environment, the user) is tested at every one of these that applies to it. A limit on a value only our own code sets, such as a read chunk or a timeout we hand a library, needs both sides of its boundary and no more:
 
 - **Empty, zero, one, negative, missing.**
 - **Text:** multi-byte letters, emoji, combining marks, and a cut in the middle of a letter; characters against bytes.
@@ -39,7 +39,7 @@ When behaviour turns on a specific value (a time, a length, a size, a count, a m
 - **Limits that work together**, such as a name and a file that share one request.
 - **The same limit in two places** (browser and server, CLI and server): both tested, and they agree.
 
-No limit and no edge case that applies is left out, in new code or changed code. When something else enforces the limit (`requests`, the browser), test that we hand it the right value and what we do when it strikes.
+No such limit and no edge case that applies to it is left out, in new code or changed code. When something else enforces the limit (`requests`, the browser), test that we hand it the right value and what we do when it strikes.
 
 In JS, a name whose cut falls inside a two-byte letter, since `MAX_NAME_BYTES` is odd (`js/dropzone.test.js`):
 
@@ -65,7 +65,7 @@ In Python, the last moment UTC can name and the first it can't, one microsecond 
 
 Don't give an imported constant another name in the test.
 
-**The value itself gets one test, and only where changing it by accident would do harm:** it breaks a format (`SALT_LENGTH` in `js/dropzone-crypto.test.js`), weakens security (`MIN_ENTROPY_BITS`, `MIN_SECRET_LENGTH`) or puts two copies out of step (the CLI's label limit and the server's). Put it in the test file of the module that owns the value, one test per value, with the number in its name. It is the only place that writes the number down, so that changing it takes a second, deliberate edit. Tuning, such as how long "Copied!" shows, needs none.
+**The value itself gets one test, and only where changing it by accident would do harm:** it breaks a format (`SALT_LENGTH` in `js/dropzone-crypto.test.js`), weakens security (`MIN_ENTROPY_BITS`, `MIN_SECRET_LENGTH`) or puts two copies out of step (the CLI's label limit and the server's). Put it in the test file of the module that owns the value, one test per value, with the number in its name. It is the only place that writes the number down, so that changing it takes a second, deliberate edit. When a change either way does harm (a format, two copies, the token hash's iterations), the test pins the value exactly. When only one way does (a shorter salt, a lower entropy floor), it holds that side, `>= 16`, so raising the value needs no second edit and lowering it still does. Tuning, such as how long "Copied!" shows, needs none.
 
 Prove a boundary test before you commit it: move the limit in the code by one unit, see the test fail, and put it back. When the limit in the code turns out to be wrong, open an issue for it rather than pinning the wrong value.
 
