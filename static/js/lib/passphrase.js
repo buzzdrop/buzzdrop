@@ -47,10 +47,19 @@ export const MIN_TAIL_DIGITS = 2;
 const DIGIT_TAIL = new RegExp(`\\d{${MIN_TAIL_DIGITS},}$`);
 export const DIGIT_TAIL_PENALTY_BITS = 8;
 
+// The characters an attacker tries for each kind a password uses.
+export const LOWERCASE_POOL_SIZE = 26;
+export const UPPERCASE_POOL_SIZE = 26;
+export const DIGIT_POOL_SIZE = 10;
+// ASCII punctuation and symbols.
+export const SYMBOL_POOL_SIZE = 33;
+// A rough allowance for letters outside ASCII.
+export const NON_ASCII_POOL_SIZE = 100;
+
 // A password both shorter than this and drawn from a pool no larger than
-// letters of one case plus digits (26 + 10) keeps only part of its bits.
+// letters of one case plus digits keeps only part of its bits.
 export const SIMPLE_PASSWORD_LENGTH = 12;
-export const SIMPLE_POOL_MAX_SIZE = 36;
+export const SIMPLE_POOL_MAX_SIZE = LOWERCASE_POOL_SIZE + DIGIT_POOL_SIZE;
 export const SIMPLE_PASSWORD_CREDIT = 0.8;
 
 // The usual suspects, plus a few topical ones. Compared against the
@@ -100,11 +109,11 @@ function normalizeLeet(password) {
  */
 function characterPoolSize(password) {
     let pool = 0;
-    if (/[a-z]/.test(password)) pool += 26;
-    if (/[A-Z]/.test(password)) pool += 26;
-    if (/[0-9]/.test(password)) pool += 10;
-    if (/[^a-zA-Z0-9\s]/.test(password)) pool += 33;
-    if (/[^\x00-\x7F]/.test(password)) pool += 100;
+    if (/[a-z]/.test(password)) pool += LOWERCASE_POOL_SIZE;
+    if (/[A-Z]/.test(password)) pool += UPPERCASE_POOL_SIZE;
+    if (/[0-9]/.test(password)) pool += DIGIT_POOL_SIZE;
+    if (/[^a-zA-Z0-9\s]/.test(password)) pool += SYMBOL_POOL_SIZE;
+    if (/[^\x00-\x7F]/.test(password)) pool += NON_ASCII_POOL_SIZE;
     return pool || 1;
 }
 

@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    createDropzoneSecrets, deriveSubmitVerifier, MIN_SUBMISSION_LENGTH, openDropzone, SALT_LENGTH, sealSubmission,
-    SECRET_LENGTH, WRAPPED_LENGTH,
+    createDropzoneSecrets, deriveSubmitVerifier, IV_LENGTH, MIN_SUBMISSION_LENGTH, openDropzone, SALT_LENGTH,
+    sealSubmission, SECRET_LENGTH, TAG_LENGTH, WRAPPED_LENGTH,
 } from '../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
@@ -23,6 +23,15 @@ test('a dropzone salt is 16 bytes', () => {
 
 test("a dropzone's secret is 32 bytes", () => {
     assert.equal(SECRET_LENGTH, 32);
+});
+
+// The same AES-GCM sizes as a drop's (crypto.test.js), and the CLI's.
+test("a submission's iv is 12 bytes", () => {
+    assert.equal(IV_LENGTH, 12);
+});
+
+test("a submission's GCM tag is 16 bytes", () => {
+    assert.equal(TAG_LENGTH, 16);
 });
 
 test('a wrapped key is 60 bytes: iv (12), key (32) and tag (16)', () => {

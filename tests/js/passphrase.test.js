@@ -5,14 +5,17 @@ import { EFF_WORDLIST } from '../../static/js/lib/eff-wordlist.js';
 import {
     assessPassword,
     COMMON_PASSWORD_BITS,
+    DIGIT_POOL_SIZE,
     DIGIT_TAIL_PENALTY_BITS,
     generatePassphrase,
+    LOWERCASE_POOL_SIZE,
     MAX_PASSPHRASE_WORDS,
     MAX_SEQUENTIAL_FRACTION,
     MIN_DISTINCT_CHARACTERS,
     MIN_ENTROPY_BITS,
     MIN_PASSPHRASE_WORDS,
     MIN_TAIL_DIGITS,
+    NON_ASCII_POOL_SIZE,
     PASSPHRASE_WORDS,
     REPETITIVE_MAX_BITS,
     SEQUENTIAL_MAX_BITS,
@@ -20,6 +23,7 @@ import {
     SIMPLE_PASSWORD_LENGTH,
     SIMPLE_POOL_MAX_SIZE,
     STRONG_ENTROPY_BITS,
+    SYMBOL_POOL_SIZE,
 } from '../../static/js/lib/passphrase.js';
 
 const WORD_SET = new Set(EFF_WORDLIST);
@@ -174,8 +178,8 @@ const SCATTERED = 'qmxkwtzbnphvrjdycgfs';
 
 test('one kind of character earns less below the simple-password length', () => {
     const shortest = SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH);
-    assert.ok(Math.abs(creditPerCharacter(shortest.slice(0, -1), 26) - SIMPLE_PASSWORD_CREDIT) < 0.001);
-    assert.ok(Math.abs(creditPerCharacter(shortest, 26) - 1) < 0.001);
+    assert.ok(Math.abs(creditPerCharacter(shortest.slice(0, -1), LOWERCASE_POOL_SIZE) - SIMPLE_PASSWORD_CREDIT) < 0.001);
+    assert.ok(Math.abs(creditPerCharacter(shortest, LOWERCASE_POOL_SIZE) - 1) < 0.001);
     // 36 characters, letters and digits, still count as one kind; 43 don't.
     assert.ok(Math.abs(creditPerCharacter('q7mx2kw9tz4', SIMPLE_POOL_MAX_SIZE) - SIMPLE_PASSWORD_CREDIT) < 0.001);
     assert.ok(Math.abs(creditPerCharacter('7#2%9&4*8!3', 43) - 1) < 0.001);
@@ -216,7 +220,7 @@ test('a tail of digits costs bits from its shortest length on, not one shorter',
     /** @param {number} digits */
     const withTail = (digits) => SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH) + '27495'.repeat(digits).slice(0, digits);
     /** @param {number} digits */
-    const plain = (digits) => (SIMPLE_PASSWORD_LENGTH + digits) * Math.log2(36);
+    const plain = (digits) => (SIMPLE_PASSWORD_LENGTH + digits) * Math.log2(LOWERCASE_POOL_SIZE + DIGIT_POOL_SIZE);
     const short = MIN_TAIL_DIGITS - 1;
     assert.ok(Math.abs(assessPassword(withTail(short)).bits - plain(short)) < 0.001);
     assert.ok(Math.abs(assessPassword(withTail(MIN_TAIL_DIGITS)).bits
@@ -226,12 +230,13 @@ test('a tail of digits costs bits from its shortest length on, not one shorter',
 test('one letter just before the digits is enough to make them a tail', () => {
     const password = `9274051836q${'27495'.repeat(MIN_TAIL_DIGITS).slice(0, MIN_TAIL_DIGITS)}`;
     assert.ok(Math.abs(assessPassword(password).bits
-        - (password.length * Math.log2(36) - DIGIT_TAIL_PENALTY_BITS)) < 0.001);
+        - (password.length * Math.log2(LOWERCASE_POOL_SIZE + DIGIT_POOL_SIZE) - DIGIT_TAIL_PENALTY_BITS)) < 0.001);
 });
 
 test('a password of digits alone pays no tail penalty: nothing comes before them', () => {
     // A row's digits would read as a sequence, so these skip about.
-    assert.ok(Math.abs(assessPassword('9274051836').bits - 10 * Math.log2(10) * SIMPLE_PASSWORD_CREDIT) < 0.001);
+    const digits = '9274051836';
+    assert.ok(Math.abs(assessPassword(digits).bits - digits.length * Math.log2(DIGIT_POOL_SIZE) * SIMPLE_PASSWORD_CREDIT) < 0.001);
 });
 
 test('one character, and two in a row, are weak but scored', () => {
@@ -246,9 +251,9 @@ test('a letter outside ASCII widens the pool, however few there are', () => {
     // No short-password cap at this length, so the pool alone decides.
     const ascii = SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH);
     const accented = `${ascii.slice(0, -1)}ż`;
-    assert.ok(Math.abs(assessPassword(ascii).bits - SIMPLE_PASSWORD_LENGTH * Math.log2(26)) < 0.001);
+    assert.ok(Math.abs(assessPassword(ascii).bits - SIMPLE_PASSWORD_LENGTH * Math.log2(LOWERCASE_POOL_SIZE)) < 0.001);
     // It counts as a symbol too: anything outside ASCII letters and digits is.
-    assert.ok(Math.abs(assessPassword(accented).bits - SIMPLE_PASSWORD_LENGTH * Math.log2(26 + 33 + 100)) < 0.001);
+    assert.ok(Math.abs(assessPassword(accented).bits - SIMPLE_PASSWORD_LENGTH * Math.log2(LOWERCASE_POOL_SIZE + SYMBOL_POOL_SIZE + NON_ASCII_POOL_SIZE)) < 0.001);
 });
 
 test('a draw past the last whole run of the wordlist is thrown away', (t) => {
