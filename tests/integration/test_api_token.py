@@ -470,7 +470,6 @@ def test_upload_token_sets_uploaded_by(app, client, db_instance, key_share):
 
 @pytest.mark.parametrize('token_id', [0, MAX_SQLITE_INTEGER])
 def test_revoking_an_id_no_token_has_is_a_404(user_client, db_instance, token_id):
-    """A larger id still answers 500, which the issue linked from #544 fixes;
-    it is tested once it is."""
+    """A larger id still answers 500 (#549); it is tested once that is fixed."""
     resp = user_client.post(f'/api/tokens/{token_id}/revoke', headers=_csrf_headers(user_client))
     assert resp.status_code == 404
