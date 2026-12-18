@@ -65,14 +65,17 @@ export function localInstant(localValue) {
     return localValue ? new Date(localValue).toISOString() : null;
 }
 
-const MINUTE = 60 * 1000;
+const SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTE = SECONDS_PER_MINUTE * SECOND;
 const MINUTES_PER_HOUR = 60;
 const HOUR = MINUTES_PER_HOUR * MINUTE;
+const HOURS_PER_DAY = 24;
 // The lengths relativeTime rounds by: past them, it counts the next unit.
 export const DAYS_PER_MONTH = 30;
 export const MONTHS_PER_YEAR = 12;
 export const DAYS_PER_YEAR = 365;
-const DAY = 24 * HOUR;
+const DAY = HOURS_PER_DAY * HOUR;
 
 /**
  * How a time is written for the viewer: the page's language, and the zone to

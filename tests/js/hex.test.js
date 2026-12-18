@@ -29,5 +29,6 @@ test('hexToBytes takes no characters, and two, and nothing between', () => {
     assert.throws(() => hexToBytes('٣٣'), INVALID_HEX);
     assert.throws(() => hexToBytes('０１'), INVALID_HEX);
     assert.throws(() => hexToBytes('0g'), INVALID_HEX);
-    assert.throws(() => hexToBytes(' 0f'), INVALID_HEX);
+    // Even in length, so only the space can refuse it.
+    assert.throws(() => hexToBytes(' f'), INVALID_HEX);
 });

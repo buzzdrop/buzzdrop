@@ -119,9 +119,9 @@ test('days give way to months, and months to years', () => {
     assert.equal(daysAgo(DAYS_PER_MONTH + halfMonth - 1), 'last month');
     assert.equal(daysAgo(DAYS_PER_MONTH + halfMonth), '2 months ago');
     // Half a month short of a year rounds up to the year's last month, which is a year.
-    const lastMonth = (MONTHS_PER_YEAR - 1) * DAYS_PER_MONTH + halfMonth;
-    assert.equal(daysAgo(lastMonth - 1), `${MONTHS_PER_YEAR - 1} months ago`);
-    assert.equal(daysAgo(lastMonth), 'last year');
+    const firstDayOfAYear = (MONTHS_PER_YEAR - 1) * DAYS_PER_MONTH + halfMonth;
+    assert.equal(daysAgo(firstDayOfAYear - 1), `${MONTHS_PER_YEAR - 1} months ago`);
+    assert.equal(daysAgo(firstDayOfAYear), 'last year');
     assert.equal(daysAgo(Math.floor(1.5 * DAYS_PER_YEAR)), 'last year');
     assert.equal(daysAgo(Math.ceil(1.5 * DAYS_PER_YEAR)), '2 years ago');
 });

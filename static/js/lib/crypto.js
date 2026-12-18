@@ -90,6 +90,7 @@ const HKDF_INFO_VER = encoder.encode('ver');
 const HKDF_INFO_FILE = encoder.encode('file');
 const HKDF_INFO_DOWNLOAD_TICKET = encoder.encode('buzzdrop-download-ticket');
 export const SALT_LENGTH = 16;
+// AES-GCM's sizes, for drops and dropzone submissions alike (as the CLI's).
 export const IV_LENGTH = 12;
 // What AES-GCM adds to what it encrypts.
 export const TAG_LENGTH = 16;

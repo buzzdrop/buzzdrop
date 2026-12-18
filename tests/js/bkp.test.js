@@ -87,7 +87,7 @@ for (const [letters, tail] of [
     ['ż', '\ufffd'], // two bytes, and the limit is odd
     ['🔑', '\ufffd'], // four bytes, three of the last one kept
     ['€a', '€'], // three and one: the cut falls between two letters
-    ['z\u0307', ''], // a letter and its accent, three bytes: they all fit
+    ['z\u0307', ''], // a letter and its accent, three bytes: the cut falls between pairs
 ]) {
     test(`a name of ${JSON.stringify(letters)} cut at its byte limit opens with what was kept`, () => {
         const fit = Math.floor(MAX_NAME_BYTES / encoder.encode(letters).length);
@@ -99,6 +99,19 @@ for (const [letters, tail] of [
         assert.deepEqual(opened.data, encoder.encode('data'));
     });
 }
+
+test('a name cut between a letter and its accent keeps the letter without it', () => {
+    // Two one-byte letters first move the cut to just after a z, before its
+    // two-byte accent: as the CLI shows it, the z stays and the accent goes.
+    const prefix = 'ab';
+    const pair = 'z\u0307';
+    const room = MAX_NAME_BYTES - encoder.encode(prefix).length;
+    const fit = Math.floor(room / encoder.encode(pair).length);
+    assert.equal(room - fit * encoder.encode(pair).length, encoder.encode('z').length);
+
+    const opened = parsePayload(packPayload(encoder.encode('data'), prefix + pair.repeat(fit + 1)).plain);
+    assert.equal(opened.name, `${prefix}${pair.repeat(fit)}z`);
+});
 
 test('a name of multi-byte letters is counted in bytes, not letters', () => {
     for (const name of ['', 'a', 'ż', '🔑', 'z\u0307']) {
