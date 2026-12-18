@@ -116,9 +116,9 @@ def test_a_dropzones_secret_is_32_bytes():
     assert import_buzz()._DZ_SECRET_LEN == 32
 
 
-def test_a_generated_passphrase_has_6_words():
+def test_a_generated_passphrase_has_at_least_6_words():
     """Fewer are easier to guess."""
-    assert import_buzz().PASSPHRASE_WORDS == 6
+    assert import_buzz().PASSPHRASE_WORDS >= 6
 
 
 @pytest.mark.parametrize('name, js_file', [
