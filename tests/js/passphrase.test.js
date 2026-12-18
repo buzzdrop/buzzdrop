@@ -50,8 +50,8 @@ test('wordlist is the full EFF large wordlist', () => {
     assert.equal(WORD_SET.size, 7776);
 });
 
-test('a generated passphrase has 6 words: fewer are easier to guess', () => {
-    assert.equal(PASSPHRASE_WORDS, 6);
+test('a generated passphrase has at least 6 words: fewer are easier to guess', () => {
+    assert.ok(PASSPHRASE_WORDS >= 6);
 });
 
 test('a generated passphrase has as many words as asked, none included', () => {
