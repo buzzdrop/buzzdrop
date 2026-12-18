@@ -108,6 +108,8 @@ def test_setup_that_times_out_halfway_saves_no_token(send, capsys, answers, mess
     assert not buzz.os.path.exists(buzz.TOKEN_FILE)
 
 
+# _begin names no server yet: it says "upload begin failed" with requests'
+# own text (#559).
 @pytest.mark.parametrize('call', [_upload, _dropzone_call, _setup])
 def test_a_server_that_cannot_be_reached_in_time_is_named(send, capsys, call):
     send(requests.ConnectTimeout)

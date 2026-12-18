@@ -18,6 +18,7 @@ h = bytes(range(32, 64)), receipt = bytes(range(64, 96)),
 password = 'fixture-password-123', plaintext payload = b'fixture-data'.
 """
 import os
+import re
 import sys
 
 import pytest
@@ -125,11 +126,11 @@ def test_a_generated_passphrase_has_at_least_6_words():
     ('ITERATIONS', 'kdf.js'), ('PASSPHRASE_WORDS', 'passphrase.js'),
 ])
 def test_the_cli_and_the_browser_keep_the_same_number(name, js_file):
-    import re
     js_path = os.path.join(os.path.dirname(__file__), '..', '..', 'static', 'js', 'lib', js_file)
     with open(js_path, encoding='utf-8') as source:
-        in_js = re.search(rf'const {name} = ([\d_]+);', source.read()).group(1)
-    assert getattr(import_buzz(), name) == int(in_js)
+        in_js = re.search(rf'const {name} = ([\d_]+);', source.read())
+    assert in_js, f'{js_file} no longer writes {name} as `const {name} = <number>;`: update this test to read it'
+    assert getattr(import_buzz(), name) == int(in_js.group(1))
 
 
 @requires_cryptography
@@ -478,8 +479,9 @@ def test_generate_passphrase_is_random():
     assert len(phrases) > 1
 
 
-# The same vectors as PASSWORD_VECTORS in tests/js/crypto.test.js, under
-# V3_FIXTURE's salt: the CLI and the browser derive alike from any password.
+# Each verifier derived by cli/buzz under V3_FIXTURE's salt. The browser
+# checks the same vectors from its side (PASSWORD_VECTORS in
+# tests/js/crypto.test.js, from #557): the two derive alike from any password.
 PASSWORD_VECTORS = [
     ('zażółć 🔑', '3957f5ccd31a06da53da29ef492ff507c65616fb4f7fb2057fa33dcdb199934d'),
     ('z\u0307', '3d907c85cffa480cb6f635794baa00fdd77fe8e71b562ca9c2a5f9eabd37f073'),
