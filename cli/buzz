@@ -1139,8 +1139,8 @@ def _zip_path(path: str) -> bytes:
 def generate_passphrase(n: int = PASSPHRASE_WORDS) -> str:
     """Return n random words from the EFF list joined by hyphens.
 
-    Each word adds log2(7776) ~ 12.92 bits, so the default of
-    PASSPHRASE_WORDS gives ~77.5 bits of entropy.
+    Each word adds log2(7776) ~ 12.92 bits: six words, the least
+    PASSPHRASE_WORDS may be, give ~77.5 bits of entropy.
     """
     return '-'.join(secrets.choice(_WORDS) for _ in range(n))
 

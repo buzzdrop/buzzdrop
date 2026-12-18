@@ -29,10 +29,17 @@ def test_the_cli_sends_what_the_server_would_have_stored(raw):
     assert buzz.expiry_argument(raw) == parse_expiry(raw)
 
 
-@pytest.mark.parametrize('raw', ['2026-12-31T23:59', '2026-12-31', 'soon', '', ' ', 'Z',
-                                 '2027-02-29T12:00Z', '2026-10-08T21:00+24:00', '10000-01-01T00:00Z'])
+@pytest.mark.parametrize('raw', ['2026-12-31T23:59', '2026-12-31'])
 def test_an_expiry_without_a_zone_is_refused_before_anything_is_sent(raw):
     with pytest.raises(argparse.ArgumentTypeError, match='time zone'):
+        buzz.expiry_argument(raw)
+
+
+# Refused, but today's message blames a missing zone (#559): no match on it.
+@pytest.mark.parametrize('raw', ['soon', '', ' ', 'Z',
+                                 '2027-02-29T12:00Z', '2026-10-08T21:00+24:00', '10000-01-01T00:00Z'])
+def test_an_expiry_that_is_not_a_moment_is_refused_before_anything_is_sent(raw):
+    with pytest.raises(argparse.ArgumentTypeError):
         buzz.expiry_argument(raw)
 
 

@@ -1,6 +1,7 @@
 """`buzz dropzone collect` refuses key data of the wrong size (docs/adr/0001)."""
 import argparse
 import importlib.util
+import re
 
 import pytest
 
@@ -138,10 +139,11 @@ def test_a_submission_is_saved_whole_whatever_its_chunks(
     assert (tmp_path / NAME).read_bytes() == data
 
 
+# "1 attempts" is #559: the pattern takes either form, so the fix keeps it.
 @pytest.mark.parametrize('remaining, words', [
-    (1, 'incorrect password (1 attempts remaining)'),
-    (0, 'incorrect password (0 attempts remaining)'),
-    (None, 'incorrect password.'),
+    (1, r'incorrect password \(1 attempts? remaining\)'),
+    (0, r'incorrect password \(0 attempts remaining\)'),
+    (None, r'incorrect password\.'),
 ])
 def test_a_wrong_password_says_how_many_attempts_are_left(monkeypatch, capsys, remaining, words):
     def respond(method, server, token, path, **_kwargs):
@@ -157,4 +159,4 @@ def test_a_wrong_password_says_how_many_attempts_are_left(monkeypatch, capsys, r
         buzz.cmd_dropzone_collect(argparse.Namespace(
             server=None, insecure=False, dropzone_id='dz-1', password='pw', output=None))
 
-    assert words in capsys.readouterr().err
+    assert re.search(words, capsys.readouterr().err)
