@@ -97,7 +97,9 @@ class _Blob(_Answer):
             yield chunk
 
 
-ENVELOPE_BYTES = 4 + 12 + 8 + 32 + 2 + len('a.bin') + 16
+NAME = 'a.bin'
+ENVELOPE_BYTES = (buzz._MIN_SUBMISSION_LEN + len(buzz.PLAINTEXT_MAGIC) + buzz._RECEIPT_LEN
+                  + buzz._NAME_LEN_BYTES + len(NAME))
 
 
 @pytest.mark.parametrize('says_its_length', [True, False])
@@ -112,8 +114,9 @@ def test_a_submission_is_saved_whole_whatever_its_chunks(
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     data = b'x' * size
     password_zone = buzz.create_dropzone_secrets('pw')
-    key, iv = b'k' * 32, b'i' * buzz._IV_LEN
-    plaintext = b'BKP-FIL2' + b'r' * 32 + (5).to_bytes(2, 'big') + b'a.bin' + data
+    key, iv = b'k' * buzz._DZ_SECRET_LEN, b'i' * buzz._IV_LEN
+    plaintext = (buzz.PLAINTEXT_MAGIC + b'r' * buzz._RECEIPT_LEN
+                 + len(NAME).to_bytes(buzz._NAME_LEN_BYTES, 'big') + NAME.encode() + data)
     blob = b'BKD1' + iv + AESGCM(key).encrypt(iv, plaintext, None)
     answer = _Blob(blob, len(blob) if says_its_length else None)
 
@@ -132,7 +135,7 @@ def test_a_submission_is_saved_whole_whatever_its_chunks(
         server=None, insecure=False, dropzone_id='dz-1', password='pw', output=str(tmp_path)))
 
     assert answer.chunk_sizes == chunks
-    assert (tmp_path / 'a.bin').read_bytes() == data
+    assert (tmp_path / NAME).read_bytes() == data
 
 
 @pytest.mark.parametrize('remaining, words', [

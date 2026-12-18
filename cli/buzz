@@ -1084,7 +1084,8 @@ UPLOAD_CHUNK_SIZE = 64 * 1024
 # The most of a submission read at a time, to draw its progress bar.
 DOWNLOAD_CHUNK_SIZE = 64 * 1024
 # How long a request may go without an answer, in seconds: each step of the
-# setup, a call that carries no file, and one that may carry a file.
+# setup, a call that carries no file, and an upload or any dropzone call,
+# which may carry one.
 SETUP_TIMEOUT = 15
 CALL_TIMEOUT = 30
 TRANSFER_TIMEOUT = 120
@@ -1138,8 +1139,8 @@ def _zip_path(path: str) -> bytes:
 def generate_passphrase(n: int = PASSPHRASE_WORDS) -> str:
     """Return n random words from the EFF list joined by hyphens.
 
-    Each word adds log2(7776) ~ 12.92 bits, so the default of 6 words
-    gives ~77.5 bits of entropy (~92 quadrillion combinations).
+    Each word adds log2(7776) ~ 12.92 bits, so the default of
+    PASSPHRASE_WORDS gives ~77.5 bits of entropy.
     """
     return '-'.join(secrets.choice(_WORDS) for _ in range(n))
 

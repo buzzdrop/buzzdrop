@@ -96,11 +96,24 @@ def test_a_key_takes_600000_iterations():
     assert import_buzz().ITERATIONS == 600_000
 
 
-def test_the_sizes_inside_an_envelope():
-    """The receipt, the name's length, the iv, the tag and a dropzone's secret."""
-    buzz = import_buzz()
-    assert (buzz._RECEIPT_LEN, buzz._NAME_LEN_BYTES, buzz._IV_LEN, buzz._TAG_LEN,
-            buzz._DZ_SECRET_LEN) == (32, 2, 12, 16, 32)
+def test_a_receipt_is_32_bytes():
+    assert import_buzz()._RECEIPT_LEN == 32
+
+
+def test_a_names_length_takes_2_bytes():
+    assert import_buzz()._NAME_LEN_BYTES == 2
+
+
+def test_an_iv_is_12_bytes():
+    assert import_buzz()._IV_LEN == 12
+
+
+def test_a_gcm_tag_is_16_bytes():
+    assert import_buzz()._TAG_LEN == 16
+
+
+def test_a_dropzones_secret_is_32_bytes():
+    assert import_buzz()._DZ_SECRET_LEN == 32
 
 
 def test_a_generated_passphrase_has_6_words():
@@ -254,14 +267,22 @@ def test_encrypt_takes_the_smallest_files_and_names(name, data):
 
 
 @requires_cryptography
-@pytest.mark.parametrize('length', [0, 1, 15, 16, 31, 32, 47])
-def test_decrypt_refuses_an_envelope_cut_short(length):
-    """Before its salt, its iv or its tag is whole: 4, 20 and 32 bytes of a
-    drop come before its ciphertext, and 16 more are its tag."""
+def test_decrypt_refuses_the_shortest_drop_cut_anywhere():
+    """A drop with no name and no data opens; a byte less, or a cut inside its
+    magic, its salt, its iv or its tag, doesn't."""
     from cryptography.exceptions import InvalidTag
     buzz = import_buzz()
-    with pytest.raises((ValueError, InvalidTag)):
-        buzz.decrypt_file(V3_FIXTURE[:length], FIXTURE_PASSWORD, h=V3_FIXTURE_H)
+    h = os.urandom(buzz._H_LEN)
+    shortest, _v, _rh = buzz.encrypt_file(b'', 'pw', h)
+    assert buzz.decrypt_file(shortest, 'pw', h)[0] == b''
+
+    magic = len(buzz.MAGIC_V3)
+    salt = magic + buzz._SALT_LEN
+    iv = salt + buzz._IV_LEN
+    for length in (0, magic - 1, magic, salt - 1, salt, iv - 1, iv, iv + buzz._TAG_LEN - 1,
+                   len(shortest) - 1):
+        with pytest.raises((ValueError, InvalidTag)):
+            buzz.decrypt_file(shortest[:length], 'pw', h)
 
 
 # The shortest plaintexts: header(8) + receipt(32) + name length(2) + name.
@@ -455,3 +476,21 @@ def test_generate_passphrase_is_random():
     buzz = import_buzz()
     phrases = {buzz.generate_passphrase() for _ in range(20)}
     assert len(phrases) > 1
+
+
+# The same vectors as PASSWORD_VECTORS in tests/js/crypto.test.js, under
+# V3_FIXTURE's salt: the CLI and the browser derive alike from any password.
+PASSWORD_VECTORS = [
+    ('zażółć 🔑', '3957f5ccd31a06da53da29ef492ff507c65616fb4f7fb2057fa33dcdb199934d'),
+    ('z\u0307', '3d907c85cffa480cb6f635794baa00fdd77fe8e71b562ca9c2a5f9eabd37f073'),
+    ('', '106d00799b601d44911b42ba01de8d9459e4e5ee826e8b97e20043c02e4cc4c8'),
+    ('e\u0301', '21ad6127fd41869d4efde4a7928f676cc95354fbb00e78fe123fc0aead9c5990'),
+    ('\u00e9', 'c1460c2d11f69323612c9603757ac50a204f27f52ceefd7588c9a978953c6161'),
+]
+
+
+@requires_cryptography
+@pytest.mark.parametrize('password, verifier', PASSWORD_VECTORS)
+def test_a_password_derives_the_verifier_the_browser_derives(password, verifier):
+    _kp, v = import_buzz().derive_key_release_keys(password, V3_FIXTURE[4:20])
+    assert v.hex() == verifier
