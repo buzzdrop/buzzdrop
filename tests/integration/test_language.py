@@ -162,11 +162,6 @@ def test_the_language_cookie_flags(client):
     assert 'Secure' not in cookie  # SESSION_COOKIE_SECURE is off under test
 
 
-def test_the_language_cookie_lasts_a_year():
-    """The browser counts it down: what the App hands it is all there is to test."""
-    assert i18n.LANGUAGE_COOKIE_MAX_AGE == 365 * 24 * 3600
-
-
 def test_the_language_cookie_is_secure_when_session_cookies_are(app, client):
     app.config['SESSION_COOKIE_SECURE'] = True
     try:

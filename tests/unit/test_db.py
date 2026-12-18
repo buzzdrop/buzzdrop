@@ -308,6 +308,7 @@ def test_a_write_waits_for_a_lock_and_gives_up_past_the_timeout(tmp_path, monkey
     import threading
     from db import sqlite_backend
 
+    waits_long_enough = sqlite_backend._BUSY_TIMEOUT_MS
     monkeypatch.setattr(sqlite_backend, '_BUSY_TIMEOUT_MS', 50)
     backend = sqlite_backend.SQLiteBackend(str(tmp_path / 'locked.db'))
     other = sqlite3.connect(backend.path, isolation_level=None, check_same_thread=False)
@@ -317,7 +318,7 @@ def test_a_write_waits_for_a_lock_and_gives_up_past_the_timeout(tmp_path, monkey
             backend.files.create_key_share('late', 'aa' * 32)
 
         # Released while the writer still waits: the write goes through.
-        backend._connection().execute('PRAGMA busy_timeout=10000')
+        backend._connection().execute(f'PRAGMA busy_timeout={waits_long_enough}')
         release = threading.Timer(0.05, other.execute, ['COMMIT'])
         release.start()
         assert backend.files.create_key_share('waited', 'aa' * 32) is True

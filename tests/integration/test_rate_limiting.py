@@ -273,3 +273,12 @@ def test_the_count_starts_again_once_the_window_is_over(client, app, monkeypatch
     assert client.get(url).status_code == 429
     now[0] += 1
     assert client.get(url).status_code == 404
+
+
+def test_signing_in_and_the_token_bridge_count_apart(client, app, monkeypatch):
+    """Both take LOGIN_RATE_LIMIT, each with its own count."""
+    monkeypatch.setitem(app.config, 'LOGIN_RATE_LIMIT', '1 per minute')
+
+    assert client.post(url_for('login')).status_code != 429
+    assert client.post(url_for('login')).status_code == 429
+    assert client.post(url_for('auth_session')).status_code != 429

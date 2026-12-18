@@ -1,9 +1,10 @@
-from unittest import mock
 import pytest
 from markupsafe import escape
 import os
 import re
 from flask import url_for, session, current_app
+
+from unittest import mock
 
 import io # For creating dummy file content for uploads
 from datetime import datetime, timedelta

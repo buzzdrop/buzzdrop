@@ -106,10 +106,12 @@ def test_s3_retrieve_reads_the_whole_blob_in_chunks(size, chunk_sizes):
     assert b''.join(chunks) == data
 
 
-@pytest.mark.parametrize('length', [23, 24, 25])
+BLOB = b'BKV3-salt-and-ciphertext'
+
+
+@pytest.mark.parametrize('length', [len(BLOB) - 1, len(BLOB), len(BLOB) + 1])
 def test_local_read_prefix_around_the_blobs_own_length(local, length):
-    data = b'BKV3-salt-and-ciphertext'
-    assert local.read_prefix(_write(local, data=data), length) == data[:length]
+    assert local.read_prefix(_write(local, data=BLOB), length) == BLOB[:length]
 
 
 @pytest.mark.parametrize('pages, keys', [

@@ -5,6 +5,7 @@ import sys
 from datetime import timedelta
 import pytest
 
+from conftest import MAX_SQLITE_INTEGER
 from tokens import MAX_TOKEN_EXPIRY_DAYS, TOKEN_LABEL_MAX_LENGTH
 
 
@@ -467,12 +468,9 @@ def test_upload_token_sets_uploaded_by(app, client, db_instance, key_share):
     assert entry['uploaded_by'] == 'testuser'
 
 
-# SQLite's largest INTEGER, the type of a token's id.
-MAX_SQLITE_INTEGER = 2**63 - 1
-
-
 @pytest.mark.parametrize('token_id', [0, MAX_SQLITE_INTEGER])
 def test_revoking_an_id_no_token_has_is_a_404(user_client, db_instance, token_id):
-    """A larger id still answers 500: it is left out until that is fixed."""
+    """A larger id still answers 500, which the issue linked from #544 fixes;
+    it is tested once it is."""
     resp = user_client.post(f'/api/tokens/{token_id}/revoke', headers=_csrf_headers(user_client))
     assert resp.status_code == 404

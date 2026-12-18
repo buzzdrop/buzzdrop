@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from conftest import MAX_SQLITE_INTEGER
 from db import create_backend
 from migrate_db import migrate
 
@@ -42,17 +43,14 @@ def test_a_document_id_that_is_not_a_number_is_refused_before_the_target_exists(
     assert not target.exists()
 
 
-# SQLite's largest INTEGER, and the first number past it. The superscript is a
-# digit to str.isdigit() and not to int().
-MAX_SQLITE_INTEGER = 2**63 - 1
-
-
 def test_the_largest_document_id_is_kept(run):
     code, target = run({'files': {str(MAX_SQLITE_INTEGER): {'id': 'file-1'}}})
     assert code == 0
     assert [f['doc_id'] for f in _files(target)] == [MAX_SQLITE_INTEGER]
 
 
+# One past SQLite's largest INTEGER, and a superscript: a digit to
+# str.isdigit(), not to int().
 @pytest.mark.parametrize('doc_id', [str(MAX_SQLITE_INTEGER + 1), '²'])
 def test_a_document_id_the_database_cannot_hold_leaves_no_target_behind(run, doc_id):
     code, target = run({'files': {'1': {'id': 'file-1'}, doc_id: {'id': 'file-2'}}})
