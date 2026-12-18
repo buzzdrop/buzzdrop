@@ -159,6 +159,14 @@ test('weak gives way to fair, and fair to strong, at their limits', () => {
     }
 });
 
+test('a hyphenated word typed in a passphrase is scored as one word', () => {
+    // Split on its hyphens, 't-shirt' reads as 't' and 'shirt', and 't' is
+    // no word: the halves are joined again before the words are counted.
+    const words = ['t-shirt', 'abacus', 'drop-down', 'abdomen', 'felt-tip', 'yo-yo'];
+    assert.equal(words.length, PASSPHRASE_WORDS);
+    assert.equal(assessPassword(words.join('-')).bits, words.length * Math.log2(EFF_WORDLIST.length));
+});
+
 test('too few or too many words are scored by their characters, not as a passphrase', () => {
     /** @param {number} count */
     const isByWords = (count) => {
