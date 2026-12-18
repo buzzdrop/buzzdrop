@@ -92,8 +92,9 @@ describe('respond page', () => {
             ['has lost the part after #', 'no-secret'],
             ['was cut short by one character', 'short-secret'],
             ['has one character too many', 'long-secret'],
+            ['has its secret in capitals', 'uppercase-secret'],
         ])('that %s shuts the page before anything can be written', async (_, link) => {
-            await openRespondPage({ link: /** @type {'no-secret' | 'short-secret' | 'long-secret'} */ (link) });
+            await openRespondPage({ link: /** @type {'no-secret' | 'short-secret' | 'long-secret' | 'uppercase-secret'} */ (link) });
 
             expect(submitButton()).toBeDisabled();
             expect(refusalsShown()).toEqual(['This request link is not valid — check that the whole link was copied, including the part after #.']);

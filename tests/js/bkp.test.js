@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    encodeName, MAX_NAME_BYTES, MIN_PLAINTEXT_LENGTH, packPayload, parsePayload, RECEIPT_LENGTH,
+    encodeName, MAX_NAME_BYTES, MIN_PLAINTEXT_LENGTH, NAME_LENGTH_BYTES, packPayload, parsePayload, RECEIPT_LENGTH,
 } from '../../static/js/lib/bkp.js';
 
 const encoder = new TextEncoder();
@@ -12,8 +12,13 @@ test('the shortest plaintext is 42 bytes: header (8), receipt (32) and name leng
     assert.equal(MIN_PLAINTEXT_LENGTH, 42);
 });
 
-test('the longest name is 65535 bytes, all its two length bytes can count', () => {
+test("a name's length takes 2 bytes", () => {
+    assert.equal(NAME_LENGTH_BYTES, 2);
+});
+
+test('the longest name is 65535 bytes, all its length bytes can count', () => {
     assert.equal(MAX_NAME_BYTES, 65535);
+    assert.equal(MAX_NAME_BYTES, 2 ** (8 * NAME_LENGTH_BYTES) - 1);
 });
 
 test('a payload round-trips its data, receipt and name', () => {

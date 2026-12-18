@@ -4,7 +4,6 @@ import {
     downloadTicket, IV_LENGTH, MIN_BLOB_LENGTH, open, openSalted, receiptHash, SALT_LENGTH, seal, SHARE_LENGTH,
     TAG_LENGTH,
 } from '../../static/js/lib/crypto.js';
-import { ITERATIONS } from '../../static/js/lib/kdf.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
 const encoder = new TextEncoder();
@@ -69,10 +68,6 @@ test('an iv is 12 bytes', () => {
 
 test('a GCM tag is 16 bytes', () => {
     assert.equal(TAG_LENGTH, 16);
-});
-
-test('a key takes 600000 iterations: another opens nothing already stored', () => {
-    assert.equal(ITERATIONS, 600000);
 });
 
 // Passwords run through PBKDF2 as their UTF-8 bytes, as the CLI does

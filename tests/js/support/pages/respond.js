@@ -29,8 +29,9 @@ const WORDS = {
 /**
  * @typedef {object} RespondOptions
  * @property {'en' | 'pl'} [language] - the language the browser asked for
- * @property {'whole' | 'no-secret' | 'short-secret' | 'long-secret' | 'wrong-secret'} [link] -
+ * @property {'whole' | 'no-secret' | 'short-secret' | 'long-secret' | 'wrong-secret' | 'uppercase-secret'} [link] -
  *   no-secret: the part after # got lost; short-secret and long-secret: a character is missing or added;
+ *   uppercase-secret: its hex in capitals, which no link is written in;
  *   wrong-secret: well formed, but not this zone's
  * @property {'ok' | 'used' | 'expired' | 'gone' | 'too-large' | 'rate-limited' | 'proxy-throttled' | 'error' | 'unknown-refusal' | 'not-json' | 'unreachable'} [server] -
  *   used: someone already submitted; gone: the requester deleted the zone;
@@ -66,7 +67,8 @@ export async function openRespondPage({
         'no-secret': '',
         'short-secret': `#s=${secret.slice(0, -1)}`,
         'long-secret': `#s=${secret}0`,
-        'wrong-secret': `#s=${'0'.repeat(64)}`,
+        'wrong-secret': `#s=${'0'.repeat(secret.length)}`,
+        'uppercase-secret': `#s=${secret.toUpperCase()}`,
     }[link];
     const page = openPage(inLanguage('respond--open', language), {
         path: `/dropzone/${zoneId}${fragment}`,

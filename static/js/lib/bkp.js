@@ -18,7 +18,7 @@ const HEADER = encoder.encode('BKP-FIL2');
 export const RECEIPT_LENGTH = 32;
 // The filename field's length prefix is 2 bytes big-endian — a name past
 // 65535 utf-8 bytes doesn't survive anyway, so pack() truncates there.
-const NAME_LENGTH_BYTES = 2;
+export const NAME_LENGTH_BYTES = 2;
 export const MAX_NAME_BYTES = 0xffff;
 // The shortest plaintext: no name and no data.
 export const MIN_PLAINTEXT_LENGTH = HEADER.length + RECEIPT_LENGTH + NAME_LENGTH_BYTES;
