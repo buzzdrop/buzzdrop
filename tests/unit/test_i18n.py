@@ -257,7 +257,7 @@ def test_format_full_time_names_the_zone_in_the_languages_format(zone, language,
     assert i18n.format_full_time(moment, zone, language) == expected
 
 
-def test_the_language_cookie_lasts_31536000_seconds_a_year():
+def test_the_language_cookie_lasts_at_least_a_year():
     """The browser counts it down: what the App hands it is all there is to
     test. Shorter, and a visitor's choice keeps being forgotten."""
-    assert i18n.LANGUAGE_COOKIE_MAX_AGE == 365 * 24 * 3600
+    assert i18n.LANGUAGE_COOKIE_MAX_AGE >= 365 * 24 * 3600

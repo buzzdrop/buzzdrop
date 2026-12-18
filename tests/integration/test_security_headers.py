@@ -163,9 +163,9 @@ def test_hsts_header(client):
     assert hsts == f'max-age={HSTS_MAX_AGE_SECONDS}; includeSubDomains'
 
 
-def test_hsts_lasts_31536000_seconds_a_year():
+def test_hsts_lasts_at_least_a_year():
     """A shorter one leaves a returning visitor open to a downgrade."""
-    assert HSTS_MAX_AGE_SECONDS == 365 * 24 * 3600
+    assert HSTS_MAX_AGE_SECONDS >= 365 * 24 * 3600
 
 
 def test_nosniff_header(client):

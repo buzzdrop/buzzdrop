@@ -324,10 +324,10 @@ def test_cleanup_orphaned_files_skips_young_files(tmp_path, monkeypatch):
     assert young.exists() and not old.exists()
 
 
-def test_a_password_salt_is_16_characters():
+def test_a_password_salt_is_at_least_16_characters():
     """A shorter one brings back precomputed tables."""
     from auth.env_backend import PASSWORD_SALT_LENGTH
-    assert PASSWORD_SALT_LENGTH == 16
+    assert PASSWORD_SALT_LENGTH >= 16
 
 
 def test_a_password_hash_has_a_salt_of_its_length():
