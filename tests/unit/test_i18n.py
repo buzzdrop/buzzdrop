@@ -220,7 +220,8 @@ def test_flashed_text_is_translated_eagerly(module):
 
 @pytest.mark.parametrize('size, language, expected', [
     (1024 * 1024, 'en', '1 MB'),
-    # One digit after the point, rounded half to even: 1.05 MB is exactly half way.
+    # One digit after the point: 1.05 MB is 52,428.8 bytes past 1 MB, so 52,428
+    # is the last byte below half way (rounds down) and 52,429 the first above.
     (1024 * 1024 + 52428, 'en', '1 MB'),
     (1024 * 1024 + 52429, 'en', '1.1 MB'),
     (1000 * 1024 * 1024 - 52429, 'en', '999.9 MB'),

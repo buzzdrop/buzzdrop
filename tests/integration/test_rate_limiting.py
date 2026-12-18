@@ -3,6 +3,7 @@ import io
 import limits
 import pytest
 from flask import url_for
+from flask_limiter.util import get_qualified_name
 
 from app import limiter
 from config import ProductionConfig
@@ -253,7 +254,7 @@ def test_a_route_answers_up_to_its_default_limit_and_refuses_the_next(
 def test_every_rate_limited_route_is_tested_at_its_limit(app):
     """A new limited route gets a row in LIMITED_ROUTES."""
     limited = {endpoint for endpoint, view in app.view_functions.items()
-               if limiter.limit_manager.decorated_limits(f'{view.__module__}.{view.__qualname__}.{view.__name__}')}
+               if limiter.limit_manager.decorated_limits(get_qualified_name(view))}
 
     assert limited == {endpoint for _method, endpoint, _args, _setting in LIMITED_ROUTES}
 

@@ -358,6 +358,8 @@ def test_a_setting_that_is_not_a_whole_number_stops_the_start(monkeypatch, name,
 
 
 def test_every_number_from_the_environment_is_tested():
+    """Finds only `int(os.getenv('NAME'...` written inline: a number read
+    another way, such as through a helper, needs its row added by hand."""
     with open(config.__file__, encoding='utf-8') as source:
         found = re.findall(r"int\(\s*os\.getenv\('(\w+)'", source.read())
     assert sorted(found) == sorted(NUMBERS_FROM_THE_ENVIRONMENT)
