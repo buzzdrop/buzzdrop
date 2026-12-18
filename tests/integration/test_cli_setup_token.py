@@ -145,10 +145,26 @@ def test_a_long_hostname_is_cut_to_the_label_limit(app, run_setup, monkeypatch, 
     assert _token_labels(app) == ['buzz CLI on ' + 'h' * HOSTNAME_ROOM]
 
 
-def test_a_typed_label_of_the_maximum_length_is_kept(app, run_setup):
-    run_setup('testuser', 'password', label='x' * buzz.TOKEN_LABEL_MAX_LENGTH)
+# The CLI and the server both count characters, whatever bytes they take.
+@pytest.mark.parametrize('letter', ['x', 'ż', '🔑'])
+def test_a_typed_label_of_the_maximum_length_is_kept(app, run_setup, letter):
+    run_setup('testuser', 'password', label=letter * buzz.TOKEN_LABEL_MAX_LENGTH)
 
-    assert _token_labels(app) == ['x' * buzz.TOKEN_LABEL_MAX_LENGTH]
+    assert _token_labels(app) == [letter * buzz.TOKEN_LABEL_MAX_LENGTH]
+
+
+def test_a_hostname_of_wide_letters_is_cut_by_characters(app, run_setup, monkeypatch):
+    monkeypatch.setattr(buzz.socket, 'gethostname', lambda: 'ż' * (HOSTNAME_ROOM + 1))
+    run_setup('testuser', 'password')
+
+    assert _token_labels(app) == ['buzz CLI on ' + 'ż' * HOSTNAME_ROOM]
+
+
+def test_a_blank_label_and_an_empty_hostname_still_name_the_token(app, run_setup, monkeypatch):
+    monkeypatch.setattr(buzz.socket, 'gethostname', lambda: '')
+    run_setup('testuser', 'password', label='   ')
+
+    assert _token_labels(app) == ['buzz CLI on']
 
 
 def test_first_run_setup_takes_the_label_typed_at_its_prompt(app, run_setup):
@@ -157,13 +173,14 @@ def test_first_run_setup_takes_the_label_typed_at_its_prompt(app, run_setup):
     assert _token_labels(app) == ['backup job']
 
 
+@pytest.mark.parametrize('letter', ['x', 'ż', '🔑'])
 def test_a_label_over_the_limit_stops_setup_before_logging_in(
-        app, run_setup, capsys):
+        app, run_setup, capsys, letter):
     class Offline(FlaskRequests):
         def Session(self):
             raise AssertionError('setup reached the server')
 
-    too_long = 'x' * (buzz.TOKEN_LABEL_MAX_LENGTH + 1)
+    too_long = letter * (buzz.TOKEN_LABEL_MAX_LENGTH + 1)
     with pytest.raises(SystemExit):
         run_setup('testuser', 'password', transport=Offline(app), label=too_long)
 

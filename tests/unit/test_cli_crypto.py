@@ -18,6 +18,7 @@ h = bytes(range(32, 64)), receipt = bytes(range(64, 96)),
 password = 'fixture-password-123', plaintext payload = b'fixture-data'.
 """
 import os
+import re
 import sys
 
 import pytest
@@ -89,6 +90,47 @@ def test_the_shortest_submission_is_32_bytes():
 def test_the_longest_name_is_65535_bytes():
     """All its two length bytes can count."""
     assert import_buzz()._MAX_NAME_BYTES == 65535
+
+
+def test_a_key_takes_600000_iterations():
+    """Another count opens nothing already stored, nor what the browser makes."""
+    assert import_buzz().ITERATIONS == 600_000
+
+
+def test_a_receipt_is_32_bytes():
+    assert import_buzz()._RECEIPT_LEN == 32
+
+
+def test_a_names_length_takes_2_bytes():
+    assert import_buzz()._NAME_LEN_BYTES == 2
+
+
+def test_an_iv_is_12_bytes():
+    assert import_buzz()._IV_LEN == 12
+
+
+def test_a_gcm_tag_is_16_bytes():
+    assert import_buzz()._TAG_LEN == 16
+
+
+def test_a_dropzones_secret_is_32_bytes():
+    assert import_buzz()._DZ_SECRET_LEN == 32
+
+
+def test_a_generated_passphrase_has_at_least_6_words():
+    """Fewer are easier to guess."""
+    assert import_buzz().PASSPHRASE_WORDS >= 6
+
+
+@pytest.mark.parametrize('name, js_file', [
+    ('ITERATIONS', 'kdf.js'), ('PASSPHRASE_WORDS', 'passphrase.js'),
+])
+def test_the_cli_and_the_browser_keep_the_same_number(name, js_file):
+    js_path = os.path.join(os.path.dirname(__file__), '..', '..', 'static', 'js', 'lib', js_file)
+    with open(js_path, encoding='utf-8') as source:
+        in_js = re.search(rf'const {name} = ([\d_]+);', source.read())
+    assert in_js, f'{js_file} no longer writes {name} as `const {name} = <number>;`: update this test to read it'
+    assert getattr(import_buzz(), name) == int(in_js.group(1))
 
 
 @requires_cryptography
@@ -194,6 +236,56 @@ def test_encrypt_cuts_the_name_at_what_its_length_field_holds(over):
     assert data == b'data'
 
 
+@requires_cryptography
+@pytest.mark.parametrize('letters, tail', [
+    ('ż', '\ufffd'),    # two bytes: the odd limit falls inside one
+    ('🔑', '\ufffd'),   # four bytes: three of the last one fit
+    ('€a', '€'),        # three and one: the cut falls between two letters
+    ('z\u0307', ''),    # a letter and its accent, three bytes: they all fit
+])
+def test_encrypt_cuts_a_name_by_bytes_not_letters(letters, tail):
+    """The cut may fall inside a letter; the name still opens, its broken last
+    letter shown as U+FFFD, and the data after it is whole."""
+    buzz = import_buzz()
+    fit = buzz._MAX_NAME_BYTES // len(letters.encode())
+    h = os.urandom(buzz._H_LEN)
+    blob, _v, _rh = buzz.encrypt_file(b'data', 'pw', h, name=letters * (fit + 1))
+
+    data, _receipt, name = buzz.decrypt_file(blob, 'pw', h)
+    assert name == letters * fit + tail
+    assert data == b'data'
+
+
+@requires_cryptography
+@pytest.mark.parametrize('name', ['', 'a', 'ż', '🔑', 'z\u0307'])
+@pytest.mark.parametrize('data', [b'', b'x'])
+def test_encrypt_takes_the_smallest_files_and_names(name, data):
+    buzz = import_buzz()
+    h = os.urandom(buzz._H_LEN)
+    blob, _v, _rh = buzz.encrypt_file(data, 'pw', h, name=name)
+    opened, _receipt, opened_name = buzz.decrypt_file(blob, 'pw', h)
+    assert (opened, opened_name) == (data, name)
+
+
+@requires_cryptography
+def test_decrypt_refuses_the_shortest_drop_cut_anywhere():
+    """A drop with no name and no data opens; a byte less, or a cut inside its
+    magic, its salt, its iv or its tag, doesn't."""
+    from cryptography.exceptions import InvalidTag
+    buzz = import_buzz()
+    h = os.urandom(buzz._H_LEN)
+    shortest, _v, _rh = buzz.encrypt_file(b'', 'pw', h)
+    assert buzz.decrypt_file(shortest, 'pw', h)[0] == b''
+
+    magic = len(buzz.MAGIC_V3)
+    salt = magic + buzz._SALT_LEN
+    iv = salt + buzz._IV_LEN
+    for length in (0, magic - 1, magic, salt - 1, salt, iv - 1, iv, iv + buzz._TAG_LEN - 1,
+                   len(shortest) - 1):
+        with pytest.raises((ValueError, InvalidTag)):
+            buzz.decrypt_file(shortest[:length], 'pw', h)
+
+
 # The shortest plaintexts: header(8) + receipt(32) + name length(2) + name.
 NO_NAME = b'BKP-FIL2' + b'r' * 32 + b'\x00\x00'
 TWO_LETTER_NAME = b'BKP-FIL2' + b'r' * 32 + b'\x00\x02ab'
@@ -258,11 +350,13 @@ def test_unwrap_takes_a_wrapped_key_of_exactly_its_size():
 
 @pytest.mark.parametrize('size, text', [
     (0, '0.0 B'),
+    (1, '1.0 B'),
     (1023, '1023.0 B'),
     (1024, '1.0 KB'),
     (1024 ** 2, '1.0 MB'),
     (1024 ** 3, '1.0 GB'),
     (1024 ** 4, '1.0 TB'),
+    (1024 ** 5, '1024.0 TB'),  # the last unit there is
 ])
 def test_format_size_changes_unit_at_1024(size, text):
     assert import_buzz()._format_size(size) == text
@@ -318,6 +412,13 @@ def test_unicode_password():
     assert data == original
 
 
+@pytest.mark.parametrize('count', [0, 1, 2])
+def test_generate_passphrase_of_a_few_words(monkeypatch, count):
+    buzz = import_buzz()
+    monkeypatch.setattr(buzz.secrets, 'choice', lambda words: words[-1])
+    assert buzz.generate_passphrase(count) == '-'.join(['zoom'] * count)
+
+
 def test_generate_passphrase_format():
     buzz = import_buzz()
     phrase = buzz.generate_passphrase()
@@ -334,7 +435,7 @@ def test_generate_passphrase_format():
         else:
             parts.append(raw[i])
             i += 1
-    assert len(parts) == 6
+    assert len(parts) == buzz.PASSPHRASE_WORDS
     for part in parts:
         assert part in buzz._WORDS
 
@@ -369,10 +470,29 @@ def test_generate_passphrase_entropy():
     import math
     buzz = import_buzz()
     bits_per_word = math.log2(len(buzz._WORDS))
-    assert 6 * bits_per_word >= 75
+    assert buzz.PASSPHRASE_WORDS * bits_per_word >= 75
 
 
 def test_generate_passphrase_is_random():
     buzz = import_buzz()
     phrases = {buzz.generate_passphrase() for _ in range(20)}
     assert len(phrases) > 1
+
+
+# Each verifier derived by cli/buzz under V3_FIXTURE's salt. The browser
+# checks the same vectors from its side (PASSWORD_VECTORS in
+# tests/js/crypto.test.js, from #557): the two derive alike from any password.
+PASSWORD_VECTORS = [
+    ('zażółć 🔑', '3957f5ccd31a06da53da29ef492ff507c65616fb4f7fb2057fa33dcdb199934d'),
+    ('z\u0307', '3d907c85cffa480cb6f635794baa00fdd77fe8e71b562ca9c2a5f9eabd37f073'),
+    ('', '106d00799b601d44911b42ba01de8d9459e4e5ee826e8b97e20043c02e4cc4c8'),
+    ('e\u0301', '21ad6127fd41869d4efde4a7928f676cc95354fbb00e78fe123fc0aead9c5990'),
+    ('\u00e9', 'c1460c2d11f69323612c9603757ac50a204f27f52ceefd7588c9a978953c6161'),
+]
+
+
+@requires_cryptography
+@pytest.mark.parametrize('password, verifier', PASSWORD_VECTORS)
+def test_a_password_derives_the_verifier_the_browser_derives(password, verifier):
+    _kp, v = import_buzz().derive_key_release_keys(password, V3_FIXTURE[4:20])
+    assert v.hex() == verifier

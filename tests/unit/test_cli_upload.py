@@ -39,3 +39,9 @@ def test_a_body_one_byte_over_a_chunk_takes_another(monkeypatch, body_size, chun
     form = sum(_chunks_sent(monkeypatch, 0))  # the body around the blob
 
     assert _chunks_sent(monkeypatch, body_size - form) == chunks
+
+
+def test_a_body_of_exactly_two_chunks_takes_two(monkeypatch):
+    form = sum(_chunks_sent(monkeypatch, 0))
+
+    assert _chunks_sent(monkeypatch, 2 * buzz.UPLOAD_CHUNK_SIZE - form) == 2 * [buzz.UPLOAD_CHUNK_SIZE]
