@@ -4,7 +4,7 @@ check on LANGUAGES/DEFAULT_LANGUAGE, the plural forms handed to page
 scripts, and the rule that flashed text is translated eagerly.
 """
 import ast
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 
@@ -219,6 +219,13 @@ def test_flashed_text_is_translated_eagerly(module):
 
 
 @pytest.mark.parametrize('size, language, expected', [
+    (1024 * 1024, 'en', '1 MB'),
+    # One digit after the point: 1.05 MB is 52,428.8 bytes past 1 MB, so 52,428
+    # is the last byte below half way (rounds down) and 52,429 the first above.
+    (1024 * 1024 + 52428, 'en', '1 MB'),
+    (1024 * 1024 + 52429, 'en', '1.1 MB'),
+    (1000 * 1024 * 1024 - 52429, 'en', '999.9 MB'),
+    (1000 * 1024 * 1024, 'en', '1,000 MB'),
     (100 * 1024 * 1024, 'en', '100 MB'),
     (100 * 1024 * 1024, 'pl', '100 MB'),
     (1536 * 1024, 'en', '1.5 MB'),
@@ -228,6 +235,14 @@ def test_flashed_text_is_translated_eagerly(module):
 ])
 def test_format_size_in_binary_megabytes_with_the_languages_numbers(size, language, expected):
     assert i18n.format_size(size, language) == expected
+
+
+@pytest.mark.parametrize('minutes, text', [
+    (0, 'GMT+0'), (1, 'GMT+0:01'), (59, 'GMT+0:59'), (60, 'GMT+1'), (330, 'GMT+5:30'),
+    (-1, 'GMT-0:01'), (-60, 'GMT-1'), (-210, 'GMT-3:30'), (14 * 60, 'GMT+14'),
+])
+def test_a_utc_offset_as_intl_writes_it(minutes, text):
+    assert i18n._short_gmt(timedelta(minutes=minutes)) == text
 
 
 @pytest.mark.parametrize('zone, language, expected', [
@@ -241,3 +256,9 @@ def test_format_size_in_binary_megabytes_with_the_languages_numbers(size, langua
 def test_format_full_time_names_the_zone_in_the_languages_format(zone, language, expected):
     moment = datetime(2025, 1, 6, 20, 35, tzinfo=timezone.utc)
     assert i18n.format_full_time(moment, zone, language) == expected
+
+
+def test_the_language_cookie_lasts_at_least_a_year():
+    """The browser counts it down: what the App hands it is all there is to
+    test. Shorter, and a visitor's choice keeps being forgotten."""
+    assert i18n.LANGUAGE_COOKIE_MAX_AGE >= 365 * 24 * 3600

@@ -1379,6 +1379,9 @@ def _content_security_policy(script_hashes=(), extra=None):
     lines.extend(f"{name} {' '.join(sources)}" for name, sources in extra.items())
     return "; ".join(lines)
 
+# How long a browser keeps to HTTPS for this host: a year.
+HSTS_MAX_AGE_SECONDS = 365 * 24 * 3600
+
 PERMISSIONS_POLICY = ", ".join([
     "accelerometer=()",
     "camera=()",
@@ -1415,7 +1418,7 @@ def set_security_headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
     response.headers['Strict-Transport-Security'] = (
-        'max-age=31536000; includeSubDomains')
+        f'max-age={HSTS_MAX_AGE_SECONDS}; includeSubDomains')
     response.headers['Permissions-Policy'] = PERMISSIONS_POLICY
     return response
 

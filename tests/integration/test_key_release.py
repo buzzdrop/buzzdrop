@@ -379,6 +379,16 @@ def test_release_lockout_after_max_attempts(client, files_store, file_record, ke
     assert files_store.get_key_share(file_id) is not None
 
 
+def test_release_takes_the_right_verifier_on_the_last_attempt(client, files_store, file_record, key_release_settings):
+    key_release_settings['KEY_RELEASE_MAX_ATTEMPTS'] = 2
+    file_id, h, v = _bound_share(files_store, file_record)
+    url = url_for('release_key', file_id=file_id)
+
+    miss = client.post(url, json={'v': 'dd' * 32})
+    assert (miss.status_code, miss.get_json()['attempts_remaining']) == (403, 1)
+    assert client.post(url, json={'v': v}).get_json() == {'h': h}
+
+
 def test_release_burn_on_lockout(client, files_store, file_record, key_release_settings):
     # Burn is the default — only the attempt budget needs overriding.
     key_release_settings['KEY_RELEASE_MAX_ATTEMPTS'] = 1
@@ -648,3 +658,23 @@ def test_key_release_end_to_end(client, files_store, key_release_settings):
     again = client.post(
         url_for('release_key', file_id=file_id), json={'v': v_hex})
     assert again.status_code == 410
+
+
+def test_begin_sweeps_pending_shares_past_their_time(app, client, files_store, clock):
+    """A share whose upload never finished lasts KEY_SHARE_PENDING_TTL_SECONDS
+    to the microsecond, then goes with the next /upload/begin."""
+    login_user(client)
+    window = timedelta(seconds=app.config['KEY_SHARE_PENDING_TTL_SECONDS'])
+
+    def begin():
+        return client.post(
+            url_for('upload_begin'), headers={'X-CSRF-Token': 'test-csrf-token'}).get_json()['file_id']
+
+    pending = begin()
+
+    clock.advance(window)
+    begin()
+    assert files_store.get_key_share(pending) is not None
+    clock.advance(TICK)
+    begin()
+    assert files_store.get_key_share(pending) is None

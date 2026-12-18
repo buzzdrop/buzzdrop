@@ -3,6 +3,7 @@ The real client IP and scheme behind a host's proxy (proxy.py, #422).
 """
 import logging
 
+import pytest
 from flask import Flask, request, url_for
 
 import proxy
@@ -91,6 +92,27 @@ def test_one_hop_trusts_only_the_rightmost_x_forwarded_for_entry():
     assert body['ip'] == '203.0.113.7'
     assert body['secure'] is True
     assert body['link'].startswith('https://')
+
+
+@pytest.mark.parametrize('forwarded_for, ip', [
+    ('1.2.3.4, 203.0.113.7, 198.51.100.1', '203.0.113.7'),
+    ('203.0.113.7, 198.51.100.1', '203.0.113.7'),
+    # Fewer entries than hops: the request didn't come through them all.
+    ('198.51.100.1', '10.0.0.9'),
+    ('', '10.0.0.9'),
+])
+def test_two_hops_trust_the_second_entry_from_the_right(forwarded_for, ip):
+    assert _get(_client(hops=2), {'X-Forwarded-For': forwarded_for})['ip'] == ip
+
+
+@pytest.mark.parametrize('peer, trusted', [
+    ('192.0.1.255', False), ('192.0.2.0', True), ('192.0.2.255', True), ('192.0.3.0', False),
+    ('2001:db8::1', False), ('', False),
+])
+def test_an_allowlisted_network_ends_at_its_first_and_last_address(peer, trusted):
+    body = _get(_client(hops=1, trusted_ips=('192.0.2.0/24',)),
+                {'X-Forwarded-For': '203.0.113.7'}, remote=peer)
+    assert (body['ip'] == '203.0.113.7') is trusted
 
 
 def test_hops_never_trust_x_forwarded_host():

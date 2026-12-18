@@ -4,6 +4,8 @@ import os
 import re
 from flask import url_for, session, current_app
 
+from unittest import mock
+
 import io # For creating dummy file content for uploads
 from datetime import datetime, timedelta
 from timestamps import parse_timestamp
@@ -594,3 +596,36 @@ def test_success_page_leads_to_another_drop_or_the_drop_list(client, app, files_
 
     assert f'href="{url_for("new_drop")}"' in html and 'Send another drop' in html
     assert f'href="{url_for("drop_list")}"' in html and 'See it in your drops' in html
+
+
+@pytest.mark.parametrize('use_ssl, smtp_class', [(False, 'SMTP'), (True, 'SMTP_SSL')])
+def test_a_mail_server_gets_the_configured_timeout(app, monkeypatch, use_ssl, smtp_class):
+    """smtplib does the waiting, so what matters is the number it is handed."""
+    import smtplib
+    from app import _send_email
+    server = mock.MagicMock()
+    monkeypatch.setattr(smtplib, smtp_class, server)
+    for name, value in (('SMTP_HOST', 'mail.example.test'), ('SMTP_FROM_EMAIL', 'app@example.test'),
+                        ('SMTP_USE_SSL', use_ssl), ('SMTP_TIMEOUT_SECONDS', 7)):
+        monkeypatch.setitem(app.config, name, value)
+
+    with app.app_context():
+        _send_email('sender@example.test', 'subject', 'body')
+
+    assert server.call_args.kwargs == {'timeout': 7}
+
+
+def test_a_mail_server_that_times_out_leaves_the_notification_to_send(
+        app, files_store, file_record, monkeypatch):
+    import app as app_module
+    file_id = file_record(notify_on_open=True, notification_email='sender@example.test')
+    monkeypatch.setattr(app_module, '_send_email', mock.Mock(side_effect=TimeoutError))
+
+    with app.test_request_context():
+        with pytest.raises(TimeoutError):
+            app_module.send_open_notification_email(files_store.get_by_id(file_id))
+
+    drop = files_store.get_by_id(file_id)
+    assert drop['notification_sent_at'] is None
+    assert drop['notification_claimed_at'] is None
+    assert files_store.claim_notification_send(file_id) is True

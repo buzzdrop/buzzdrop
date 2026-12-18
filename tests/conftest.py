@@ -203,6 +203,9 @@ def reset_user_cache():
     yield
     get_users.cache_clear()
 
+# SQLite's largest INTEGER, the type of every id it stores.
+MAX_SQLITE_INTEGER = 2**63 - 1
+
 # The smallest step between two stored times: a limit is tested with one
 # instant a TICK before it and one at it (tests/CLAUDE.md §Boundaries).
 TICK = timedelta(microseconds=1)

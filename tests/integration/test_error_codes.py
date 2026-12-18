@@ -359,6 +359,22 @@ def test_drop_statuses_of_the_most_drops_at_once(client, file_record):
     assert len(response.get_json()['files']) == app_module.MAX_STATUS_IDS
 
 
+@pytest.mark.parametrize('ids', [[], ['']])
+def test_drop_statuses_of_no_drops(client, ids):
+    login(client)
+    response = client.get(url_for('user_file_statuses', id=ids))
+    assert response.status_code == 200
+    assert response.get_json() == {'files': []}
+
+
+def test_drop_statuses_count_a_repeated_drop_once(client, file_record):
+    login(client)
+    ids = [file_record(f'file-{i}') for i in range(app_module.MAX_STATUS_IDS)]
+    response = client.get(url_for('user_file_statuses', id=[*ids, ids[0]]))
+    assert response.status_code == 200
+    assert len(response.get_json()['files']) == app_module.MAX_STATUS_IDS
+
+
 def test_drop_statuses_of_one_drop_too_many(client):
     login(client)
     ids = [f'file-{i}' for i in range(app_module.MAX_STATUS_IDS + 1)]

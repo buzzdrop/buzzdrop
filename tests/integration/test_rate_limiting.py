@@ -1,7 +1,12 @@
 import io
 
+import limits
 import pytest
 from flask import url_for
+from flask_limiter.util import get_qualified_name
+
+from app import limiter
+from config import ProductionConfig
 
 
 def login_user(client, username, password):
@@ -210,3 +215,71 @@ def test_report_decryption_rate_limit_is_per_file_id(client, app, restore_rate_l
         url_for('report_decryption', file_id='other-id'),
         json={'success': False})
     assert other.status_code == 404
+
+
+# Every rate-limited route with the setting that limits it.
+LIMITED_ROUTES = [
+    ('post', 'login', {}, 'LOGIN_RATE_LIMIT'),
+    ('post', 'auth_session', {}, 'LOGIN_RATE_LIMIT'),
+    ('post', 'create_api_token', {}, 'API_TOKEN_RATE_LIMIT'),
+    ('post', 'upload_begin', {}, 'UPLOAD_RATE_LIMIT'),
+    ('post', 'upload_file', {}, 'UPLOAD_RATE_LIMIT'),
+    ('post', 'create_dropzone', {}, 'UPLOAD_RATE_LIMIT'),
+    ('get', 'view_file', {'file_id': 'drop-1'}, 'PUBLIC_FILE_RATE_LIMIT'),
+    ('post', 'confirm_view_file', {'file_id': 'drop-1'}, 'PUBLIC_FILE_RATE_LIMIT'),
+    ('get', 'download_file', {'file_id': 'drop-1'}, 'PUBLIC_FILE_RATE_LIMIT'),
+    ('get', 'respond_dropzone', {'dropzone_id': 'zone-1'}, 'PUBLIC_FILE_RATE_LIMIT'),
+    ('post', 'release_key', {'file_id': 'drop-1'}, 'KEY_RELEASE_RATE_LIMIT'),
+    ('post', 'report_decryption', {'file_id': 'drop-1'}, 'REPORT_DECRYPTION_RATE_LIMIT'),
+    ('post', 'report_dropzone_decryption', {'dropzone_id': 'zone-1'}, 'REPORT_DECRYPTION_RATE_LIMIT'),
+    ('post', 'submit_dropzone', {'dropzone_id': 'zone-1'}, 'DROPZONE_SUBMIT_RATE_LIMIT'),
+    ('post', 'release_dropzone', {'dropzone_id': 'zone-1'}, 'DROPZONE_RELEASE_RATE_LIMIT'),
+]
+
+
+@pytest.mark.parametrize('method, endpoint, args, setting', LIMITED_ROUTES)
+def test_a_route_answers_up_to_its_default_limit_and_refuses_the_next(
+        client, app, monkeypatch, method, endpoint, args, setting):
+    default = getattr(ProductionConfig, setting)
+    monkeypatch.setitem(app.config, setting, default)
+    url = url_for(endpoint, **args)
+
+    statuses = [getattr(client, method)(url).status_code
+                for _ in range(limits.parse(default).amount + 1)]
+
+    assert 429 not in statuses[:-1]
+    assert statuses[-1] == 429
+
+
+def test_every_rate_limited_route_is_tested_at_its_limit(app):
+    """A new limited route gets a row in LIMITED_ROUTES."""
+    limited = {endpoint for endpoint, view in app.view_functions.items()
+               if limiter.limit_manager.decorated_limits(get_qualified_name(view))}
+
+    assert limited == {endpoint for _method, endpoint, _args, _setting in LIMITED_ROUTES}
+
+
+def test_the_count_starts_again_once_the_window_is_over(client, app, monkeypatch):
+    """The limiter keeps the time; this pins that the setting's window is the
+    one it gets, and that a refusal isn't for good."""
+    import time
+    monkeypatch.setitem(app.config, 'PUBLIC_FILE_RATE_LIMIT', '1 per minute')
+    now = [1_750_000_000.0]
+    monkeypatch.setattr(time, 'time', lambda: now[0])
+    window = limits.parse('1 per minute').get_expiry()
+    url = url_for('view_file', file_id='drop-1')
+
+    assert client.get(url).status_code == 404
+    now[0] += window - 1
+    assert client.get(url).status_code == 429
+    now[0] += 1
+    assert client.get(url).status_code == 404
+
+
+def test_signing_in_and_the_token_bridge_count_apart(client, app, monkeypatch):
+    """Both take LOGIN_RATE_LIMIT, each with its own count."""
+    monkeypatch.setitem(app.config, 'LOGIN_RATE_LIMIT', '1 per minute')
+
+    assert client.post(url_for('login')).status_code != 429
+    assert client.post(url_for('login')).status_code == 429
+    assert client.post(url_for('auth_session')).status_code != 429

@@ -21,6 +21,10 @@ from auth.base import AuthBackend
 from auth.session import start_session
 
 
+# Characters of random salt in a stored password hash.
+PASSWORD_SALT_LENGTH = 16
+
+
 def _is_bool_token(value: str) -> bool:
     return value.strip().lower() in {'true', 'false'}
 
@@ -43,7 +47,7 @@ def hash_password(password: str) -> str:
     Returns:
         Hashed password string
     """
-    return generate_password_hash(password, method='pbkdf2:sha256', salt_length=16)
+    return generate_password_hash(password, method='pbkdf2:sha256', salt_length=PASSWORD_SALT_LENGTH)
 
 
 _ADMIN_VARS = ('ADMIN_USERNAME', 'ADMIN_PASSWORD', 'ADMIN_EMAIL')

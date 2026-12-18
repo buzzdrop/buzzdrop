@@ -286,13 +286,40 @@ def test_create_dropzone_rejects_bad_key_material(client, files_store, field, va
     assert files_store.list_dropzones('testuser') == []
 
 
+# The limit counts characters, not bytes: one, two and four bytes each.
+@pytest.mark.parametrize('letters', ['ab', 'żó', '🔑📦'])
 @pytest.mark.parametrize('length', [DROPZONE_MEMO_MAX_LENGTH, DROPZONE_MEMO_MAX_LENGTH + 1])
-def test_create_dropzone_cuts_a_memo_over_the_longest_it_keeps(client, files_store, length):
+def test_create_dropzone_cuts_a_memo_over_the_longest_it_keeps(client, files_store, letters, length):
     login_user(client)
-    memo = ('ab' * length)[:length]
+    memo = (letters * length)[:length]
     dropzone_id = _create_zone(client, memo=memo)
 
     assert files_store.get_dropzone(dropzone_id)['memo'] == memo[:DROPZONE_MEMO_MAX_LENGTH]
+
+
+def test_create_dropzone_cuts_a_memo_between_a_letter_and_its_accent(client, files_store):
+    """A combining accent is a character of its own, so the letter stays without it."""
+    login_user(client)
+    kept = 'a' * (DROPZONE_MEMO_MAX_LENGTH - 1) + 'z'
+    dropzone_id = _create_zone(client, memo=kept + '\u0307')
+
+    assert files_store.get_dropzone(dropzone_id)['memo'] == kept
+
+
+@pytest.mark.parametrize('memo, stored', [
+    (None, None),
+    ('', None),
+    ('   ', None),
+    ('a', 'a'),
+    (0, '0'),
+    # Spaces around a memo don't count towards its length.
+    (' ' * DROPZONE_MEMO_MAX_LENGTH + 'memo ', 'memo'),
+])
+def test_create_dropzone_stores_a_short_or_empty_memo(client, files_store, memo, stored):
+    login_user(client)
+    dropzone_id = _create_zone(client, memo=memo)
+
+    assert files_store.get_dropzone(dropzone_id)['memo'] == stored
 
 
 @pytest.mark.parametrize('body', [
@@ -780,7 +807,7 @@ def test_release_wrong_v_then_right(client, files_store):
     miss = _release(client, dropzone_id, v=_WRONG_V)
     assert miss.status_code == 403
     assert miss.get_json()['error'] == 'Incorrect password'
-    assert miss.get_json()['attempts_remaining'] == 2  # DROPZONE_MAX_ATTEMPTS=3
+    assert miss.get_json()['attempts_remaining'] == client.application.config['DROPZONE_MAX_ATTEMPTS'] - 1
 
     release = _release(client, dropzone_id)
     assert release.status_code == 200
@@ -822,6 +849,16 @@ def test_release_lockout(client, dropzone_settings, files_store):
     zone = files_store.get_dropzone(dropzone_id)
     assert zone['attempts'] == 2
     assert zone['ws'] == _WS  # availability lost, not the secret
+
+
+def test_release_takes_the_right_verifier_on_the_last_attempt(client, dropzone_settings):
+    dropzone_settings['DROPZONE_MAX_ATTEMPTS'] = 2
+    login_user(client)
+    dropzone_id = _submitted_zone(client)
+
+    miss = _release(client, dropzone_id, v=_WRONG_V)
+    assert (miss.status_code, miss.get_json()['attempts_remaining']) == (403, 1)
+    assert _release(client, dropzone_id).status_code == 200
 
 
 def test_release_burn_on_lockout_wipes_secrets(client, dropzone_settings, files_store):

@@ -322,3 +322,22 @@ def test_cleanup_orphaned_files_skips_young_files(tmp_path, monkeypatch):
 
     assert removed == 1
     assert young.exists() and not old.exists()
+
+
+@pytest.mark.parametrize('filename, allowed', [
+    ('', False), ('.', False), ('drop.', False), ('.txt', True), ('a.b.txt', True), ('drop.txt ', False),
+])
+def test_allowed_file_at_the_edges_of_a_name(app, filename, allowed):
+    with app.app_context():
+        assert allowed_file(filename) is allowed
+
+
+def test_cleanup_with_no_minimum_age_removes_a_file_made_this_instant(tmp_path, monkeypatch):
+    import os, time
+    from utils import cleanup_orphaned_files
+    (tmp_path / 'orphan').write_bytes(b'')
+    now = 1_750_000_000
+    os.utime(tmp_path / 'orphan', (now, now))
+    monkeypatch.setattr(time, 'time', lambda: float(now))
+
+    assert cleanup_orphaned_files(str(tmp_path), tracked_files=set()) == 1

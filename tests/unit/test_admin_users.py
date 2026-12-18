@@ -215,3 +215,24 @@ def test_verify_password_still_hashes_an_unknown_username(monkeypatch):
 
     assert verify_password('no-such-user', 'whatever') is False
     assert calls == [env_backend._DUMMY_PASSWORD_HASH]
+
+
+def test_a_password_salt_is_at_least_16_characters():
+    """A shorter one brings back precomputed tables."""
+    from auth.env_backend import PASSWORD_SALT_LENGTH
+    assert PASSWORD_SALT_LENGTH >= 16
+
+
+def test_a_password_hash_has_a_salt_of_its_length():
+    from auth.env_backend import PASSWORD_SALT_LENGTH, hash_password
+    _method, salt, _digest = hash_password('password').split('$')
+    assert len(salt) == PASSWORD_SALT_LENGTH
+
+
+@pytest.mark.parametrize('password', ['', 'p', 'zażółć', '🔑' * 1000, 'z\u0307'])
+def test_a_password_of_any_length_is_checked_whole(password):
+    from werkzeug.security import check_password_hash
+    from auth.env_backend import hash_password
+    hashed = hash_password(password)
+    assert check_password_hash(hashed, password)
+    assert not check_password_hash(hashed, password + 'x')

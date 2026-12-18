@@ -67,6 +67,31 @@ def test_parse_expiry_takes_an_exact_moment_and_stores_it_in_utc():
     assert parse_expiry('2026-10-08T19:00:00.000Z') == '2026-10-08T19:00:00.000000+00:00'
 
 
+@pytest.mark.parametrize('raw, stored', [
+    # 29 February exists in UTC although the uploader's calendar is elsewhere.
+    ('2028-02-29T12:00Z', '2028-02-29T12:00:00.000000+00:00'),
+    ('2028-03-01T00:30+01:00', '2028-02-29T23:30:00.000000+00:00'),
+    ('2027-03-01T00:30+01:00', '2027-02-28T23:30:00.000000+00:00'),
+    # The widest offsets in use, and the widest a time can carry.
+    ('2026-10-08T14:00+14:00', '2026-10-08T00:00:00.000000+00:00'),
+    ('2026-10-07T12:00-12:00', '2026-10-08T00:00:00.000000+00:00'),
+    ('2026-10-08T23:59+23:59', '2026-10-08T00:00:00.000000+00:00'),
+    ('2026-10-08T21:00:00.000001Z', '2026-10-08T21:00:00.000001+00:00'),
+])
+def test_parse_expiry_at_the_edges_of_the_calendar_and_the_zones(raw, stored):
+    assert parse_expiry(raw) == stored
+
+
+@pytest.mark.parametrize('raw', [
+    '2027-02-29T12:00Z', '2100-02-29T12:00Z', '2026-13-01T00:00Z', '2026-04-31T00:00Z',
+    '2026-10-08T21:60Z', '2026-10-08T21:00+24:00', '0000-01-01T00:00Z', '10000-01-01T00:00Z',
+    'Z', '🕛Z',
+])
+def test_parse_expiry_refuses_a_moment_that_does_not_exist(raw):
+    with pytest.raises(ValueError):
+        parse_expiry(raw)
+
+
 @pytest.mark.parametrize('raw', ['2026-10-08T21:00', '2026-10-08', 'tomorrow', ''])
 def test_parse_expiry_refuses_a_time_without_an_offset(raw):
     # A wall-clock time without a zone can't be pinned to an instant.

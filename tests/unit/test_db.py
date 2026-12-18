@@ -284,7 +284,7 @@ def test_sqlite_backend_creates_a_missing_database_directory(tmp_path):
 def test_sqlite_connection_sets_busy_timeout_before_wal(tmp_path, monkeypatch):
     """WAL needs a lock a second process may hold, so wait first (#386)."""
     import sqlite3
-    from db.sqlite_backend import SQLiteBackend
+    from db.sqlite_backend import _BUSY_TIMEOUT_MS, SQLiteBackend
 
     pragmas = []
     real_connect = sqlite3.connect
@@ -298,6 +298,31 @@ def test_sqlite_connection_sets_busy_timeout_before_wal(tmp_path, monkeypatch):
     monkeypatch.setattr(sqlite3, 'connect', tracing_connect)
     backend = SQLiteBackend(str(tmp_path / 'trace.db'))
     try:
-        assert pragmas.index('PRAGMA busy_timeout=10000') < pragmas.index('PRAGMA journal_mode=WAL')
+        assert pragmas.index(f'PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}') < pragmas.index('PRAGMA journal_mode=WAL')
     finally:
+        backend.close()
+
+
+def test_a_write_waits_for_a_lock_and_gives_up_past_the_timeout(tmp_path, monkeypatch):
+    import sqlite3
+    import threading
+    from db import sqlite_backend
+
+    waits_long_enough = sqlite_backend._BUSY_TIMEOUT_MS
+    monkeypatch.setattr(sqlite_backend, '_BUSY_TIMEOUT_MS', 50)
+    backend = sqlite_backend.SQLiteBackend(str(tmp_path / 'locked.db'))
+    other = sqlite3.connect(backend.path, isolation_level=None, check_same_thread=False)
+    try:
+        other.execute('BEGIN IMMEDIATE')
+        with pytest.raises(sqlite3.OperationalError, match='database is locked'):
+            backend.files.create_key_share('late', 'aa' * 32)
+
+        # Released while the writer still waits: the write goes through.
+        backend._connection().execute(f'PRAGMA busy_timeout={waits_long_enough}')
+        release = threading.Timer(0.05, other.execute, ['COMMIT'])
+        release.start()
+        assert backend.files.create_key_share('waited', 'aa' * 32) is True
+        release.join()
+    finally:
+        other.close()
         backend.close()
