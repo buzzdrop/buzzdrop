@@ -432,6 +432,7 @@
 <script id="upload-endpoints-json" type="application/json">{{ {
     'uploadUrl': url_for('upload_file'),
     'uploadBeginUrl': url_for('upload_begin'),
+    'maxBytes': max_content_length,
 } | tojson }}</script>
 <script id="dropzones-json" type="application/json">{{ {
     'zones': user_dropzones | default([]),
