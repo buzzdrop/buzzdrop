@@ -11,6 +11,9 @@
     <title>{{ _('Buzzdrop: Secure, One-Time File Sharing') }}</title>
     <script type="importmap">{{ module_import_map()|safe }}</script>
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='icons/icon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
     {# Preloaded, so text doesn't start in the system font and then jump. The
        URLs must match app.css's, so they carry no version. Only Polish needs
        the accented letters of latin-ext on every page. #}
