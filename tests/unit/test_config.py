@@ -250,6 +250,8 @@ MINIMUMS = [
     ('SMTP_TIMEOUT_SECONDS', 1, 'must be greater than 0'),
     ('KEY_RELEASE_MAX_ATTEMPTS', 1, 'must be at least 1'),
     ('KEY_RELEASE_DOWNLOAD_TTL_SECONDS', 1, 'must be at least 1'),
+    ('KEY_SHARE_PENDING_TTL_SECONDS', config.MIN_PENDING_SHARE_TTL_SECONDS,
+     f'must be at least {config.MIN_PENDING_SHARE_TTL_SECONDS}'),
     ('DROPZONE_MAX_ATTEMPTS', 1, 'must be at least 1'),
     ('DROPZONE_COLLECT_TTL_SECONDS', 1, 'must be at least 1'),
     ('EXPIRY_SWEEP_INTERVAL_SECONDS', 0, 'must be 0 or greater'),
@@ -269,6 +271,45 @@ def test_validate_refuses_a_number_below_its_minimum(monkeypatch, name, minimum,
     monkeypatch.setattr(Config, name, minimum - 1)
 
     with pytest.raises(ValueError, match=f'{name} {message}'):
+        Config.validate()
+
+
+# --- the highest value each number may have (#550) --------------------------
+
+DURATION_MAXIMUM_MESSAGE = f'must be at most {config.MAX_DURATION_SECONDS} seconds'
+
+MAXIMUMS = [
+    ('SMTP_PORT', config.MAX_PORT, f'must be at most {config.MAX_PORT}'),
+    ('PERMANENT_SESSION_LIFETIME', config.MAX_DURATION_SECONDS, DURATION_MAXIMUM_MESSAGE),
+    ('SMTP_TIMEOUT_SECONDS', config.MAX_DURATION_SECONDS, DURATION_MAXIMUM_MESSAGE),
+    ('KEY_SHARE_PENDING_TTL_SECONDS', config.MAX_DURATION_SECONDS, DURATION_MAXIMUM_MESSAGE),
+    ('KEY_RELEASE_DOWNLOAD_TTL_SECONDS', config.MAX_DURATION_SECONDS, DURATION_MAXIMUM_MESSAGE),
+    ('DROPZONE_COLLECT_TTL_SECONDS', config.MAX_DURATION_SECONDS, DURATION_MAXIMUM_MESSAGE),
+    ('EXPIRY_SWEEP_INTERVAL_SECONDS', config.MAX_DURATION_SECONDS, DURATION_MAXIMUM_MESSAGE),
+]
+
+
+@pytest.mark.parametrize('name, maximum, message', MAXIMUMS)
+def test_validate_accepts_a_number_at_its_maximum(monkeypatch, name, maximum, message):
+    monkeypatch.setattr(Config, name, maximum)
+
+    Config.validate()
+
+
+@pytest.mark.parametrize('name, maximum, message', MAXIMUMS)
+def test_validate_refuses_a_number_above_its_maximum(monkeypatch, name, maximum, message):
+    monkeypatch.setattr(Config, name, maximum + 1)
+
+    with pytest.raises(ValueError, match=f'{name} {message}'):
+        Config.validate()
+
+
+@pytest.mark.parametrize('name', [name for name, _, _ in MAXIMUMS])
+def test_validate_refuses_a_number_that_overflows(monkeypatch, name):
+    """The value from #550: it overflowed the startup sweep's dates, a C timeout or a port."""
+    monkeypatch.setattr(Config, name, 10 ** 12)
+
+    with pytest.raises(ValueError, match=f'{name} must be at most'):
         Config.validate()
 
 
@@ -363,3 +404,8 @@ def test_every_number_from_the_environment_is_tested():
     with open(config.__file__, encoding='utf-8') as source:
         found = re.findall(r"int\(\s*os\.getenv\('(\w+)'", source.read())
     assert sorted(found) == sorted(NUMBERS_FROM_THE_ENVIRONMENT)
+
+
+def test_the_highest_port_is_65535():
+    """TCP ports are 16-bit: a higher one fails the first email, a lower one refuses a real port."""
+    assert config.MAX_PORT == 65535
