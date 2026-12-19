@@ -26,6 +26,7 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 - **A strong password is no longer refused as a keyboard sequence it doesn't contain** (#528). `q`, `a`, `z` or `0` before an unrelated character, as in `qz` or `a7`, counted as a step along a keyboard row, so a password with a few of these could be called weak. The mistake only made the check too strict: no weak password got through.
 - **`buzz`'s one-click link now works for any password given with `-p`** (#547). The CLI put the password into the link as it was, so for one with `%` in it the page found no password, or a wrong one, which by default locks the drop; one with a space gave a link that chat apps cut short. The link now encodes the password, as the browser's does. Generated passphrases were never affected.
 - **The dropzone page refuses a file just under the size limit before sending it** (#541). `MAX_CONTENT_LENGTH` covers the whole request, which is slightly larger than the file. Until now such a file was sent in full and only then refused as too large.
+- **A size just under a unit no longer reads wrong** (#551). With `MAX_CONTENT_LENGTH` under about 51 KB, the upload page said the limit was "0 MB"; a limit under 1 MB now reads in KB. `buzz` printed a size just under 1 MB as "1024.0 KB", and likewise just under 1 GB and 1 TB; it now reads "1.0 MB".
 
 ## 0.4.0 — 2026-12-12
 
