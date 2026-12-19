@@ -92,6 +92,10 @@ jobs:
         run: |
           ./dist/buzz --help
           test "$(./dist/buzz --version)" = "buzz $VERSION"
+          # The password estimate runs on the bundled regex package (#546):
+          # a weak -p is refused, before the token is read.
+          if ./dist/buzz README.md -p 'qM#xK%w' 2> "$RUNNER_TEMP/weak.txt"; then exit 1; fi
+          grep -q 'too weak' "$RUNNER_TEMP/weak.txt"
 
       - name: Checksum binary
         run: |
