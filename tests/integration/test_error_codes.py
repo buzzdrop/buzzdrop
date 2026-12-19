@@ -222,34 +222,44 @@ def test_upload_too_large_from_an_api_client(app, client, restore_config):
     assert_refused(response, 413, 'file_too_large', 'File too large')
 
 
-@pytest.mark.parametrize('smtp_host, account, code, error', [
+# The `error` names no kind of notification: the same refusals answer an
+# open notification on /upload and a submission notification on
+# /api/dropzones (#575).
+REFUSED_NOTIFICATIONS = [
     (None, 'testuser:password:false', 'notifications_unconfigured',
-     'Open notifications are not configured on this server'),
+     'Notifications are not configured on this server'),
     ('smtp.example.com', 'testuser:password:false', 'account_email_missing',
-     'Configure an account email before enabling open notifications'),
+     'Configure an account email before enabling notifications'),
     ('smtp.example.com', 'testuser:password:false:@example.com', 'account_email_invalid',
      'Your configured account email is invalid'),
-])
-def test_upload_with_a_refused_open_notification(
-        client, app, key_release_upload, monkeypatch, restore_config,
-        smtp_host, account, code, error):
+]
+NOTIFICATION_EMAIL_MISMATCH = 'Notifications can only be sent to your configured account email'
+
+
+def sign_in_for_notifications(client, app, monkeypatch, account, smtp_host='smtp.example.com'):
+    """Log in as testuser, defined by `account` (FLASK_USER_1, which may
+    carry an email), on a server whose SMTP is `smtp_host` (None: no SMTP).
+    Needs the restore_config fixture."""
     monkeypatch.setenv('FLASK_USER_1', account)
     get_users.cache_clear()
     login(client)
     app.config.update({'SMTP_HOST': smtp_host, 'SMTP_FROM_EMAIL': 'buzzdrop@example.com'})
+
+
+@pytest.mark.parametrize('smtp_host, account, code, error', REFUSED_NOTIFICATIONS)
+def test_upload_with_a_refused_open_notification(
+        client, app, key_release_upload, monkeypatch, restore_config,
+        smtp_host, account, code, error):
+    sign_in_for_notifications(client, app, monkeypatch, account, smtp_host)
     _id, _h, _r, response = key_release_upload(data={'notify_on_open': 'true'})
     assert_refused(response, 400, code, error)
 
 
 def test_upload_notifying_another_address(client, app, key_release_upload, monkeypatch, restore_config):
-    monkeypatch.setenv('FLASK_USER_1', 'testuser:password:false:testuser@example.com')
-    get_users.cache_clear()
-    login(client)
-    app.config.update({'SMTP_HOST': 'smtp.example.com', 'SMTP_FROM_EMAIL': 'buzzdrop@example.com'})
+    sign_in_for_notifications(client, app, monkeypatch, 'testuser:password:false:testuser@example.com')
     _id, _h, _r, response = key_release_upload(
         data={'notify_on_open': 'true', 'notification_email': 'other@example.com'})
-    assert_refused(response, 400, 'notification_email_mismatch',
-                   'Open notifications can only be sent to your configured account email')
+    assert_refused(response, 400, 'notification_email_mismatch', NOTIFICATION_EMAIL_MISMATCH)
 
 
 def test_upload_rate_limited(client, app, key_release_upload, restore_config):
@@ -337,10 +347,7 @@ def test_flash_for_a_drop_that_fails_to_store(client, key_release_upload, broken
 def test_flash_for_a_refused_open_notification(
         client, app, key_release_upload, monkeypatch, restore_config,
         smtp_host, account, data, message):
-    monkeypatch.setenv('FLASK_USER_1', account)
-    get_users.cache_clear()
-    login(client)
-    app.config.update({'SMTP_HOST': smtp_host, 'SMTP_FROM_EMAIL': 'buzzdrop@example.com'})
+    sign_in_for_notifications(client, app, monkeypatch, account, smtp_host)
     _id, _h, _r, response = key_release_upload(data={'notify_on_open': 'true', **data}, xhr=False)
     assert_flashed(client, response, message)
 
@@ -534,3 +541,24 @@ def test_token_with_an_overlong_label(client):
                            json={'label': 'x' * (TOKEN_LABEL_MAX_LENGTH + 1), 'csrf_token': CSRF_TOKEN})
     assert_refused(response, 400, 'invalid_label',
                    f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters')
+
+
+# --- /api/dropzones: refused submission notifications (#575) ---------------
+#
+# Dummies in the shapes the route validates, as in test_dropzones.py: a
+# 32-hex salt, 64-hex V and SV, a 120-hex wrapped key (iv(12)‖AES-GCM(32B)).
+
+DZ_SALT = 'aa' * 16
+DZ_WS = 'bb' * 60
+DZ_V = 'cc' * 32
+DZ_SV = 'dd' * 32
+DZ_CSRF = {'X-CSRF-Token': CSRF_TOKEN, 'X-Requested-With': 'XMLHttpRequest'}
+
+
+@pytest.mark.parametrize('smtp_host, account, code, error', REFUSED_NOTIFICATIONS)
+def test_create_dropzone_with_a_refused_submission_notification(
+        client, app, monkeypatch, restore_config, smtp_host, account, code, error):
+    sign_in_for_notifications(client, app, monkeypatch, account, smtp_host)
+    response = client.post(url_for('create_dropzone'), headers=DZ_CSRF, json={
+        'salt': DZ_SALT, 'ws': DZ_WS, 'v': DZ_V, 'sv': DZ_SV, 'notify_on_submission': True})
+    assert_refused(response, 400, code, error)

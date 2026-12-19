@@ -1,12 +1,9 @@
-{# The words the dropzones section writes: create/feedback/collect states
-   and per-code refusals. #}
+{# The words the dropzones section writes: the New dropzone form's feedback,
+   the list's states, and per-code refusals, among them why "Email me when a
+   submission lands" stopped a create (#575). Collecting a submission has its
+   own page and strings (_collect_strings.html). #}
 {% set strings = {
-    'create': _('Create dropzone'),
-    'creating': _('Creating…'),
     'created': _('Dropzone created — copy the request link now; it is never shown again. The link carries the secret itself, so the server cannot recreate it.'),
-    'copyLink': _('Copy request link'),
-    'collecting': _('Collecting…'),
-    'enterPassword': _('Enter the dropzone password'),
     'statuses': {
         'awaiting': _('Awaiting submission'),
         'ready': _('Submission ready'),
@@ -29,15 +26,10 @@
         'login_required': _('Your session has expired. Log in again to manage your dropzones.'),
         'csrf_failed': _('Your session has expired. Log in again to manage your dropzones.'),
         'rate_limited': _('Too many tries in a short time — wait a minute and try again.'),
-        'no_submission': _('Nothing has been submitted to this dropzone yet.'),
-        'expired': _('This dropzone has expired.'),
-        'release_failed': _('Incorrect password.'),
-        'download_failed': _('Could not download the submission.'),
-        'collected': _('This submission was already collected.'),
-        'incorrect': _('Incorrect password.'),
+        'notifications_unconfigured': _('This server can\'t send notifications — create the dropzone without one.'),
+        'account_email_missing': _('Notifications need an email on your account — ask your admin.'),
+        'account_email_invalid': _('The email on your account isn\'t valid — ask your admin.'),
+        'notification_email_mismatch': _('Notifications can only go to the email on your account.'),
     },
-    'attemptsRemaining': plural_forms('Incorrect password. %(count)s attempt remaining.',
-                                      'Incorrect password. %(count)s attempts remaining.'),
     'unreachable': _('Could not reach the server — check the connection and try again.'),
-    'throttled': _('Too many tries in a short time — wait a minute and try again.'),
 } %}

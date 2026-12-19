@@ -2395,7 +2395,7 @@
             },
             "json": {
               "code": "account_email_missing",
-              "error": "Configure an account email before enabling open notifications"
+              "error": "Configure an account email before enabling notifications"
             }
           }
         },
@@ -2458,7 +2458,7 @@
             },
             "json": {
               "code": "notification_email_mismatch",
-              "error": "Open notifications can only be sent to your configured account email"
+              "error": "Notifications can only be sent to your configured account email"
             }
           }
         },
@@ -2575,7 +2575,7 @@
             },
             "json": {
               "code": "notifications_unconfigured",
-              "error": "Open notifications are not configured on this server"
+              "error": "Notifications are not configured on this server"
             }
           }
         }
@@ -5354,7 +5354,39 @@
             },
             "json": {
               "code": "account_email_missing",
-              "error": "Configure an account email before enabling open notifications"
+              "error": "Configure an account email before enabling notifications"
+            }
+          }
+        },
+        {
+          "name": "notify-other-email",
+          "as": "notifyuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "notify_on_submission": true,
+              "notification_email": "other@example.test"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "notification_email_mismatch",
+              "error": "Notifications can only be sent to your configured account email"
             }
           }
         },
@@ -5521,6 +5553,52 @@
                   "submission": null
                 }
               ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "dropzone-notify-unconfigured",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "SMTP_HOST": null,
+        "NOTIFICATIONS_CONFIGURED": false
+      },
+      "steps": [
+        {
+          "name": "create",
+          "as": "notifyuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "notify_on_submission": true
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "notifications_unconfigured",
+              "error": "Notifications are not configured on this server"
             }
           }
         }
