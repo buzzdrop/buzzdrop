@@ -4,6 +4,7 @@ The page reads the fragment with `decodeURIComponent`
 (`readFragmentPassword` in `static/js/lib/one-click-link.js`), so the CLI
 percent-encodes the password as UTF-8, as `buildOneClickLink` does (#547).
 """
+import re
 from urllib.parse import unquote
 
 import pytest
@@ -15,10 +16,32 @@ buzz = import_buzz()
 SHARE = 'https://buzz.example/view/file-1'
 
 
+# decodeURIComponent throws on a % not followed by two hex digits, where
+# urllib's unquote leaves it be, so the stand-in checks that first.
+_VALID_PERCENT_ENCODING = re.compile(r'(?:[^%]|%[0-9A-Fa-f]{2})*')
+
+
 def _page_reads(link):
-    """The password the page takes from the link's fragment, as decodeURIComponent would."""
+    """The password the page takes from the link's fragment, as decodeURIComponent would.
+
+    None where the page reads none: the encoding is invalid.
+    """
     fragment = link.split('#', 1)[1]
-    return unquote(fragment, encoding='utf-8', errors='strict')
+    if not _VALID_PERCENT_ENCODING.fullmatch(fragment):
+        return None
+    try:
+        return unquote(fragment, encoding='utf-8', errors='strict')
+    except UnicodeDecodeError:
+        return None
+
+
+@pytest.mark.parametrize('link, password', [
+    (SHARE + '#kX9!mQ2%zR7&wT', None),             # the issue's first case
+    (SHARE + '#kX9!mQ2%41zR7&wT', 'kX9!mQ2AzR7&wT'),  # and its second
+    (SHARE + '#%E2%9C', None),                     # a letter cut short
+])
+def test_the_stand_in_reads_a_raw_password_as_the_page_did(link, password):
+    assert _page_reads(link) == password
 
 
 @pytest.mark.parametrize('password', [
