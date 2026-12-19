@@ -12,7 +12,7 @@ Buzzdrop web UI.
 Usage:
     buzz file.pdf
     buzz file.pdf -p my-passphrase
-    buzz file.pdf --expiry 2025-12-31T23:59+01:00
+    buzz file.pdf --expiry 2030-12-31T23:59+01:00
     buzz database.sqlite -z          # zip before upload (bypasses extension block)
 
 Dropzones (docs/adr/0001) — the reversed flow: you mint a one-time
@@ -1640,11 +1640,13 @@ def upload_begin(server: str, token: str) -> dict | None:
     return {'file_id': file_id, 'h': bytes.fromhex(h_hex)}
 
 
-def expiry_argument(raw: str) -> str:
+def expiry_argument(raw: str, now: datetime | None = None) -> str:
     """
     --expiry as the server stores it: the exact moment, in UTC. The time
-    must carry its zone (an offset or Z); the server would refuse a
-    wall-clock time alone, and refusing it here wastes no key share.
+    must carry its zone (an offset or Z), and must not have come by `now`
+    (the current moment when None): the server refuses a wall-clock time
+    alone and a drop that would be born dead (#573), and refusing either
+    here wastes no key share.
     """
     # 'Z' for Pythons before 3.11, whose fromisoformat doesn't take it.
     value = raw.strip()
@@ -1656,13 +1658,17 @@ def expiry_argument(raw: str) -> str:
         moment = None
     if moment is None or moment.tzinfo is None:
         raise argparse.ArgumentTypeError(
-            f'{raw!r} needs a time zone, e.g. 2025-12-31T23:59+01:00 '
-            'or 2025-12-31T22:59Z')
+            f'{raw!r} needs a time zone, e.g. 2030-12-31T23:59+01:00 '
+            'or 2030-12-31T22:59Z')
     try:
-        return moment.astimezone(timezone.utc).isoformat(timespec='microseconds')
+        moment = moment.astimezone(timezone.utc)
     except OverflowError:  # outside years 1 to 9999 once in UTC (#526)
         raise argparse.ArgumentTypeError(
             f'{raw!r} is out of range: it must fall in years 1 to 9999 in UTC')
+    if moment <= (now or datetime.now(timezone.utc)):
+        raise argparse.ArgumentTypeError(
+            f'{raw!r} has already come: choose a moment ahead')
+    return moment.isoformat(timespec='microseconds')
 
 
 def upload(server: str, token: str, filename: str, encrypted: bytes,
@@ -2250,7 +2256,7 @@ def dropzone_main(argv) -> None:
     p_create.add_argument(
         '--expiry', metavar='DATETIME', type=expiry_argument,
         help='Optional expiry: an ISO time with its zone, '
-             'e.g. 2025-12-31T23:59+01:00',
+             'e.g. 2030-12-31T23:59+01:00',
     )
     p_create.add_argument(
         '--memo', metavar='TEXT',
@@ -2339,7 +2345,7 @@ def main():
         '--expiry',
         metavar='DATETIME',
         type=expiry_argument,
-        help='Optional expiry: an ISO time with its zone, e.g. 2025-12-31T23:59+01:00',
+        help='Optional expiry: an ISO time with its zone, e.g. 2030-12-31T23:59+01:00',
     )
     parser.add_argument(
         '--server',

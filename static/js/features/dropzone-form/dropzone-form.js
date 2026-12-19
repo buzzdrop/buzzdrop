@@ -3,7 +3,7 @@
 // it shows once. The link carries the dropzone's secret, so the server can't
 // show it again.
 
-import { localInstant } from '../../lib/format.js';
+import { expiryOf } from '../../lib/format.js';
 import { bytesToHex } from '../../lib/hex.js';
 import { required } from '../../lib/required.js';
 
@@ -56,9 +56,16 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
         errorEl.textContent = '';
         const password = passwordGate.input.value;
         if (!passwordGate.accept(password)) return;
+        // A half-filled expiry, or one that has come, would go out as none
+        // or be born dead (#573).
+        const chosen = expiryOf(expiryInput, now());
+        if (!chosen.ok) {
+            errorEl.textContent = refusals.text('invalid_expiry');
+            return;
+        }
+        const { expiry } = chosen;
         createBtn.disabled = true;
         try {
-            const expiry = localInstant(expiryInput.value);
             const memo = memoInput.value || null;
             const { dropzoneId, s } = await create(password, { expiry, memo, notifyOnSubmission: notifyInput.checked });
             linkInput.value = respondBase + dropzoneId + '#s=' + bytesToHex(s);

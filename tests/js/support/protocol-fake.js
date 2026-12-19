@@ -101,6 +101,7 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
  *   csrfToken?: string,
  *   notificationsConfigured?: boolean,
  *   accountEmails?: Record<string, string>,
+ *   now?: () => number,
  * }} FakeOptions
  * @typedef {string | { $ref: string } | { $ticket: string } | { $collect_ticket: string }} PathPart
  * @typedef {{
@@ -121,6 +122,7 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
  *   name: string,
  *   as: string | null,
  *   injected?: boolean,
+ *   sentAt?: string,
  *   request: RecordedRequest,
  *   response: RecordedResponse,
  * }} RecordedStep
@@ -394,6 +396,19 @@ function expiryRefusal(value) {
 }
 
 /**
+ * app.py's 400 for an expiry `parseExpiry` took but whose moment has come
+ * (timestamps.parse_upcoming_expiry, #573): a drop or dropzone that expires
+ * before it is sent is born dead. Undefined for one still ahead, or none.
+ * @param {Date | null} expiryAt
+ * @param {number} now - epoch milliseconds
+ * @returns {FakeResponse | undefined}
+ */
+function passedExpiryRefusal(expiryAt, now) {
+    if (expiryAt === null || expiryAt.getTime() > now) return undefined;
+    return json(400, { error: 'Expiry must be a moment that has not yet come', code: 'invalid_expiry' });
+}
+
+/**
  * @param {number} status
  * @param {unknown} body
  * @returns {FakeResponse}
@@ -424,6 +439,9 @@ export function makeProtocolFake(opts = {}) {
     // notifyuser has an account email.
     const notificationsConfigured = opts.notificationsConfigured ?? true;
     const accountEmails = opts.accountEmails ?? { notifyuser: 'notify@example.test' };
+    // The server's clock: a page driver whose page stands at a fixed moment
+    // hands the fake the same one, so both agree on what has passed.
+    const now = opts.now ?? (() => Date.now());
 
     /** @type {FakeState} */
     const state = {
@@ -495,7 +513,7 @@ export function makeProtocolFake(opts = {}) {
 
     /** @param {FileRecord} file */
     function isExpired(file) {
-        return file.status === 'expired' || (file.expiryAt !== null && new Date() >= file.expiryAt);
+        return file.status === 'expired' || (file.expiryAt !== null && now() >= file.expiryAt.getTime());
     }
 
     /**
@@ -618,6 +636,8 @@ export function makeProtocolFake(opts = {}) {
         if (expiryAt === undefined) {
             return expiryRefusal(field('expiry'));
         }
+        const passed = passedExpiryRefusal(expiryAt, now());
+        if (passed) return passed;
 
         const noteText = field('note_text');
         const isText = field('type') === 'text' && Boolean(noteText);
@@ -708,7 +728,7 @@ export function makeProtocolFake(opts = {}) {
         }
         // A release nobody downloaded within the window expires the drop.
         if (key.releasedAt !== null
-                && Date.now() >= Date.parse(key.releasedAt) + downloadTtlSeconds * 1000) {
+                && now() >= Date.parse(key.releasedAt) + downloadTtlSeconds * 1000) {
             expire(fileId, file);
             return json(410, { error: 'File has expired', code: 'expired' });
         }
@@ -779,7 +799,7 @@ export function makeProtocolFake(opts = {}) {
         }
         if (key.v === v) {
             const h = /** @type {string} */ (key.h);
-            key.releasedAt = new Date().toISOString();
+            key.releasedAt = new Date(now()).toISOString();
             key.h = null;
             key.v = null;
             key.ticketHash = await sha256Hex(await downloadTicket(h));
@@ -843,7 +863,7 @@ export function makeProtocolFake(opts = {}) {
 
     /** @returns {string} — the stored form, ISO 8601 UTC */
     function nowIso() {
-        return new Date().toISOString();
+        return new Date(now()).toISOString();
     }
 
     /**
@@ -852,7 +872,7 @@ export function makeProtocolFake(opts = {}) {
      */
     function dropzoneExpired(zone) {
         return zone.status === 'expired'
-            || (zone.expiryAt !== null && Date.now() >= zone.expiryAt.getTime());
+            || (zone.expiryAt !== null && now() >= zone.expiryAt.getTime());
     }
 
     /**
@@ -875,7 +895,7 @@ export function makeProtocolFake(opts = {}) {
      */
     function expireDropzone(zone) {
         if (zone.status === 'expired') return true;
-        if (zone.expiryAt === null || Date.now() < zone.expiryAt.getTime()) return false;
+        if (zone.expiryAt === null || now() < zone.expiryAt.getTime()) return false;
         if (zone.linkConsumedAt !== null) return false;
         wipeDropzoneSecrets(zone, true);
         return true;
@@ -888,7 +908,7 @@ export function makeProtocolFake(opts = {}) {
      */
     function releaseStale(releasedAt) {
         return releasedAt !== null
-            && Date.now() >= Date.parse(releasedAt) + collectTtlSeconds * 1000;
+            && now() >= Date.parse(releasedAt) + collectTtlSeconds * 1000;
     }
 
     /**
@@ -967,6 +987,8 @@ export function makeProtocolFake(opts = {}) {
             if (parsed === undefined || parsed === null) {
                 return expiryRefusal(data.expiry);
             }
+            const passed = passedExpiryRefusal(parsed, now());
+            if (passed) return passed;
             expiryAt = parsed;
         }
         if (data.notify_on_submission === true) {

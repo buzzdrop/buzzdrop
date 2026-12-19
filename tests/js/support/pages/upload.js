@@ -230,7 +230,7 @@ export function openUploadPage({
 } = {}) {
     const { fixture, user: owner } = ACCOUNTS[account];
     const server = backend ?? makeProtocolFake({
-        owner, ...(session === 'stale' ? { csrfToken: NEWER_CSRF_TOKEN } : {}),
+        owner, now: () => Date.parse(NOW), ...(session === 'stale' ? { csrfToken: NEWER_CSRF_TOKEN } : {}),
     });
     // The fake holds what the fixture rendered, so the zone can be deleted.
     if (!backend && account === 'with-shares') server.seedDropzone(DROPZONE);
@@ -412,6 +412,20 @@ export function openUploadPage({
          */
         strengthBarFill: () => window.getComputedStyle(screen.getByRole('meter', { name: 'Password strength' }))
             .getPropertyValue('--strength-fill'),
+        /**
+         * Leave an expiry field half filled: a browser empties the value of a
+         * `datetime-local` it can't read as a whole time and flags
+         * `validity.badInput`, which happy-dom never does, so the flag is set
+         * by hand on that one field.
+         * @param {'send' | 'dropzone'} form
+         */
+        leaveExpiryHalfFilled(form) {
+            const field = /** @type {HTMLInputElement} */ (form === 'send'
+                ? screen.getByLabelText(/^Expiry date/)
+                : within(screen.getByRole('tabpanel', { name: words.views.new_dropzone })).getByLabelText(/^Expiry/));
+            field.value = '';
+            Object.defineProperty(field, 'validity', { value: { ...field.validity, badInput: true, valid: false } });
+        },
         /**
          * The optional send settings.
          * @param {{ expiry?: string, memo?: string, notify?: boolean }} options

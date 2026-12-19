@@ -1055,6 +1055,7 @@
         {
           "name": "upload",
           "as": "testuser",
+          "sentAt": "1999-12-31T23:59:59.999Z",
           "request": {
             "method": "POST",
             "path": [
@@ -2014,6 +2015,200 @@
       ]
     },
     {
+      "name": "upload-expiry-passed",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "begin",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "h": "<hex64>"
+            }
+          }
+        },
+        {
+          "name": "at-expiry",
+          "as": "testuser",
+          "sentAt": "2000-01-01T00:00:00.000Z",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "expiry": "2000-01-01T00:00:00.000Z"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_expiry",
+              "error": "Expiry must be a moment that has not yet come"
+            }
+          }
+        },
+        {
+          "name": "upload",
+          "as": "testuser",
+          "sentAt": "1999-12-31T23:59:59.999Z",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "expiry": "2000-01-01T00:00:00.000Z"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "share_link": "http://localhost/view/<uuid>",
+              "type": "file"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "dropzone-expiry-passed",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "at-expiry",
+          "as": "testuser",
+          "sentAt": "2000-01-01T00:00:00.000Z",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "expiry": "2000-01-01T00:00:00.000Z"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_expiry",
+              "error": "Expiry must be a moment that has not yet come"
+            }
+          }
+        },
+        {
+          "name": "create",
+          "as": "testuser",
+          "sentAt": "1999-12-31T23:59:59.999Z",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "expiry": "2000-01-01T00:00:00.000Z"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "dropzone_id": "<uuid>"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "upload-first-expiry",
       "config": {
         "KEY_RELEASE_MAX_ATTEMPTS": 1,
@@ -2077,14 +2272,13 @@
             }
           },
           "response": {
-            "status": 200,
+            "status": 400,
             "headers": {
               "Content-Type": "application/json"
             },
             "json": {
-              "file_id": "<uuid>",
-              "share_link": "http://localhost/view/<uuid>",
-              "type": "file"
+              "code": "invalid_expiry",
+              "error": "Expiry must be a moment that has not yet come"
             }
           }
         }
@@ -5173,12 +5367,13 @@
             }
           },
           "response": {
-            "status": 200,
+            "status": 400,
             "headers": {
               "Content-Type": "application/json"
             },
             "json": {
-              "dropzone_id": "<uuid>"
+              "code": "invalid_expiry",
+              "error": "Expiry must be a moment that has not yet come"
             }
           }
         },
@@ -5472,18 +5667,6 @@
             },
             "json": {
               "dropzones": [
-                {
-                  "attempts_remaining": 3,
-                  "collected_at": null,
-                  "created_at": "<timestamp>",
-                  "expiry_at": "<timestamp>",
-                  "id": "<uuid>",
-                  "link_consumed_at": null,
-                  "memo": null,
-                  "released_at": null,
-                  "status": "expired",
-                  "submission": null
-                },
                 {
                   "attempts_remaining": 3,
                   "collected_at": null,
@@ -5920,6 +6103,7 @@
         {
           "name": "create",
           "as": "testuser",
+          "sentAt": "1999-12-31T23:59:59.999Z",
           "request": {
             "method": "POST",
             "path": [

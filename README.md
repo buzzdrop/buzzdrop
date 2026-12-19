@@ -81,7 +81,7 @@ buzz --version
 # Configure: ~/.buzz_token → {"token": "<api-token>", "server": "https://your-host"}
 buzz file.pdf                  # generates a 6-word passphrase
 buzz file.pdf -p mypassword
-buzz file.pdf --expiry 2025-12-31T23:59+01:00   # expiry needs an explicit zone
+buzz file.pdf --expiry 2030-12-31T23:59+01:00   # expiry needs an explicit zone
 ```
 
 The CLI is released with the server, one version for both: use the CLI of the version your server runs, and see [CHANGELOG.md](CHANGELOG.md) for what changed. Each Release also carries `buzz.sha256` and a build-provenance attestation (`gh attestation verify ~/.local/bin/buzz -R buzzdrop/buzzdrop`).
@@ -111,7 +111,7 @@ Breaking changes from pre-production releases — nothing here is migrated, by d
 - Only `BKV3` shares decrypt; links created by older releases won't open.
 - Legacy API tokens are rejected — generate replacements with `POST /api/token`.
 - Old SHA-256 password hashes in `FLASK_USER_*` no longer work — set real passwords in `.env`.
-- All timestamps are stored in UTC (#250). `expiry` must be sent as an ISO time with its zone (`2025-12-31T23:59+01:00` or `Z`) — a zoneless time gets a 400. Zoneless values written by earlier releases aren't migrated; they're read as UTC, so they can be off by the server's old offset until those drops are gone.
+- All timestamps are stored in UTC (#250). `expiry` must be sent as an ISO time with its zone (`2030-12-31T23:59+01:00` or `Z`) — a zoneless time gets a 400. Zoneless values written by earlier releases aren't migrated; they're read as UTC, so they can be off by the server's old offset until those drops are gone.
 
 ## Security notes
 

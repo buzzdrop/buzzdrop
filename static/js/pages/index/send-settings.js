@@ -1,14 +1,16 @@
 // The send settings under the composer: expiry, memo and open notifications.
 
-import { localInstant, timeZoneName } from '../../lib/format.js';
+import { expiryOf, timeZoneName } from '../../lib/format.js';
 import { required } from '../../lib/required.js';
 
 /**
  * @param {Document} root
  * @param {import('../../lib/strings.js').Strings} strings - the page strings'
  *   'composer' section (templates/_composer_strings.html)
- * @returns {{ read: () => import('../../features/share-protocol/index.js').ShareOptions }}
- *   `read` gives the options as the settings currently hold them
+ * @returns {{ read: (now: number) => import('../../features/share-protocol/index.js').ShareOptions | null }}
+ *   `read` gives the options as the settings currently hold them, or null
+ *   when the expiry can't go out (`lib/format.js` expiryOf, #573); `now` is
+ *   epoch milliseconds
  */
 export function initSendSettings(root, strings) {
     const expiry = required(root, '#shared-expiry', 'input');
@@ -28,12 +30,16 @@ export function initSendSettings(root, strings) {
     if (emailField) notify.addEventListener('change', () => { emailField.hidden = !notify.checked; });
 
     return {
-        read: () => ({
-            expiry: localInstant(expiry.value) ?? '',
-            privateNote: memo.value.trim(),
-            notifyOnOpen: notify.checked,
-            notificationEmail: /** @type {HTMLInputElement | null} */ (
-                root.getElementById('notification-email'))?.value.trim() ?? '',
-        }),
+        read: (now) => {
+            const chosen = expiryOf(expiry, now);
+            if (!chosen.ok) return null;
+            return {
+                expiry: chosen.expiry ?? '',
+                privateNote: memo.value.trim(),
+                notifyOnOpen: notify.checked,
+                notificationEmail: /** @type {HTMLInputElement | null} */ (
+                    root.getElementById('notification-email'))?.value.trim() ?? '',
+            };
+        },
     };
 }
