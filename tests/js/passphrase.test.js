@@ -315,6 +315,13 @@ const asSkinTones = (letters) => [...letters].map((letter) => {
     const index = SCATTERED.indexOf(letter);
     return HANDS[Math.floor(index / SKIN_TONES.length)] + SKIN_TONES[index % SKIN_TONES.length];
 }).join('');
+// A consonant takes a vowel sign to make a syllable, which is a letter of its
+// own: these are marks, but not accents. One sign for each letter of SCATTERED_EMOJI.
+const DEVANAGARI_KA = 'क';
+const DEVANAGARI_VOWEL_SIGNS = [...'ािीुूृॄॅॆेैॉॊोौ'];
+/** @param {string} letters - from SCATTERED @returns {string} the same, one syllable of क for each letter */
+const asSyllables = (letters) => [...letters].map((letter) => DEVANAGARI_KA
+    + DEVANAGARI_VOWEL_SIGNS[SCATTERED.indexOf(letter)]).join('');
 /** @param {string} plain @param {string} mark @returns {string} the same, every character with the mark */
 const marked = (plain, mark) => [...plain].map((character) => character + mark).join('');
 /** @param {string} plain @returns {string} every character with a combining acute */
@@ -332,6 +339,7 @@ const WRITINGS = /** @type {const} */ ([
     ['hands in skin tones', asSkinTones],
     ['accents as combining marks', accented],
     ['precomposed accents', precomposed],
+    ['syllables of one consonant', asSyllables],
 ]);
 
 test('each way of writing the test input keeps one character for each letter', () => {
@@ -378,7 +386,7 @@ test('six emoji in a row of code points are weak, not strong', () => {
     assert.equal(assessPassword(run).strength, 'weak');
 });
 
-test('an emoji, a flag or an accented letter is one distinct character, not two or none', () => {
+test('an emoji, a flag, an accented letter or a syllable is one distinct character, not two or none', () => {
     for (const [name, written] of WRITINGS) {
         assert.equal(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS - 1))).bits, REPETITIVE_MAX_BITS, name);
         assert.ok(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS))).bits > REPETITIVE_MAX_BITS, name);
@@ -394,6 +402,31 @@ test('accents stacked on a letter make no different character of it', () => {
     ])) {
         assert.equal(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS - 1))).bits, REPETITIVE_MAX_BITS, name);
         assert.ok(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS))).bits > REPETITIVE_MAX_BITS, name);
+    }
+});
+
+// Every check reads the characters the estimate counts, so an accent that
+// makes no different character hides no pattern either.
+test('an accent left on a letter hides no repetition', () => {
+    assert.equal(assessPassword(`q#mx%kw${marked('q', COMBINING_LOW_LINE)}#mx%kw`).bits, REPETITIVE_MAX_BITS);
+    assert.ok(assessPassword(`q#mx%kw${marked('q', COMBINING_LOW_LINE)}#mx%kt`).bits > REPETITIVE_MAX_BITS);
+});
+
+test('accents on the digits at the end hide no tail', () => {
+    const pool = LETTERS_AND_DIGITS + EMOJI_POOL;
+    /** @param {number} digits */
+    const withTail = (digits) => SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH) + marked(digitTail(digits), COMBINING_LOW_LINE);
+    /** @param {number} digits */
+    const bitsBeforePenalty = (digits) => (SIMPLE_PASSWORD_LENGTH + digits) * Math.log2(pool);
+    const short = MIN_TAIL_DIGITS - 1;
+    assertBitsNear(assessPassword(withTail(short)).bits, bitsBeforePenalty(short));
+    assertBitsNear(assessPassword(withTail(MIN_TAIL_DIGITS)).bits,
+        bitsBeforePenalty(MIN_TAIL_DIGITS) - DIGIT_TAIL_PENALTY_BITS);
+});
+
+test('an accent left on a letter hides no common password', () => {
+    for (const password of [`${marked('p', COMBINING_LOW_LINE)}assword`, marked('qwerty123', COMBINING_LOW_LINE)]) {
+        assert.equal(assessPassword(password).strength, 'common', password);
     }
 });
 

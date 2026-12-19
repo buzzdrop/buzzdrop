@@ -92,7 +92,9 @@ const LEET_MAP = {
 const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '0123456789'];
 
 const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-const COMBINING_MARKS = /\p{M}/gu;
+// Accents and other marks that only modify a letter. A vowel sign is a mark
+// too, but it makes another letter (क, कि, की), so it stays.
+const ACCENT_MARKS = /(?=\p{Diacritic})\p{M}/gu;
 
 /**
  * The characters of a password as the person typing it sees them (#553).
@@ -104,13 +106,14 @@ const COMBINING_MARKS = /\p{M}/gu;
  * the keyboard typed it precomposed (`é`) or as a mark (`e` + U+0301). Marks
  * left over after NFC, where a letter has no precomposed form with them, are
  * dropped: stacking accents on a letter doesn't make it a different
- * character. A cluster that is only marks keeps them.
+ * character. Only accents are: a vowel sign makes a syllable of its own. A
+ * cluster that is only accents keeps them.
  * @param {string} normalized - the password in NFC
  * @returns {string[]}
  */
 function charactersOf(normalized) {
     return Array.from(GRAPHEME_SEGMENTER.segment(normalized),
-        ({ segment }) => segment.replace(COMBINING_MARKS, '') || segment);
+        ({ segment }) => segment.replace(ACCENT_MARKS, '') || segment);
 }
 
 /**
@@ -142,16 +145,14 @@ function characterPoolSize(password) {
 /**
  * True if the password is one short token repeated to fill space —
  * "abcabcabc", "xyxyxyxy", "!!!!". Work factor is the seed, not the length.
- * It compares whole strings, so it needs no count of characters: a token of
- * emoji repeats as its UTF-16 units do.
- * @param {string} password - in NFC
+ * @param {string[]} characters - from charactersOf, so an accent left on one
+ *   copy of the token doesn't make it another token
  * @returns {boolean}
  */
-function isRepetition(password) {
-    for (let period = 1; period <= Math.floor(password.length / 2); period++) {
-        if (password.length % period !== 0) continue;
-        const unit = password.slice(0, period);
-        if (unit.repeat(password.length / period) === password) {
+function isRepetition(characters) {
+    for (let period = 1; period <= Math.floor(characters.length / 2); period++) {
+        if (characters.length % period !== 0) continue;
+        if (characters.every((character, i) => character === characters[i % period])) {
             return true;
         }
     }
@@ -242,11 +243,15 @@ export function assessPassword(typed) {
     // One form for every check, so the same password scores the same however
     // the keyboard encoded its accents (#553).
     const password = typed.normalize('NFC');
+    const characters = charactersOf(password);
+    // The password as the estimate reads it, its accents that make no
+    // different character dropped, so they hide no pattern either.
+    const read = characters.join('');
 
     // Blocklist: leet-normalized, and the same with trailing digits/punct
     // stripped BEFORE normalization ("!" would otherwise become "i"), so
     // "password1!" and "P4ssw0rd!" are still just "password".
-    const lowered = password.toLowerCase();
+    const lowered = read.toLowerCase();
     const stripped = lowered.replace(/[\d\W_]+$/g, '');
     const candidates = [normalizeLeet(lowered), normalizeLeet(stripped)];
     if (candidates.some((c) => COMMON_PASSWORDS.has(c))) {
@@ -260,13 +265,12 @@ export function assessPassword(typed) {
         return rated(wordCount * BITS_PER_WORD);
     }
 
-    const characters = charactersOf(password);
     const pool = characterPoolSize(password);
     let bits = characters.length * Math.log2(pool);
 
     // Structural penalties: patterns make the effective pool tiny no
     // matter how long the string is.
-    if (isRepetition(password) || new Set(characters).size < MIN_DISTINCT_CHARACTERS) {
+    if (isRepetition(characters) || new Set(characters).size < MIN_DISTINCT_CHARACTERS) {
         bits = Math.min(bits, REPETITIVE_MAX_BITS);
     }
     if (sequentialFraction(characters) > MAX_SEQUENTIAL_FRACTION) {
@@ -274,7 +278,7 @@ export function assessPassword(typed) {
         bits = Math.min(bits, SEQUENTIAL_MAX_BITS);
     }
     // "word + year" tail adds far less than the raw math suggests.
-    if (DIGIT_TAIL.test(password) && /[a-zA-Z]/.test(password.slice(0, -MIN_TAIL_DIGITS))) {
+    if (DIGIT_TAIL.test(read) && /[a-zA-Z]/.test(read.slice(0, -MIN_TAIL_DIGITS))) {
         bits -= DIGIT_TAIL_PENALTY_BITS;
     }
     // Composition rules buy little; a single-class password is cheap.
