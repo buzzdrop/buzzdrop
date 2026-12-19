@@ -206,3 +206,61 @@ def test_a_429_on_release_says_whether_to_wait_or_that_the_dropzone_is_locked(
     err = capsys.readouterr().err
     assert re.search(words, err)
     assert not re.search(not_words, err)
+
+
+class _BrokenBlob(_Blob):
+    """A submission whose body breaks off after its first chunk."""
+
+    def __init__(self, error):
+        super().__init__(b'x' * buzz.DOWNLOAD_CHUNK_SIZE * 2, buzz.DOWNLOAD_CHUNK_SIZE * 2)
+        self.error = error
+
+    def iter_content(self, chunk_size):
+        yield self.blob[:chunk_size]
+        raise self.error
+
+
+@pytest.mark.parametrize('error', [
+    'ChunkedEncodingError',  # the connection broke
+    'ConnectionError',       # a read timed out: requests wraps urllib3's ReadTimeoutError in it
+])
+def test_a_submission_that_breaks_off_says_it_is_lost(monkeypatch, capsys, tmp_path, error):
+    requests = pytest.importorskip('requests')
+
+    def respond(method, server, token, path, **_kwargs):
+        if path.endswith('/release'):
+            return _Answer({'ws': WS})
+        if path.endswith('/submission'):
+            return _BrokenBlob(getattr(requests.exceptions, error)('boom'))
+        return _Answer({'salt': SALT, 'status': 'active', 'submission': {'wk': WK, 'type': 'file'}})
+
+    monkeypatch.setattr(buzz, '_dropzone_request', respond)
+    monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
+    with pytest.raises(SystemExit):
+        buzz.cmd_dropzone_collect(argparse.Namespace(
+            server=None, insecure=False, dropzone_id='dz-1', password='pw', output=str(tmp_path)))
+
+    err = capsys.readouterr().err
+    assert 'boom' in err
+    assert 'submission is lost' in err
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize('error', ['ReadTimeout', 'ConnectionError'])
+def test_a_submission_whose_answer_never_comes_says_it_may_be_lost(monkeypatch, capsys, error):
+    requests = pytest.importorskip('requests')
+
+    def send(method, url, **_kwargs):
+        if url.endswith('/release'):
+            return _Answer({'ws': WS})
+        if url.endswith('/submission'):
+            raise getattr(requests.exceptions, error)('boom')
+        return _Answer({'salt': SALT, 'status': 'active', 'submission': {'wk': WK, 'type': 'file'}})
+
+    monkeypatch.setattr(requests, 'request', send)
+    monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
+    with pytest.raises(SystemExit):
+        buzz.cmd_dropzone_collect(argparse.Namespace(
+            server=None, insecure=False, dropzone_id='dz-1', password='pw', output=None))
+
+    assert 'the submission is lost' in capsys.readouterr().err

@@ -1146,6 +1146,32 @@ def _zip_path(path: str) -> bytes:
     return buf.getvalue()
 
 
+def _name_not_utf8(path: str):
+    """The first name the drop would carry that isn't valid UTF-8, or None.
+
+    Linux allows any bytes in a name; Python decodes the ones that aren't
+    UTF-8 as surrogate escapes, which the encrypted name, the multipart
+    name and the ZIP entries can't encode (#552). For a folder that is
+    its own name and the path of every file it zips.
+    """
+    top = path.rstrip('/\\')
+    names = [os.path.basename(top)]
+    if os.path.isdir(path):
+        names += [os.path.relpath(os.path.join(root, fname), top)
+                  for root, _dirs, files in os.walk(path) for fname in files]
+    for name in names:
+        try:
+            name.encode('utf-8')
+        except UnicodeEncodeError:
+            return name
+    return None
+
+
+def _shown_name(name: str) -> str:
+    """A name with its undecodable bytes as U+FFFD, safe to print."""
+    return name.encode('utf-8', 'surrogateescape').decode('utf-8', 'replace')
+
+
 def generate_passphrase(n: int = PASSPHRASE_WORDS) -> str:
     """Return n random words from the EFF list joined by hyphens.
 
@@ -1800,11 +1826,12 @@ def decrypt_dropzone_submission(blob: bytes, k: bytes
 
 def _dropzone_request(method: str, server: str, token: str, path: str,
                       json_body: dict = None, stream: bool = False,
-                      extra_headers: dict = None):
+                      extra_headers: dict = None, failure_note: str = ''):
     """
     One Bearer-authed dropzone API call. Returns the Response for the
     caller to interpret (403s and 410s carry meaning per route); exits on
-    transport errors and 401.
+    transport errors and 401. failure_note follows the transport error,
+    for a call the server may have acted on before the answer was lost.
     """
     requests = _requests()
     try:
@@ -1821,10 +1848,12 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
             stream=stream,
         )
     except requests.ConnectionError:
-        print(f"Error: could not connect to {server}", file=sys.stderr)
+        print(f"Error: could not connect to {server}{failure_note}",
+              file=sys.stderr)
         sys.exit(1)
     except requests.RequestException as exc:
-        print(f"Error: {method} {path} failed: {exc}", file=sys.stderr)
+        print(f"Error: {method} {path} failed: {exc}{failure_note}",
+              file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 401:
         print(
@@ -2063,7 +2092,9 @@ def cmd_dropzone_collect(args) -> None:
                            _HKDF_INFO_DZ_COLLECT_TICKET).hex()
     resp = _dropzone_request(
         'GET', server, token, f'/dropzones/{dropzone_id}/submission',
-        stream=True, extra_headers={'X-Collect-Ticket': collect_ticket})
+        stream=True, extra_headers={'X-Collect-Ticket': collect_ticket},
+        failure_note=". If the server got the request, the submission is "
+                     "lost: it can be collected only once.")
     if resp.status_code == 403:
         print("Error: dropzone is not released.", file=sys.stderr)
         sys.exit(1)
@@ -2079,11 +2110,22 @@ def cmd_dropzone_collect(args) -> None:
     done = 0
     if total:
         _render_progress(0, total, "Downloading")
-    for chunk in resp.iter_content(chunk_size=DOWNLOAD_CHUNK_SIZE):
-        chunks.append(chunk)
-        done += len(chunk)
+    requests = _requests()
+    try:
+        for chunk in resp.iter_content(chunk_size=DOWNLOAD_CHUNK_SIZE):
+            chunks.append(chunk)
+            done += len(chunk)
+            if total:
+                _render_progress(done, total, "Downloading")
+    except requests.RequestException as exc:
+        # A timeout or a broken connection mid-stream (#552). The claim
+        # was spent when the stream began, so nothing can retry it.
         if total:
-            _render_progress(done, total, "Downloading")
+            print()
+        print(f"Error: collecting broke off ({exc}). A submission can be "
+              "collected only once, so the submission is lost.",
+              file=sys.stderr)
+        sys.exit(1)
     if total:
         print()
     blob = b''.join(chunks)
@@ -2285,6 +2327,17 @@ def main():
 
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
+
+    # Before anything else: the server must not spend a key share on a
+    # drop whose name can't be encrypted.
+    bad_name = _name_not_utf8(args.file)
+    if bad_name is not None:
+        print(
+            f"Error: the name {_shown_name(bad_name)} is not valid UTF-8 — "
+            "rename it and try again.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     if not os.path.exists(args.file):
         print(f"Error: file or directory not found: {args.file}", file=sys.stderr)
