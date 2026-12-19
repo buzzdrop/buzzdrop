@@ -84,7 +84,21 @@ def test_a_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_pat
 
     err = _run_main(monkeypatch, capsys, path)
 
-    assert 'not valid UTF-8' in err
+    assert 'the name caf\ufffd is not valid UTF-8' in err  # the folder to rename, not its .zip
+
+
+@pytest.mark.parametrize('path, sent_as', [
+    ('.', 'photos.zip'),
+    ('./', 'photos.zip'),
+    ('..', 'album.zip'),
+    ('../photos/', 'photos.zip'),
+])
+def test_a_zipped_folder_is_sent_under_its_own_name(monkeypatch, tmp_path, path, sent_as):
+    folder = tmp_path / 'album' / 'photos'
+    folder.mkdir(parents=True)
+    monkeypatch.chdir(folder)
+
+    assert buzz._zip_name(path) == sent_as
 
 
 def test_the_current_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):
@@ -99,7 +113,7 @@ def test_the_current_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsy
 
     err = _run_main(monkeypatch, capsys, '.')
 
-    assert 'caf\ufffd/a.jpg' in err
+    assert 'the name caf\ufffd is not valid UTF-8' in err
 
 
 def test_a_file_inside_a_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):

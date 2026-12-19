@@ -1145,9 +1145,14 @@ def _zip_entries(path: str) -> list:
             for full in (os.path.join(root, fname) for fname in files)]
 
 
+def _own_name(path: str) -> str:
+    """A file's or folder's name as it is on disk: `.` is the current folder's."""
+    return os.path.basename(os.path.abspath(path))
+
+
 def _zip_name(path: str) -> str:
     """The name a zipped file or folder is sent under."""
-    return os.path.basename(path.rstrip('/\\')) + '.zip'
+    return _own_name(path) + '.zip'
 
 
 def _zip_path(path: str) -> bytes:
@@ -1165,10 +1170,11 @@ def _name_not_utf8(path: str, zipped: bool):
     Linux allows any bytes in a name; Python decodes the ones that aren't
     UTF-8 as surrogate escapes, which the encrypted name, the multipart
     name and the ZIP entries can't encode (#552). A zipped drop carries
-    its own name and the name of every entry.
+    its own name and the name of every entry. The names are the ones on
+    disk, so the error names what to rename (_zip_name only adds '.zip').
     """
     if zipped:
-        names = [_zip_name(path)] + [name for _full, name in _zip_entries(path)]
+        names = [_own_name(path)] + [name for _full, name in _zip_entries(path)]
     else:
         names = [os.path.basename(path)]
     for name in names:
