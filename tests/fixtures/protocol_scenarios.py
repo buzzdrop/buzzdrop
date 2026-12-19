@@ -37,6 +37,7 @@ The server never checks crypto, so verifiers and receipt hashes are fixed
 import base64
 import hashlib
 
+from app import _ENVELOPE_PREFIX_LENGTH
 from fixture_env import CSRF_TOKEN
 
 V = '11' * 32
@@ -307,10 +308,13 @@ SCENARIOS = [
         'steps': [begin(),
                   {**upload_file('plain-file'),
                    'files': {'file': {'filename': 'drop.pdf', 'content': 'plain text'}}},
-                  {**upload_file('salt-short-by-a-byte'),
-                   'files': {'file': {'filename': 'drop.pdf', 'content': FILE_CONTENT[:19]}}},
+                  {**upload_file('salt-short-by-a-byte'), 'files': {'file': {
+                      'filename': 'drop.pdf',
+                      'content': FILE_CONTENT[:_ENVELOPE_PREFIX_LENGTH - 1]}}},
                   upload_note('plain-note', note_text=base64.b64encode(b'plain text').decode()),
-                  upload_file()],
+                  {**upload_file('just-the-salt'), 'files': {'file': {
+                      'filename': 'drop.pdf',
+                      'content': FILE_CONTENT[:_ENVELOPE_PREFIX_LENGTH]}}}],
     },
     {
         # The page's XHR is answered JSON even with no file (#577).

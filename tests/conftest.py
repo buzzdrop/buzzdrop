@@ -426,10 +426,13 @@ def multipart_request(data):
 
 
 def envelope(ciphertext=b'\x33' * 32):
-    """A BKV3 envelope as the clients write one: magic, salt(16), iv(12),
-    then ``ciphertext``. /upload stores nothing else (#577), and never
-    decrypts it, so any bytes do for the ciphertext."""
-    return b'BKV3' + b'\x11' * 16 + b'\x22' * 12 + ciphertext
+    """A BKV3 envelope as the clients write one: magic, salt, iv, then
+    ``ciphertext``. /upload stores nothing else (#577). The server reads
+    only the magic and the salt and never decrypts, so the IV and the
+    ciphertext are example bytes."""
+    from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH
+    salt = b'\x11' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC))
+    return _ENVELOPE_MAGIC + salt + b'\x22' * 12 + ciphertext
 
 
 ENVELOPE = envelope()

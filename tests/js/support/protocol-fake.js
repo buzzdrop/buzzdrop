@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
+import { isEnvelope } from './envelope.js';
 import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
 
 /**
@@ -157,17 +158,6 @@ const PROGRESS_STEPS = [0.5, 1];
  */
 function isStrictBase64(text) {
     return text.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(text);
-}
-
-// app.py's _envelope_salt: a BKV3 envelope is its magic and a whole
-// 16-byte salt at least. /upload refuses anything else (#577).
-const ENVELOPE_MAGIC = new TextEncoder().encode('BKV3');
-const ENVELOPE_PREFIX_LENGTH = 20;
-
-/** @param {Bytes} blob */
-function isEnvelope(blob) {
-    return blob.length >= ENVELOPE_PREFIX_LENGTH
-        && ENVELOPE_MAGIC.every((b, i) => blob[i] === b);
 }
 
 // The fixed bodies several share routes refuse with (app.py, #577).

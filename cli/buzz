@@ -2089,8 +2089,9 @@ def cmd_dropzone_collect(args) -> None:
               file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 429:
-        # The rate limit answers 429 too, but only it carries a code; a
-        # bare 429 is this zone's own wrong-password lockout.
+        # The rate limit answers 429 `rate_limited`, which passes in a
+        # minute; any other 429 (`locked`, #577) is this zone's own
+        # wrong-password lockout.
         if _error_body(resp).get('code') == _RATE_LIMITED_CODE:
             print("Error: too many tries in a short time — wait a minute "
                   "and try again.", file=sys.stderr)

@@ -1943,7 +1943,7 @@
           }
         },
         {
-          "name": "upload",
+          "name": "just-the-salt",
           "as": "testuser",
           "request": {
             "method": "POST",
@@ -1964,7 +1964,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertex"
               }
             }
           },

@@ -193,7 +193,8 @@ def test_upload_too_large(client, app, key_share, restore_config):
 
 def long_note_text(length):
     """A note's base64 field ``length`` characters long: an envelope
-    whose ciphertext runs on as zero bytes."""
+    whose ciphertext runs on as zero bytes. The head is a whole number of
+    base64 groups, so the 'A's after it decode cleanly."""
     head = base64.b64encode(envelope(b'\x33' * 31)).decode()
     assert len(head) % 4 == 0 and length % 4 == 0
     return head + 'A' * (length - len(head))
@@ -559,8 +560,8 @@ SHORTEST_ENVELOPE = app_module._ENVELOPE_MAGIC + b'\0' * (
 @pytest.mark.parametrize('content', [
     b'',
     b'plain text, not an envelope',
-    b'BKD1' + SHORTEST_ENVELOPE[4:],          # a dropzone submission's magic
-    b'bkv3' + SHORTEST_ENVELOPE[4:],          # the magic in the wrong case
+    b'BKD1' + SHORTEST_ENVELOPE[len(app_module._ENVELOPE_MAGIC):],  # a submission's magic
+    b'bkv3' + SHORTEST_ENVELOPE[len(app_module._ENVELOPE_MAGIC):],  # the magic in lower case
     SHORTEST_ENVELOPE[:-1],                   # one byte short of a salt
 ])
 @pytest.mark.parametrize('upload_type', ['file', 'text'])
