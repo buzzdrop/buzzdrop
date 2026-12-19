@@ -13,7 +13,7 @@ from datetime import timedelta
 import pytest
 from flask import url_for
 
-from app import _KEY_MATERIAL_HEX_LENGTH
+from app import _KEY_MATERIAL_HEX_LENGTH, SHARE_PROTOCOL_VERSION
 from conftest import TICK, import_buzz
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
@@ -742,7 +742,8 @@ def test_begin_sweeps_pending_shares_past_their_time(app, client, files_store, c
 
     def begin():
         return client.post(
-            url_for('upload_begin'), headers={'X-CSRF-Token': 'test-csrf-token'}).get_json()['file_id']
+            url_for('upload_begin'), data={'protocol': SHARE_PROTOCOL_VERSION},
+            headers={'X-CSRF-Token': 'test-csrf-token'}).get_json()['file_id']
 
     pending = begin()
 

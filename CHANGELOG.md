@@ -8,6 +8,7 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 ### Breaking changes
 
+- **Uploads must declare the share-protocol version** (#346). `POST /upload/begin` and `POST /upload` now answer 400 `protocol_mismatch` when the `protocol` form field is missing or names a version the server doesn't speak — today `BKV3`. The refusal's body names the version spoken. The browser and `buzz` declare it themselves; a hand-rolled API client or a `buzz` binary from before this version must send `protocol=BKV3` (a current `buzz` tells you to download the latest release).
 - **A new API token lasts at most 365 days** (#526). `POST /api/token` answers 400 `invalid_expiry_days` when `expires_in_days` is higher. If a script asks for more, lower it to 365 or less and create a new token before the old one expires. Existing tokens keep their expiry, and the default stays 30 days.
 - **A setting in seconds can be at most one year, and `SMTP_PORT` at most 65535** (#550). `PERMANENT_SESSION_LIFETIME`, `SMTP_TIMEOUT_SECONDS`, `KEY_SHARE_PENDING_TTL_SECONDS`, `KEY_RELEASE_DOWNLOAD_TTL_SECONDS`, `DROPZONE_COLLECT_TTL_SECONDS` and `EXPIRY_SWEEP_INTERVAL_SECONDS` above 31536000, or `KEY_SHARE_PENDING_TTL_SECONDS` below 1, now stop the app at startup with a message naming the setting. Until now a huge value stopped the startup sweep with an `OverflowError`, a port above 65535 failed the first email, and a negative pending TTL swept away the shares of drops still being sent. If the app no longer starts, set the named value within range.
 

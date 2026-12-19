@@ -5,7 +5,7 @@ import pytest
 from flask import url_for
 from flask_limiter.util import get_qualified_name
 
-from app import limiter
+from app import SHARE_PROTOCOL_VERSION, limiter
 from config import ProductionConfig
 
 
@@ -193,6 +193,9 @@ def test_upload_rate_limit_covers_every_route_that_starts_one(client, app, monke
     monkeypatch.setitem(app.config, 'UPLOAD_RATE_LIMIT', '2 per minute')
 
     def post():
+        if endpoint == 'upload_begin':
+            return client.post(url_for(endpoint), data={'protocol': SHARE_PROTOCOL_VERSION},
+                               headers={'X-CSRF-Token': 'test-csrf-token'}).status_code
         return client.post(url_for(endpoint), json={},
                            headers={'X-CSRF-Token': 'test-csrf-token'}).status_code
 

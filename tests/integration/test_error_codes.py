@@ -168,7 +168,7 @@ def upload_body(file_id):
     return multipart_request({
         'file': (io.BytesIO(b'x'), 'a.txt'), 'file_id': file_id,
         'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
-        'csrf_token': CSRF_TOKEN})
+        'protocol': app_module.SHARE_PROTOCOL_VERSION, 'csrf_token': CSRF_TOKEN})
 
 
 def test_upload_as_large_as_the_limit(client, app, key_share, restore_config):
@@ -193,7 +193,7 @@ def note_upload_body(file_id):
     return multipart_request({
         'note_text': 'A' * OVER_FLASKS_FIELD_LIMIT, 'type': 'text', 'file_id': file_id,
         'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
-        'csrf_token': CSRF_TOKEN})
+        'protocol': app_module.SHARE_PROTOCOL_VERSION, 'csrf_token': CSRF_TOKEN})
 
 
 def test_upload_of_a_note_as_large_as_the_limit(client, app, key_share, restore_config):
