@@ -167,6 +167,26 @@ def test_upload_that_fails_to_store(client, key_release_upload, monkeypatch):
     assert_refused(response, 500, 'upload_failed', 'Upload failed')
 
 
+def test_upload_whose_file_cannot_be_read(client, files_store, key_release_upload, monkeypatch):
+    """A read fault is not a verdict on the content: it is refused as
+    unreadable, not as "Not a BKV3 envelope", and nothing is bound."""
+    import werkzeug.formparser
+    from werkzeug.datastructures import FileStorage
+
+    class UnreadableStream(io.BytesIO):
+        def read(self, *_args):
+            raise OSError('connection reset')
+
+    class UnreadableUpload(FileStorage):
+        def __init__(self, _stream, *args, **kwargs):
+            super().__init__(UnreadableStream(), *args, **kwargs)
+    monkeypatch.setattr(werkzeug.formparser, 'FileStorage', UnreadableUpload)
+    login(client)
+    file_id, _h, _r, response = key_release_upload()
+    assert_refused(response, 400, 'invalid_upload', 'Could not read the file')
+    assert files_store.get_key_share(file_id)['v'] is None
+
+
 def upload_body(file_id):
     return multipart_request({
         'file': (io.BytesIO(ENVELOPE), 'a.txt'), 'file_id': file_id,
@@ -633,7 +653,7 @@ LOCKED = {'error': 'Too many attempts', 'code': 'locked'}
     ({'status': 'denied', 'attempts_remaining': 2}, 403,
      {'error': 'Incorrect password', 'code': 'incorrect_password', 'attempts_remaining': 2}),
     ({'status': 'locked'}, 429, LOCKED),
-    ({'status': 'released'}, 410, {'error': 'Key already released', 'code': 'released'}),
+    ({'status': 'released'}, 410, {'error': 'Already released', 'code': 'released'}),
     ({'status': 'missing_file'}, 404, NOT_FOUND),
     ({'status': 'missing_share'}, 404, NOT_FOUND),
     ({'status': 'pending'}, 404, NOT_FOUND),
@@ -702,7 +722,7 @@ def test_report_for_no_drop(client):
     response = client.post(url_for('report_decryption', file_id='any'),
                            json={'success': True, 'receipt': 'ab' * 32})
     assert response.status_code == 404
-    assert response.get_json() == {'error': 'File not found', 'code': 'not_found'}
+    assert response.get_json() == {'error': 'Not found', 'code': 'not_found'}
 
 
 @pytest.mark.parametrize('body', [None, {'success': 'yes', 'receipt': 'ab' * 32},

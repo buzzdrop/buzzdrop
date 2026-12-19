@@ -425,6 +425,10 @@ def multipart_request(data):
         builder.close()
 
 
+# AES-GCM's 96-bit IV, as lib/crypto.js writes it. The server never reads it.
+ENVELOPE_IV_LENGTH = 12
+
+
 def envelope(ciphertext=b'\x33' * 32):
     """A BKV3 envelope as the clients write one: magic, salt, iv, then
     ``ciphertext``. /upload stores nothing else (#577). The server reads
@@ -432,7 +436,7 @@ def envelope(ciphertext=b'\x33' * 32):
     ciphertext are example bytes."""
     from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH
     salt = b'\x11' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC))
-    return _ENVELOPE_MAGIC + salt + b'\x22' * 12 + ciphertext
+    return _ENVELOPE_MAGIC + salt + b'\x22' * ENVELOPE_IV_LENGTH + ciphertext
 
 
 ENVELOPE = envelope()

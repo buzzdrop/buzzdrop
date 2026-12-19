@@ -52,8 +52,6 @@ function unpack(bytes) {
 }
 
 const BKD1 = new TextEncoder().encode('BKD1');
-// A drop's blob is a BKV3 envelope, magic and salt first, as the server
-// requires of every upload (#577); the stub's body follows the salt.
 
 /**
  * What the dropzone pages and their drivers use of lib/dropzone-crypto.js.
@@ -158,6 +156,7 @@ export function makeStubCrypto({ unsupportedFormat = false, corrupted = false } 
     }
     return {
         async seal(data, password, h, name = '') {
+            // A BKV3 envelope, as the server requires of every upload (#577).
             return { blob: envelope(pack(data, name)), verifier: await sha256(password), receipt: RECEIPT };
         },
         async receiptHash(receipt) {

@@ -165,6 +165,7 @@ const FORBIDDEN = { error: 'Forbidden', code: 'forbidden' };
 const NOT_FOUND = { error: 'Not found', code: 'not_found' };
 const INVALID_REQUEST = { error: 'Invalid request', code: 'invalid_request' };
 const INVALID_RECEIPT = { error: 'Invalid receipt', code: 'invalid_receipt' };
+const RELEASED = { error: 'Already released', code: 'released' };
 const LOCKED = { error: 'Too many attempts', code: 'locked' };
 
 /**
@@ -779,7 +780,7 @@ export function makeProtocolFake(opts = {}) {
             return json(404, NOT_FOUND);
         }
         if (key && key.releasedAt !== null) {
-            return json(410, { error: 'Key already released', code: 'released' });
+            return json(410, RELEASED);
         }
         if (!key || key.v === null) {
             return json(404, NOT_FOUND);
@@ -818,7 +819,7 @@ export function makeProtocolFake(opts = {}) {
     async function reportDecryption(fileId, headers, body) {
         const file = state.files.get(fileId);
         if (!file) {
-            return json(404, { error: 'File not found', code: 'not_found' });
+            return json(404, NOT_FOUND);
         }
         const report = jsonObject(headers, body);
         if (!report) {
@@ -1164,7 +1165,7 @@ export function makeProtocolFake(opts = {}) {
         // attempt_dropzone_release, in the store's check order.
         const sub = state.submissions.get(dropzoneId);
         if (zone.releasedAt !== null) {
-            return json(410, { error: 'Already released', code: 'released' });
+            return json(410, RELEASED);
         }
         if (dropzoneExpired(zone) && !sub) {
             wipeDropzoneSecrets(zone, true);

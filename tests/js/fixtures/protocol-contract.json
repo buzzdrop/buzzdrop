@@ -220,7 +220,7 @@
             },
             "json": {
               "code": "released",
-              "error": "Key already released"
+              "error": "Already released"
             }
           }
         }
@@ -3557,7 +3557,7 @@
             },
             "json": {
               "code": "not_found",
-              "error": "File not found"
+              "error": "Not found"
             }
           }
         },

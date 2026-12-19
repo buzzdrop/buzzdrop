@@ -902,6 +902,7 @@ _FORBIDDEN = {'error': 'Forbidden', 'code': 'forbidden'}
 _NOT_FOUND = {'error': 'Not found', 'code': 'not_found'}
 _INVALID_REQUEST = {'error': 'Invalid request', 'code': 'invalid_request'}
 _INVALID_RECEIPT = {'error': 'Invalid receipt', 'code': 'invalid_receipt'}
+_RELEASED = {'error': 'Already released', 'code': 'released'}
 # The attempt that locks a share or a dropzone. Unlike the rate limit's 429
 # (`rate_limited`), waiting won't lift it.
 _LOCKED = {'error': 'Too many attempts', 'code': 'locked'}
@@ -1653,7 +1654,7 @@ def upload_file():
             head = file.stream.read(_ENVELOPE_PREFIX_LENGTH)
             file.stream.seek(0)
         except Exception:
-            head = b''
+            return _fail('Could not read the file', 'invalid_upload')
         salt_hex = _envelope_salt(head)
         if salt_hex is None:
             return _fail(_NOT_AN_ENVELOPE, 'invalid_upload')
@@ -1961,7 +1962,7 @@ def release_key(file_id):
             file_id, client_ip)
         return _LOCKED, 429
     if status == 'released':
-        return {'error': 'Key already released', 'code': 'released'}, 410
+        return _RELEASED, 410
     if status == 'expired':
         # Share row is already gone; finish the cleanup by dropping the
         # stored blob too.
@@ -2001,7 +2002,7 @@ def report_decryption(file_id):
     """
     file_info = file_repo.get_by_id(file_id)
     if not file_info:
-        return {'error': 'File not found', 'code': 'not_found'}, 404
+        return _NOT_FOUND, 404
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -2470,7 +2471,7 @@ def release_dropzone(dropzone_id):
     if status == 'locked':
         return _LOCKED, 429
     if status == 'released':
-        return {'error': 'Already released', 'code': 'released'}, 410
+        return _RELEASED, 410
     if status == 'no_submission':
         return {'error': 'No submission yet', 'code': 'no_submission'}, 409
     if status == 'expired':
