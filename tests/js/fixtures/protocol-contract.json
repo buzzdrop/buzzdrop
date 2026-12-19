@@ -1662,7 +1662,7 @@
               "X-CSRF-Token": "fixture-csrf-token"
             },
             "form": {
-              "protocol": "BKV4"
+              "protocol": "BKV3x"
             }
           },
           "response": {
@@ -1749,7 +1749,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
-              "protocol": "BKV4"
+              "protocol": "BKV3x"
             },
             "files": {
               "file": {

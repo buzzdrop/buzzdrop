@@ -4,6 +4,7 @@ import os
 import sys
 from datetime import timedelta
 import pytest
+from app import SHARE_PROTOCOL_VERSION
 
 from conftest import MAX_SQLITE_INTEGER
 from tokens import MAX_TOKEN_EXPIRY_DAYS, TOKEN_LABEL_MAX_LENGTH
@@ -345,7 +346,7 @@ def test_upload_with_valid_token(app, client, db_instance, key_share):
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
-            'protocol': 'BKV3',
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         headers={
@@ -409,7 +410,7 @@ def test_upload_with_session_still_works(user_client, db_instance, key_share):
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
-            'protocol': 'BKV3',
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         headers={'X-Requested-With': 'XMLHttpRequest',
@@ -453,7 +454,7 @@ def test_upload_token_sets_uploaded_by(app, client, db_instance, key_share):
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
-            'protocol': 'BKV3',
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         headers={
