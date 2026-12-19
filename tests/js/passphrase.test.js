@@ -282,6 +282,70 @@ test('a letter outside ASCII widens the pool, however few there are', () => {
         SIMPLE_PASSWORD_LENGTH * Math.log2(LOWERCASE_POOL_SIZE + SYMBOL_POOL_SIZE + NON_ASCII_POOL_SIZE));
 });
 
+// An emoji is two UTF-16 units and an accent written as a combining mark is
+// a second code point, yet each is one character to the person typing it,
+// and the estimate counts it once (#553).
+// Emoji outside the BMP, no two of them neighbouring code points.
+const SCATTERED_EMOJI = [...'🔑🌲🎈🐝🚀🍋🌵🎲🦊🍄🧩🐙🌙🍉🎻'];
+const COMBINING_ACUTE = '\u0301';
+/** @param {string} letters - from SCATTERED @returns {string} the same, one emoji for each letter */
+const asEmoji = (letters) => [...letters].map((letter) => SCATTERED_EMOJI[SCATTERED.indexOf(letter)]).join('');
+/** @param {string} plain @returns {string} the same, every character with a combining accent */
+const accented = (plain) => [...plain].map((character) => character + COMBINING_ACUTE).join('');
+// Emoji and combining marks are symbols outside ASCII.
+const EMOJI_POOL = SYMBOL_POOL_SIZE + NON_ASCII_POOL_SIZE;
+const ACCENTED_LETTER_POOL = LOWERCASE_POOL_SIZE + EMOJI_POOL;
+
+test('emoji and accented letters count one character each toward the strength limits', () => {
+    for (const [name, pool, ofLength] of /** @type {const} */ ([
+        ['emoji', EMOJI_POOL, (/** @type {number} */ length) => asEmoji(SCATTERED.slice(0, length))],
+        ['accented letters', ACCENTED_LETTER_POOL,
+            (/** @type {number} */ length) => accented(SCATTERED.slice(0, length))],
+    ])) {
+        const fewestFair = Math.ceil(MIN_ENTROPY_BITS / Math.log2(pool));
+        const fewestStrong = Math.ceil(STRONG_ENTROPY_BITS / Math.log2(pool));
+        for (const [length, strength] of /** @type {const} */ ([
+            [fewestFair - 1, 'weak'], [fewestFair, 'fair'], [fewestStrong - 1, 'fair'], [fewestStrong, 'strong'],
+        ])) {
+            const result = assessPassword(ofLength(length));
+            assertBitsNear(result.bits, length * Math.log2(pool), `${length} ${name}`);
+            assert.equal(result.strength, strength, `${length} ${name}`);
+        }
+    }
+});
+
+test('six emoji in a row of code points are weak, not strong', () => {
+    const run = String.fromCodePoint(...[0, 1, 2, 3, 4, 5].map((step) => 0x1F600 + step));
+    assert.equal(assessPassword(run).strength, 'weak');
+});
+
+test('an emoji or an accented letter is one distinct character, not two', () => {
+    /** @param {number} distinct */
+    const usingOnly = (distinct) => SCATTERED.slice(0, distinct) + 'qmxqqmxxmqxmmq'.slice(distinct);
+    for (const [name, written] of /** @type {const} */ ([['emoji', asEmoji], ['accented letters', accented]])) {
+        assert.equal(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS - 1))).bits, REPETITIVE_MAX_BITS, name);
+        assert.ok(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS))).bits > REPETITIVE_MAX_BITS, name);
+    }
+});
+
+test('emoji and accented letters walk a sequence by their code points', () => {
+    const steps = 15;
+    const mostAllowed = Math.floor(MAX_SEQUENTIAL_FRACTION * steps);
+    /** @param {number} sequential - how many of its steps are */
+    const emojiWithSequentialSteps = (sequential) => String.fromCodePoint(
+        ...Array.from({ length: sequential + 1 }, (_, step) => 0x1F600 + step),
+    ) + SCATTERED_EMOJI.slice(0, steps - sequential).join('');
+    /** @param {number} sequential - how many of its steps are */
+    const accentedWithSequentialSteps = (sequential) => accented('abcdefghijklmnop'.slice(0, sequential + 1)
+        + '#q%m&x*t!w(r)k-v'.slice(0, steps - sequential));
+    for (const [name, withSequentialSteps] of /** @type {const} */ ([
+        ['emoji', emojiWithSequentialSteps], ['accented letters', accentedWithSequentialSteps],
+    ])) {
+        assert.ok(assessPassword(withSequentialSteps(mostAllowed)).bits > SEQUENTIAL_MAX_BITS, name);
+        assert.equal(assessPassword(withSequentialSteps(mostAllowed + 1)).bits, SEQUENTIAL_MAX_BITS, name);
+    }
+});
+
 test('a draw past the last whole run of the wordlist is thrown away', (t) => {
     const limit = 2 ** 32 - (2 ** 32 % 7776);
     const draws = [limit, limit - 1];

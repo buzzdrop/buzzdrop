@@ -91,6 +91,20 @@ const LEET_MAP = {
 
 const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '0123456789'];
 
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * The characters of a password as the person typing it sees them: an emoji
+ * (two UTF-16 units) or a letter with a combining accent (two code points)
+ * is one character, so it counts once toward the length, the distinct
+ * characters and the sequences (#553).
+ * @param {string} password
+ * @returns {string[]}
+ */
+function charactersOf(password) {
+    return Array.from(GRAPHEMES.segment(password), ({ segment }) => segment);
+}
+
 /**
  * @param {string} password
  * @returns {string}
@@ -136,31 +150,33 @@ function isRepetition(password) {
 
 /**
  * Fraction of adjacent character pairs that walk a keyboard row or the
- * alphabet/digits by ±1. "qwerty", "abcd", "13579" score high.
- * @param {string} password
+ * alphabet/digits by ±1. "qwerty", "abcd", "13579" score high. A character
+ * steps by its first code point, so "😀😁😂" and "áb́ć" are walks too.
+ * @param {string[]} characters - from charactersOf
  * @returns {number}
  */
-function sequentialFraction(password) {
-    if (password.length < 2) return 0;
-    const lower = password.toLowerCase();
+function sequentialFraction(characters) {
+    if (characters.length < 2) return 0;
+    // A character's first code point: a string from the segmenter is never empty.
+    const codes = characters.map((character) => /** @type {number} */ (character.toLowerCase().codePointAt(0)));
     let sequential = 0;
-    for (let i = 1; i < lower.length; i++) {
-        const a = lower[i - 1];
-        const b = lower[i];
-        if (Math.abs(a.charCodeAt(0) - b.charCodeAt(0)) === 1) {
+    for (let i = 1; i < codes.length; i++) {
+        const a = codes[i - 1];
+        const b = codes[i];
+        if (Math.abs(a - b) === 1) {
             sequential++;
             continue;
         }
         for (const row of KEYBOARD_ROWS) {
-            const ai = row.indexOf(a);
-            const bi = row.indexOf(b);
+            const ai = row.indexOf(String.fromCodePoint(a));
+            const bi = row.indexOf(String.fromCodePoint(b));
             if (ai !== -1 && bi !== -1 && Math.abs(ai - bi) === 1) {
                 sequential++;
                 break;
             }
         }
     }
-    return sequential / (lower.length - 1);
+    return sequential / (codes.length - 1);
 }
 
 /**
@@ -230,15 +246,16 @@ export function assessPassword(password) {
         return rated(wordCount * BITS_PER_WORD);
     }
 
+    const characters = charactersOf(password);
     const pool = characterPoolSize(password);
-    let bits = password.length * Math.log2(pool);
+    let bits = characters.length * Math.log2(pool);
 
     // Structural penalties: patterns make the effective pool tiny no
     // matter how long the string is.
-    if (isRepetition(password) || new Set(password).size < MIN_DISTINCT_CHARACTERS) {
+    if (isRepetition(password) || new Set(characters).size < MIN_DISTINCT_CHARACTERS) {
         bits = Math.min(bits, REPETITIVE_MAX_BITS);
     }
-    if (sequentialFraction(password) > MAX_SEQUENTIAL_FRACTION) {
+    if (sequentialFraction(characters) > MAX_SEQUENTIAL_FRACTION) {
         // "abcd...z" and friends: entropy is really just (start, length).
         bits = Math.min(bits, SEQUENTIAL_MAX_BITS);
     }
@@ -247,8 +264,8 @@ export function assessPassword(password) {
         bits -= DIGIT_TAIL_PENALTY_BITS;
     }
     // Composition rules buy little; a single-class password is cheap.
-    if (password.length < SIMPLE_PASSWORD_LENGTH && pool <= SIMPLE_POOL_MAX_SIZE) {
-        bits = Math.min(bits, password.length * Math.log2(pool) * SIMPLE_PASSWORD_CREDIT);
+    if (characters.length < SIMPLE_PASSWORD_LENGTH && pool <= SIMPLE_POOL_MAX_SIZE) {
+        bits = Math.min(bits, characters.length * Math.log2(pool) * SIMPLE_PASSWORD_CREDIT);
     }
     return rated(Math.max(0, bits));
 }
