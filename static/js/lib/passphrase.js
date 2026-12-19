@@ -96,13 +96,17 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 /**
  * The characters of a password as the person typing it sees them: an emoji
  * (two UTF-16 units) or a letter with a combining accent (two code points)
- * is one character, so it counts once toward the length, the distinct
- * characters and the sequences (#553).
+ * is one character, so it counts once toward the length, the different
+ * characters and the sequences (#553). Each is read as its first code point,
+ * the letter its accents sit on: stacking marks on one letter neither makes
+ * it a different character nor breaks a sequence.
  * @param {string} password
  * @returns {string[]}
  */
 function charactersOf(password) {
-    return Array.from(GRAPHEMES.segment(password), ({ segment }) => segment);
+    // A segment is never empty, so it always has a first code point.
+    return Array.from(GRAPHEMES.segment(password),
+        ({ segment }) => String.fromCodePoint(/** @type {number} */ (segment.codePointAt(0))));
 }
 
 /**
@@ -150,33 +154,32 @@ function isRepetition(password) {
 
 /**
  * Fraction of adjacent character pairs that walk a keyboard row or the
- * alphabet/digits by ±1. "qwerty", "abcd", "13579" score high. A character
- * steps by its first code point, so "😀😁😂" and "áb́ć" are walks too.
+ * alphabet/digits by ±1. "qwerty", "abcd", "13579" score high, and so do
+ * "😀😁😂" and "áb́ć".
  * @param {string[]} characters - from charactersOf
  * @returns {number}
  */
 function sequentialFraction(characters) {
     if (characters.length < 2) return 0;
-    // A character's first code point: a string from the segmenter is never empty.
-    const codes = characters.map((character) => /** @type {number} */ (character.toLowerCase().codePointAt(0)));
+    const lower = characters.map((character) => character.toLowerCase());
     let sequential = 0;
-    for (let i = 1; i < codes.length; i++) {
-        const a = codes[i - 1];
-        const b = codes[i];
-        if (Math.abs(a - b) === 1) {
+    for (let i = 1; i < lower.length; i++) {
+        const a = lower[i - 1];
+        const b = lower[i];
+        if (Math.abs(/** @type {number} */ (a.codePointAt(0)) - /** @type {number} */ (b.codePointAt(0))) === 1) {
             sequential++;
             continue;
         }
         for (const row of KEYBOARD_ROWS) {
-            const ai = row.indexOf(String.fromCodePoint(a));
-            const bi = row.indexOf(String.fromCodePoint(b));
+            const ai = row.indexOf(a);
+            const bi = row.indexOf(b);
             if (ai !== -1 && bi !== -1 && Math.abs(ai - bi) === 1) {
                 sequential++;
                 break;
             }
         }
     }
-    return sequential / (codes.length - 1);
+    return sequential / (lower.length - 1);
 }
 
 /**

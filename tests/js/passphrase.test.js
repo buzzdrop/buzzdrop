@@ -299,6 +299,9 @@ const ACCENTED_LETTER_POOL = LOWERCASE_POOL_SIZE + EMOJI_POOL;
 test('emoji and accented letters count one character each toward the strength limits', () => {
     for (const [name, pool, ofLength] of /** @type {const} */ ([
         ['emoji', EMOJI_POOL, (/** @type {number} */ length) => asEmoji(SCATTERED.slice(0, length))],
+        // An emoji, a zero-width joiner and another emoji draw as one.
+        ['emoji joined by ZWJ', EMOJI_POOL, (/** @type {number} */ length) => SCATTERED_EMOJI.slice(0, length)
+            .map((emoji) => `${emoji}\u200D🔥`).join('')],
         ['accented letters', ACCENTED_LETTER_POOL,
             (/** @type {number} */ length) => accented(SCATTERED.slice(0, length))],
     ])) {
@@ -326,6 +329,16 @@ test('an emoji or an accented letter is one distinct character, not two', () => 
         assert.equal(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS - 1))).bits, REPETITIVE_MAX_BITS, name);
         assert.ok(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS))).bits > REPETITIVE_MAX_BITS, name);
     }
+});
+
+test('accents stacked on a letter make no different character of it', () => {
+    /** @param {number} distinct */
+    const usingOnly = (distinct) => SCATTERED.slice(0, distinct) + 'qmxqqmxxmqxmmq'.slice(distinct);
+    // Each letter carries one more accent than the one before, so no two are the same cluster.
+    /** @param {string} plain */
+    const stacked = (plain) => [...plain].map((letter, i) => letter + COMBINING_ACUTE.repeat(i)).join('');
+    assert.equal(assessPassword(stacked(usingOnly(MIN_DISTINCT_CHARACTERS - 1))).bits, REPETITIVE_MAX_BITS);
+    assert.ok(assessPassword(stacked(usingOnly(MIN_DISTINCT_CHARACTERS))).bits > REPETITIVE_MAX_BITS);
 });
 
 test('emoji and accented letters walk a sequence by their code points', () => {
