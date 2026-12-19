@@ -1836,16 +1836,27 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
     return resp
 
 
+# The `code` the server's rate limit puts on its 429 (app.py's 429 handler).
+_RATE_LIMITED_CODE = 'rate_limited'
+
+
+def _error_body(resp) -> dict:
+    """A failed call's JSON body, or {} when it has none (an HTML page, a proxy's)."""
+    try:
+        body = resp.json()
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
 def _dropzone_error(resp, prefix: str = "Error") -> None:
     """Print the server's error/code body for a failed call and exit."""
     msg = f"Server returned {resp.status_code}"
-    try:
-        body = resp.json()
+    body = _error_body(resp)
+    if body:
         msg += f": {body.get('error', '')}"
         if body.get('code'):
             msg += f" ({body['code']})"
-    except Exception:
-        pass
     print(f"{prefix}: {msg}", file=sys.stderr)
     sys.exit(1)
 
@@ -2025,8 +2036,14 @@ def cmd_dropzone_collect(args) -> None:
               file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 429:
-        print("Error: too many attempts — this dropzone is locked.",
-              file=sys.stderr)
+        # The rate limit answers 429 too, but only it carries a code; a
+        # bare 429 is this zone's own wrong-password lockout.
+        if _error_body(resp).get('code') == _RATE_LIMITED_CODE:
+            print("Error: too many tries in a short time — wait a minute "
+                  "and try again.", file=sys.stderr)
+        else:
+            print("Error: too many attempts — this dropzone is locked.",
+                  file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
         _dropzone_error(resp)
