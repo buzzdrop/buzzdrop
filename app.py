@@ -161,8 +161,14 @@ def _is_valid_csrf_token() -> bool:
     if submitted_token is None:
         submitted_token = request.form.get('csrf_token')
     if submitted_token is None and request.is_json:
-        submitted_token = (request.get_json(silent=True) or {}).get('csrf_token')
+        body = request.get_json(silent=True)
+        if isinstance(body, dict):
+            submitted_token = body.get('csrf_token')
 
+    # The session's token is URL-safe ASCII; anything else can't match it,
+    # and compare_digest raises on it rather than answer False (#549).
+    if not (isinstance(submitted_token, str) and submitted_token.isascii()):
+        return False
     session_token = session.get('csrf_token')
     return bool(submitted_token and session_token and secrets.compare_digest(submitted_token, session_token))
 
@@ -1224,10 +1230,18 @@ def create_api_token():
     )
     if not _session_csrf_required():
         return {'error': 'CSRF validation failed', 'code': 'csrf_failed'}, 403
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if data is None and not request.get_data():
+        data = {}
     current_user = get_current_user()
     current_username = current_user['username']
-    requested_username = data.get('username') or current_username
+    # A body that isn't a JSON object, or a username that isn't a string,
+    # can't name the token's owner.
+    requested_username = (
+        (data.get('username') or current_username) if isinstance(data, dict) else None
+    )
+    if not isinstance(requested_username, str):
+        return {'error': 'Invalid request', 'code': 'invalid_request'}, 400
     requested_expiry_days = data.get('expires_in_days', DEFAULT_TOKEN_EXPIRY_DAYS)
 
     users = get_users()
@@ -1548,8 +1562,12 @@ def upload_file():
 
     if upload_type == 'text' and note_text:
         # Handle text note upload
-        # Decode base64 encrypted data
-        text_bytes = base64.b64decode(note_text)
+        # Decode base64 encrypted data. Strictly: a lax decode drops what
+        # isn't base64 and would store what is left, even nothing (#549).
+        try:
+            text_bytes = base64.b64decode(note_text, validate=True)
+        except ValueError:  # binascii.Error, or a letter that isn't ASCII
+            return _fail('Note is not valid base64', 'invalid_upload')
 
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
@@ -2184,6 +2202,16 @@ def submit_dropzone(dropzone_id):
     return {'status': 'submitted'}
 
 
+def _has_lone_surrogate(value: str) -> bool:
+    """Whether ``value`` holds a surrogate that is no letter, as JSON's
+    ``\\ud800`` can spell: UTF-8 can't carry it, nor the database store it."""
+    try:
+        value.encode('utf-8')
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
 @app.route('/api/dropzones', methods=['POST'])
 @limiter.limit(
     lambda: current_app.config['UPLOAD_RATE_LIMIT'],
@@ -2250,6 +2278,8 @@ def create_dropzone():
     memo_raw = data.get('memo')
     memo = None
     if memo_raw is not None:
+        if _has_lone_surrogate(str(memo_raw)):  # #549
+            return {'error': 'Invalid dropzone', 'code': 'invalid_dropzone'}, 400
         memo = str(memo_raw).strip()[:DROPZONE_MEMO_MAX_LENGTH] or None
 
     dropzone_id = file_repo.create_dropzone({

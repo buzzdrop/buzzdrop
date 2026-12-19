@@ -51,6 +51,25 @@ def test_upload_with_invalid_key_material(client, key_release_upload):
     assert_refused(response, 400, 'invalid_upload', 'Invalid key-release upload')
 
 
+# A note is base64 of its envelope. Text that isn't is refused before the
+# share is bound, so the upload can be retried (#549).
+@pytest.mark.parametrize('note_text', ['A', 'żż', '!!', 'QUJD!', 'QUJD\n'])
+def test_upload_with_a_note_that_is_not_base64(client, files_store, key_release_upload, note_text):
+    login(client)
+    file_id, _h, _r, response = key_release_upload(data={'note_text': note_text, 'type': 'text'})
+    assert_refused(response, 400, 'invalid_upload', 'Note is not valid base64')
+    assert files_store.get_key_share(file_id)['v'] is None
+    assert files_store.get_by_id(file_id) is None
+
+
+@pytest.mark.parametrize('note_text', ['QUJD', 'QUI=', 'QQ=='])
+def test_upload_with_a_note_that_is_base64(client, files_store, key_release_upload, note_text):
+    login(client)
+    file_id, _h, _r, response = key_release_upload(data={'note_text': note_text, 'type': 'text'})
+    assert response.status_code == 200
+    assert files_store.get_by_id(file_id)['type'] == 'text'
+
+
 def post_upload(client, file_id, xhr=True):
     """Finish ``file_id`` as the page's XHR does, or as a plain form post."""
     return client.post(
@@ -413,6 +432,77 @@ def test_token_without_csrf(client):
     login(client)
     response = client.post(url_for('create_api_token'), json={'username': 'testuser'})
     assert_refused(response, 403, 'csrf_failed', 'CSRF validation failed')
+
+
+# A CSRF token the session could never have issued is refused like a wrong
+# one, not compared: compare_digest takes only ASCII strings (#549).
+@pytest.mark.parametrize('csrf_token', ['ż', 1, True, ['x'], {'x': 1}, None])
+def test_token_with_a_csrf_token_that_is_not_an_ascii_string(client, csrf_token):
+    login(client)
+    response = client.post(url_for('create_api_token'), json={'csrf_token': csrf_token})
+    assert_refused(response, 403, 'csrf_failed', 'CSRF validation failed')
+
+
+def test_token_with_a_csrf_header_that_is_not_ascii(client):
+    login(client)
+    response = client.post(url_for('create_api_token'), json={},
+                           headers={'X-CSRF-Token': 'é'})
+    assert_refused(response, 403, 'csrf_failed', 'CSRF validation failed')
+
+
+def test_token_with_the_session_csrf_token_in_the_body(client):
+    login(client)
+    response = client.post(url_for('create_api_token'), json={'csrf_token': CSRF_TOKEN})
+    assert response.status_code == 201
+
+
+@pytest.mark.parametrize('body', ['[1]', '[]', '"testuser"', '1', 'null', '{'])
+def test_token_with_a_body_that_is_not_an_object(client, body):
+    login(client)
+    response = client.post(url_for('create_api_token'), data=body,
+                           content_type='application/json',
+                           headers={'X-CSRF-Token': CSRF_TOKEN})
+    assert_refused(response, 400, 'invalid_request', 'Invalid request')
+
+
+# A username that isn't a string can't name a user; an admin's request used
+# to reach the user lookup with it (#549).
+@pytest.mark.parametrize('username', [[1], {'a': 1}, 1, True])
+@pytest.mark.parametrize('account', [('testuser', 'password'), ('adminuser', 'adminpass')])
+def test_token_for_a_username_that_is_not_a_string(client, account, username):
+    login(client, *account)
+    response = client.post(url_for('create_api_token'), json={'username': username},
+                           headers={'X-CSRF-Token': CSRF_TOKEN})
+    assert_refused(response, 400, 'invalid_request', 'Invalid request')
+
+
+@pytest.mark.parametrize('username', ['', None, [], {}, 0, False])
+def test_token_for_an_empty_username_is_for_yourself(client, username):
+    login(client)
+    response = client.post(url_for('create_api_token'), json={'username': username},
+                           headers={'X-CSRF-Token': CSRF_TOKEN})
+    assert response.status_code == 201
+
+
+def test_token_with_a_list_body_and_no_csrf_token(client):
+    login(client)
+    response = client.post(url_for('create_api_token'), json=[1])
+    assert_refused(response, 403, 'csrf_failed', 'CSRF validation failed')
+
+
+@pytest.mark.parametrize('body', [{}, {'username': 'testuser'}])
+def test_token_with_an_object_body(client, body):
+    login(client)
+    response = client.post(url_for('create_api_token'), json=body,
+                           headers={'X-CSRF-Token': CSRF_TOKEN})
+    assert response.status_code == 201
+
+
+def test_token_with_no_body(client):
+    login(client)
+    response = client.post(url_for('create_api_token'),
+                           headers={'X-CSRF-Token': CSRF_TOKEN})
+    assert response.status_code == 201
 
 
 def test_token_for_another_user_as_non_admin(client):

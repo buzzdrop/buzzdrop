@@ -34,8 +34,20 @@ _MAX_VARS_PER_STATEMENT = 500
 # How long a writer waits for another's lock before "database is locked".
 _BUSY_TIMEOUT_MS = 10_000
 
+# The range of SQLite's INTEGER, the type of every integer id it stores. A
+# Python int outside it can't be bound to a query at all, so it names no row
+# (#549).
+MIN_SQLITE_INTEGER = -2**63
+MAX_SQLITE_INTEGER = 2**63 - 1
+
 # A download or collect ticket is an HKDF-SHA256 output, 32 bytes, as hex.
 _TICKET_HEX_LENGTH = 64
+
+
+def _is_storable_integer(value: int) -> bool:
+    """Whether SQLite can hold ``value`` as an INTEGER, so a row may have it."""
+    return MIN_SQLITE_INTEGER <= value <= MAX_SQLITE_INTEGER
+
 
 _SAFE_IDENTIFIER = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 
@@ -1459,6 +1471,8 @@ class SQLiteTokenStore(_SQLiteStoreBase, TokenStore):
         return cursor.lastrowid
 
     def get_by_id(self, doc_id: int) -> Optional[Dict[str, Any]]:
+        if not _is_storable_integer(doc_id):
+            return None
         rows = self._select('doc_id = ?', (doc_id,))
         return rows[0] if rows else None
 
@@ -1466,16 +1480,22 @@ class SQLiteTokenStore(_SQLiteStoreBase, TokenStore):
         return self.get_by(token_hash=token_hash)
 
     def update_fields(self, doc_id: int, fields: Mapping[str, Any]) -> bool:
+        if not _is_storable_integer(doc_id):
+            return False
         return self._update_by_clause(fields, 'doc_id = ?', (doc_id,))
 
     def remove_by_id(self, doc_id: int) -> bool:
+        if not _is_storable_integer(doc_id):
+            return False
         cursor = self._conn().execute(
             f'DELETE FROM "{self.table}" WHERE doc_id = ?', (doc_id,)
         )
         return cursor.rowcount > 0
 
     def remove_by_ids(self, doc_ids: Iterable[int]) -> int:
-        ids = list(doc_ids)
+        # Skip ids outside SQLite's INTEGER range: no row can have one, and
+        # passing one to the query raises OverflowError.
+        ids = [doc_id for doc_id in doc_ids if _is_storable_integer(doc_id)]
         if not ids:
             return 0
         removed = 0

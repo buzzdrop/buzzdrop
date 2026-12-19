@@ -1091,6 +1091,12 @@ CALL_TIMEOUT = 30
 TRANSFER_TIMEOUT = 120
 # Words in a generated passphrase, the web app's PASSPHRASE_WORDS.
 PASSPHRASE_WORDS = 6
+# Sizes the CLI prints (_format_size): binary units, each SIZE_STEP times the
+# one before, as the server's i18n.SIZE_STEP, to SIZE_DECIMALS digits after
+# the point. Unlike the server's, the units go up to TB.
+SIZE_STEP = 1024
+SIZE_UNITS = ('B', 'KB', 'MB', 'GB', 'TB')
+SIZE_DECIMALS = 1
 
 
 # ---------------------------------------------------------------------------
@@ -1098,13 +1104,17 @@ PASSPHRASE_WORDS = 6
 # ---------------------------------------------------------------------------
 
 def _format_size(n: int) -> str:
-    """Return a human-readable file size string (e.g. '4.2 MB')."""
+    """
+    Return a human-readable file size string (e.g. '4.2 MB'). The unit is
+    chosen after rounding (#551), so a size reads in the unit it rounds to:
+    '1.0 MB', never '1024.0 KB'.
+    """
     size = float(n)
-    for unit in ('B', 'KB', 'MB', 'GB'):
-        if size < 1024:
-            return f"{size:.1f} {unit}"
-        size /= 1024
-    return f"{size:.1f} TB"
+    for unit in SIZE_UNITS:
+        text = f"{size:.{SIZE_DECIMALS}f}"
+        if float(text) < SIZE_STEP or unit == SIZE_UNITS[-1]:
+            return f"{text} {unit}"
+        size /= SIZE_STEP
 
 
 def _render_progress(done: int, total: int, label: str = "") -> None:
@@ -1826,16 +1836,27 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
     return resp
 
 
+# The `code` the server's rate limit puts on its 429 (app.py's 429 handler).
+_RATE_LIMITED_CODE = 'rate_limited'
+
+
+def _error_body(resp) -> dict:
+    """A failed call's JSON body, or {} when it has none (an HTML page, a proxy's)."""
+    try:
+        body = resp.json()
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
 def _dropzone_error(resp, prefix: str = "Error") -> None:
     """Print the server's error/code body for a failed call and exit."""
     msg = f"Server returned {resp.status_code}"
-    try:
-        body = resp.json()
+    body = _error_body(resp)
+    if body:
         msg += f": {body.get('error', '')}"
         if body.get('code'):
             msg += f" ({body['code']})"
-    except Exception:
-        pass
     print(f"{prefix}: {msg}", file=sys.stderr)
     sys.exit(1)
 
@@ -2015,8 +2036,14 @@ def cmd_dropzone_collect(args) -> None:
               file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 429:
-        print("Error: too many attempts — this dropzone is locked.",
-              file=sys.stderr)
+        # The rate limit answers 429 too, but only it carries a code; a
+        # bare 429 is this zone's own wrong-password lockout.
+        if _error_body(resp).get('code') == _RATE_LIMITED_CODE:
+            print("Error: too many tries in a short time — wait a minute "
+                  "and try again.", file=sys.stderr)
+        else:
+            print("Error: too many attempts — this dropzone is locked.",
+                  file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
         _dropzone_error(resp)
