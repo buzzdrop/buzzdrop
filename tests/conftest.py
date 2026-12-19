@@ -425,6 +425,16 @@ def multipart_request(data):
         builder.close()
 
 
+def envelope(ciphertext=b'\x33' * 32):
+    """A BKV3 envelope as the clients write one: magic, salt(16), iv(12),
+    then ``ciphertext``. /upload stores nothing else (#577), and never
+    decrypts it, so any bytes do for the ciphertext."""
+    return b'BKV3' + b'\x11' * 16 + b'\x22' * 12 + ciphertext
+
+
+ENVELOPE = envelope()
+
+
 @pytest.fixture
 def key_release_upload(client, key_share):
     """
@@ -435,7 +445,7 @@ def key_release_upload(client, key_share):
     notes. ``verifier`` defaults to a fixed valid hex string — the real
     V is only meaningful to crypto tests, not to route tests.
     """
-    def _upload(data=None, filename='test.txt', content=b'content',
+    def _upload(data=None, filename='test.txt', content=ENVELOPE,
                 headers=None, verifier='cc' * 32, xhr=True):
         file_id, h_hex = key_share()
         receipt_hex, receipt_hash = receipt_pair()

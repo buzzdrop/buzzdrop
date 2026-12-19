@@ -51,6 +51,26 @@ function unpack(bytes) {
 }
 
 const BKD1 = new TextEncoder().encode('BKD1');
+// A drop's blob is a BKV3 envelope, magic and salt first, as the server
+// requires of every upload (#577); the stub's body follows the salt.
+const BKV3 = new TextEncoder().encode('BKV3');
+const BKV3_HEADER_LENGTH = BKV3.length + 16;
+
+/**
+ * @param {Bytes} packed
+ * @returns {Bytes}
+ */
+function envelope(packed) {
+    const blob = new Uint8Array(BKV3_HEADER_LENGTH + packed.length);
+    blob.set(BKV3);
+    blob.set(packed, BKV3_HEADER_LENGTH);
+    return blob;
+}
+
+/** @param {Bytes} blob */
+function isEnvelope(blob) {
+    return blob.length >= BKV3_HEADER_LENGTH && BKV3.every((b, i) => blob[i] === b);
+}
 
 /**
  * What the dropzone pages and their drivers use of lib/dropzone-crypto.js.
@@ -143,8 +163,9 @@ export function makeStubCrypto({ unsupportedFormat = false, corrupted = false } 
                         // A salt-only share gets its payload from the blob
                         // finish() receives; a downloaded one carries it.
                         const raw = blob ?? data ?? new Uint8Array(2);
-                        const bytes = new TextDecoder().decode(raw.slice(0, MAGIC.length)) === 'STUB'
-                            ? raw.slice(MAGIC.length) : raw;
+                        const body = isEnvelope(raw) ? raw.slice(BKV3_HEADER_LENGTH) : raw;
+                        const bytes = new TextDecoder().decode(body.slice(0, MAGIC.length)) === 'STUB'
+                            ? body.slice(MAGIC.length) : body;
                         const { data: opened, name } = unpack(bytes);
                         return { data: opened, receipt: RECEIPT, name };
                     },
@@ -154,15 +175,18 @@ export function makeStubCrypto({ unsupportedFormat = false, corrupted = false } 
     }
     return {
         async seal(data, password, h, name = '') {
-            return { blob: pack(data, name), verifier: await sha256(password), receipt: RECEIPT };
+            return { blob: envelope(pack(data, name)), verifier: await sha256(password), receipt: RECEIPT };
         },
         async receiptHash(receipt) {
             return bytesToHex(await sha256(receipt));
         },
         open(blob) {
-            const magic = new TextDecoder().decode(blob.slice(0, MAGIC.length));
-            if (unsupportedFormat || magic !== 'STUB') throw new Error('Unsupported share format');
-            return stubShare(blob.slice(MAGIC.length));
+            const body = blob.slice(BKV3_HEADER_LENGTH);
+            const magic = new TextDecoder().decode(body.slice(0, MAGIC.length));
+            if (unsupportedFormat || !isEnvelope(blob) || magic !== 'STUB') {
+                throw new Error('Unsupported share format');
+            }
+            return stubShare(body.slice(MAGIC.length));
         },
         // The salt-only share the view page builds: the ciphertext arrives
         // at finish() time, after the release won.

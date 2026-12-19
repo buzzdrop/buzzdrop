@@ -7,6 +7,7 @@ from flask_limiter.util import get_qualified_name
 
 from app import limiter
 from config import ProductionConfig
+from conftest import envelope
 
 
 def login_user(client, username, password):
@@ -113,7 +114,7 @@ def test_upload_rate_limit_returns_json(client, app, files_store, key_share, res
         return client.post(
             url_for('upload_file'),
             data={
-                'file': (io.BytesIO(b'x'), name),
+                'file': (io.BytesIO(envelope(b'x')), name),
                 'file_id': file_id,
                 'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -140,7 +141,7 @@ def test_public_file_rate_limit_is_shared_across_view_and_download(client, app, 
     upload = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b'downloadable content'), 'shared.txt'),
+            'file': (io.BytesIO(envelope(b'downloadable content')), 'shared.txt'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,

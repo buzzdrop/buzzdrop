@@ -218,14 +218,6 @@ msgid "API token revoked"
 msgstr ""
 
 #: app.py
-msgid "No file part"
-msgstr ""
-
-#: app.py
-msgid "No selected file"
-msgstr ""
-
-#: app.py
 msgid "There's no such drop"
 msgstr ""
 

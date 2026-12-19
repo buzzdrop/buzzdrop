@@ -895,6 +895,18 @@ def handle_http_error(error):
     return body, status, headers
 
 
+# Refusals that several share routes give, each with one fixed body (#577).
+# The uniform ones (#240: /download's 403, /release's 404) stay uniform:
+# a fixed code reveals no more than the fixed status does.
+_FORBIDDEN = {'error': 'Forbidden', 'code': 'forbidden'}
+_NOT_FOUND = {'error': 'Not found', 'code': 'not_found'}
+_INVALID_REQUEST = {'error': 'Invalid request', 'code': 'invalid_request'}
+_INVALID_RECEIPT = {'error': 'Invalid receipt', 'code': 'invalid_receipt'}
+# The attempt that locks a share or a dropzone. Unlike the rate limit's 429
+# (`rate_limited`), waiting won't lift it.
+_LOCKED = {'error': 'Too many attempts', 'code': 'locked'}
+
+
 def _openable_drop(file_id):
     """The drop's record while its link can still be opened, else None."""
     file_info = file_repo.get_by_id(file_id)
@@ -912,6 +924,7 @@ def _openable_drop(file_id):
 
 _ENVELOPE_MAGIC = b'BKV3'
 _ENVELOPE_PREFIX_LENGTH = 20  # 'BKV3' + salt(16)
+_NOT_AN_ENVELOPE = 'Not a BKV3 envelope'
 
 
 def _envelope_salt(prefix: bytes) -> Optional[str]:
@@ -1488,7 +1501,10 @@ def upload_file():
     note_text = request.form.get('note_text')
     upload_type = request.form.get('type', 'file')
     private_note = (request.form.get('private_note') or '').strip() or None
-    wants_json = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    # The page's XHR and an API client both read JSON; only a plain form
+    # post gets a flash and a redirect (#577).
+    wants_json = (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                  or bearer_token() is not None)
 
     if not _session_csrf_required():
         if wants_json:
@@ -1571,7 +1587,10 @@ def upload_file():
 
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
+        # A note that isn't a BKV3 envelope could never be opened (#577).
         salt_hex = _envelope_salt(text_bytes[:_ENVELOPE_PREFIX_LENGTH])
+        if salt_hex is None:
+            return _fail(_NOT_AN_ENVELOPE, 'invalid_upload')
 
         # Binding V atomically claims the pending share — a racing second
         # finish loses here, before any blob or record is written.
@@ -1617,13 +1636,11 @@ def upload_file():
 
     # Handle regular file upload
     if 'file' not in request.files:
-        flash(_('No file part'))
-        return redirect(url_for('index'))
-    
+        return _fail('No file part', 'invalid_upload')
+
     file = request.files['file']
     if file.filename == '':
-        flash(_('No selected file'))
-        return redirect(url_for('index'))
+        return _fail('No selected file', 'invalid_upload')
     
     # The multipart filename is ignored beyond its extension: the client
     # sends a neutral "drop.<ext>" and the real name rides inside the
@@ -1631,13 +1648,15 @@ def upload_file():
     if file and allowed_file(file.filename):
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
-        salt_hex = None
+        # A file that isn't a BKV3 envelope could never be opened (#577).
         try:
             head = file.stream.read(_ENVELOPE_PREFIX_LENGTH)
             file.stream.seek(0)
-            salt_hex = _envelope_salt(head)
         except Exception:
-            salt_hex = None
+            head = b''
+        salt_hex = _envelope_salt(head)
+        if salt_hex is None:
+            return _fail(_NOT_AN_ENVELOPE, 'invalid_upload')
 
         # Binding V atomically claims the pending share — a racing second
         # finish loses here, before any blob or record is written.
@@ -1711,12 +1730,12 @@ def download_file(file_id):
     # Flask routes HEAD here as a GET: a probe would burn the one-shot
     # ticket and deliver nothing (#465).
     if request.method == 'HEAD':
-        return {'error': 'Method not allowed'}, 405
+        return {'error': 'Method not allowed', 'code': 'method_not_allowed'}, 405
     ticket = request.headers.get('X-Download-Ticket')
     if isinstance(ticket, str):
         ticket = ticket.strip().lower()
     if not ticket:
-        return {'error': 'Forbidden'}, 403
+        return _FORBIDDEN, 403
 
     # Verify the ticket and claim the blob in one transaction — exactly
     # one concurrent requester wins, and the ticket is consumed with the
@@ -1730,9 +1749,9 @@ def download_file(file_id):
     # A missing drop, an unreleased share and a wrong or spent ticket are
     # one 'forbidden' — the same answer the no-ticket gate above gives.
     if status == 'forbidden':
-        return {'error': 'Forbidden'}, 403
+        return _FORBIDDEN, 403
     if status == 'already_downloaded':
-        return {'error': 'This file has already been downloaded'}, 410
+        return {'error': 'This file has already been downloaded', 'code': 'downloaded'}, 410
     if status == 'expired':
         if result.get('path'):
             try:
@@ -1905,12 +1924,12 @@ def release_key(file_id):
     """
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return {'error': 'Invalid request'}, 400
+        return _INVALID_REQUEST, 400
     v_hex = data.get('v')
     if isinstance(v_hex, str):
         v_hex = v_hex.strip().lower()
     if not _is_valid_key_material(v_hex):
-        return {'error': 'Invalid request'}, 400
+        return _INVALID_REQUEST, 400
 
     client_ip = get_client_ip()
     result = file_repo.attempt_key_release(
@@ -1933,15 +1952,16 @@ def release_key(file_id):
             file_id, result.get('attempts'), client_ip)
         return {
             'error': 'Incorrect password',
+            'code': 'incorrect_password',
             'attempts_remaining': result['attempts_remaining'],
         }, 403
     if status == 'locked':
         current_app.logger.warning(
             'Key-release share %s locked (attempts exhausted, ip=%s)',
             file_id, client_ip)
-        return {'error': 'Too many attempts'}, 429
+        return _LOCKED, 429
     if status == 'released':
-        return {'error': 'Key already released'}, 410
+        return {'error': 'Key already released', 'code': 'released'}, 410
     if status == 'expired':
         # Share row is already gone; finish the cleanup by dropping the
         # stored blob too.
@@ -1954,7 +1974,7 @@ def release_key(file_id):
         # which answers 410 too.
         return {'error': 'File has expired', 'code': 'expired'}, 410
     # missing_file / missing_share / pending — nothing to release.
-    return {'error': 'Not found'}, 404
+    return _NOT_FOUND, 404
 
 
 def _report_rate_limit_key() -> str:
@@ -1981,11 +2001,11 @@ def report_decryption(file_id):
     """
     file_info = file_repo.get_by_id(file_id)
     if not file_info:
-        return {'error': 'File not found'}, 404
+        return {'error': 'File not found', 'code': 'not_found'}, 404
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return {'error': 'Invalid request'}, 400
+        return _INVALID_REQUEST, 400
     receipt_hex = data.get('receipt')
     if isinstance(receipt_hex, str):
         receipt_hex = receipt_hex.strip().lower()
@@ -1994,13 +2014,13 @@ def report_decryption(file_id):
         or not isinstance(data['success'], bool)
         or not _is_valid_key_material(receipt_hex)
     ):
-        return {'error': 'Invalid request'}, 400
+        return _INVALID_REQUEST, 400
 
     stored_hash = file_info.get('receipt_hash')
     candidate_hash = hashlib.sha256(bytes.fromhex(receipt_hex)).hexdigest()
     if not stored_hash or not secrets.compare_digest(
             stored_hash, candidate_hash):
-        return {'error': 'Invalid receipt'}, 403
+        return _INVALID_RECEIPT, 403
 
     if file_repo.record_decryption_result(file_id, data['success']):
         file_info['decryption_success'] = data['success']
@@ -2130,8 +2150,9 @@ def submit_dropzone(dropzone_id):
         if not note_text:
             return _fail('Invalid submission', 'invalid_submission')
         try:
-            blob_source = base64.b64decode(note_text)
-        except Exception:
+            # Strictly, as /upload decodes a note (#549, #577).
+            blob_source = base64.b64decode(note_text, validate=True)
+        except ValueError:  # binascii.Error, or a letter that isn't ASCII
             return _fail('Invalid submission', 'invalid_submission')
         head = blob_source[:len(_BKD1_MAGIC)]
     else:
@@ -2339,7 +2360,7 @@ def get_dropzone_route(dropzone_id):
     the view page renders into its config."""
     zone = file_repo.get_dropzone(dropzone_id)
     if not zone or zone.get('created_by') != g.username:
-        return {'error': 'Not found'}, 404
+        return _NOT_FOUND, 404
     _expire_dropzone(zone)
     sub = file_repo.get_dropzone_submission(dropzone_id)
     return {
@@ -2417,16 +2438,16 @@ def release_dropzone(dropzone_id):
 
     zone = file_repo.get_dropzone(dropzone_id)
     if not zone or zone.get('created_by') != g.username:
-        return {'error': 'Not found'}, 404
+        return _NOT_FOUND, 404
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return {'error': 'Invalid request'}, 400
+        return _INVALID_REQUEST, 400
     v_hex = data.get('v')
     if isinstance(v_hex, str):
         v_hex = v_hex.strip().lower()
     if not _is_valid_key_material(v_hex):
-        return {'error': 'Invalid request'}, 400
+        return _INVALID_REQUEST, 400
 
     result = file_repo.attempt_dropzone_release(
         dropzone_id,
@@ -2443,12 +2464,13 @@ def release_dropzone(dropzone_id):
     if status == 'denied':
         return {
             'error': 'Incorrect password',
+            'code': 'incorrect_password',
             'attempts_remaining': result['attempts_remaining'],
         }, 403
     if status == 'locked':
-        return {'error': 'Too many attempts'}, 429
+        return _LOCKED, 429
     if status == 'released':
-        return {'error': 'Already released'}, 410
+        return {'error': 'Already released', 'code': 'released'}, 410
     if status == 'no_submission':
         return {'error': 'No submission yet', 'code': 'no_submission'}, 409
     if status == 'expired':
@@ -2458,7 +2480,7 @@ def release_dropzone(dropzone_id):
             except Exception:
                 pass
         return {'error': 'Dropzone has expired', 'code': 'expired'}, 410
-    return {'error': 'Not found'}, 404
+    return _NOT_FOUND, 404
 
 
 @app.route('/dropzones/<dropzone_id>/submission', methods=['GET'])
@@ -2474,7 +2496,7 @@ def collect_dropzone_submission(dropzone_id):
     """
     zone = file_repo.get_dropzone(dropzone_id)
     if not zone or zone.get('created_by') != g.username:
-        return {'error': 'Not found'}, 404
+        return _NOT_FOUND, 404
 
     result = file_repo.collect_dropzone_submission(
         dropzone_id, get_client_ip(),
@@ -2483,7 +2505,7 @@ def collect_dropzone_submission(dropzone_id):
     status = result['status']
 
     if status == 'not_released':
-        return {'error': 'Forbidden'}, 403
+        return _FORBIDDEN, 403
     if status == 'claimed':
         return {'error': 'Invalid collect ticket', 'code': 'claimed'}, 410
     if status == 'expired' and result.get('path'):
@@ -2492,7 +2514,7 @@ def collect_dropzone_submission(dropzone_id):
         except Exception:
             pass
     if status in ('missing', 'no_submission'):
-        return {'error': 'Not found'}, 404
+        return _NOT_FOUND, 404
     if status == 'already_collected':
         return {'error': 'Submission already collected', 'code': 'collected'}, 410
     if status == 'expired':
@@ -2540,11 +2562,11 @@ def report_dropzone_decryption(dropzone_id):
     """
     sub = file_repo.get_dropzone_submission(dropzone_id)
     if not sub:
-        return {'error': 'Not found'}, 404
+        return _NOT_FOUND, 404
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return {'error': 'Invalid request'}, 400
+        return _INVALID_REQUEST, 400
     receipt_hex = data.get('receipt')
     if isinstance(receipt_hex, str):
         receipt_hex = receipt_hex.strip().lower()
@@ -2553,13 +2575,13 @@ def report_dropzone_decryption(dropzone_id):
         or not isinstance(data['success'], bool)
         or not _is_valid_key_material(receipt_hex)
     ):
-        return {'error': 'Invalid request'}, 400
+        return _INVALID_REQUEST, 400
 
     stored_hash = sub.get('receipt_hash')
     candidate_hash = hashlib.sha256(bytes.fromhex(receipt_hex)).hexdigest()
     if not stored_hash or not secrets.compare_digest(
             stored_hash, candidate_hash):
-        return {'error': 'Invalid receipt'}, 403
+        return _INVALID_RECEIPT, 403
 
     file_repo.record_dropzone_decryption(dropzone_id, data['success'])
     return {'status': 'recorded'}
@@ -2574,7 +2596,7 @@ def delete_dropzone(dropzone_id):
 
     zone = file_repo.get_dropzone(dropzone_id)
     if not zone or zone.get('created_by') != g.username:
-        return {'error': 'Not found'}, 404
+        return _NOT_FOUND, 404
 
     result = file_repo.delete_dropzone(dropzone_id)
     if result and result.get('path'):

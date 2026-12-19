@@ -224,14 +224,6 @@ msgid "API token revoked"
 msgstr "Unieważniono token API"
 
 #: app.py
-msgid "No file part"
-msgstr "W formularzu nie ma pliku"
-
-#: app.py
-msgid "No selected file"
-msgstr "Nie wybrano pliku"
-
-#: app.py
 msgid "There's no such drop"
 msgstr "Nie ma takiej przesyłki"
 

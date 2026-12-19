@@ -298,7 +298,28 @@ SCENARIOS = [
                   upload_note('no-padding', note_text='QUI'),
                   upload_note('not-the-alphabet', note_text='!!'),
                   upload_note('not-ascii', note_text='żż'),
-                  upload_note('padded', note_text='QUI=')],
+                  upload_note('padded')],
+    },
+    {
+        # A blob that isn't a BKV3 envelope with its whole salt could never
+        # be opened, so it is refused before the bind (#577).
+        'name': 'upload-not-an-envelope',
+        'steps': [begin(),
+                  {**upload_file('plain-file'),
+                   'files': {'file': {'filename': 'drop.pdf', 'content': 'plain text'}}},
+                  {**upload_file('salt-short-by-a-byte'),
+                   'files': {'file': {'filename': 'drop.pdf', 'content': FILE_CONTENT[:19]}}},
+                  upload_note('plain-note', note_text=base64.b64encode(b'plain text').decode()),
+                  upload_file()],
+    },
+    {
+        # The page's XHR is answered JSON even with no file (#577).
+        'name': 'upload-no-file',
+        'steps': [begin(),
+                  {**upload_file('no-file-part'), 'files': {}},
+                  {**upload_file('no-file-name'),
+                   'files': {'file': {'filename': '', 'content': FILE_CONTENT}}},
+                  upload_file()],
     },
     {
         # A wall-clock expiry with no zone is refused before the share is
@@ -500,6 +521,9 @@ SCENARIOS = [
                   dz_submit('bad-magic', blob=DZ_BAD_BLOB),
                   dz_submit('no-file', blob=None),
                   dz_submit('no-note', sub_type='text', blob=None),
+                  # Decoded strictly, as /upload decodes a note (#577).
+                  dz_submit('note-not-base64', sub_type='text', blob=None,
+                            note_text=base64.b64encode(DZ_NOTE.encode()).decode() + '!!!'),
                   dz_submit()],
     },
     {
