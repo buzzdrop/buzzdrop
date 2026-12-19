@@ -1271,14 +1271,10 @@ _SYMBOL = re.compile(f'[^a-zA-Z0-9{_JS_SPACE}]')
 _NON_ASCII = re.compile(r'[^\x00-\x7f]')
 
 
-def _regex():
-    r"""The regex package, for graphemes and accents, as the browser's Intl.Segmenter reads them.
+def _regex_module():
+    """The regex package, for graphemes and accents as the browser reads them.
 
-    They agree but for one case: a virama (्) after a letter it can't join,
-    such as a Latin letter or a vowel sign. regex's \X joins it to the next
-    consonant, where Unicode's rule (UAX #29, GB9c) and the browser don't,
-    so the CLI counts one character fewer and judges stricter. Browsers
-    also differ by their ICU version, so no client matches all of them.
+    Browsers differ by their ICU version, so no client matches all of them.
     """
     try:
         import regex as _re
@@ -1292,15 +1288,37 @@ def _regex():
         sys.exit(1)
 
 
+# Where regex's \X joins too much. Unicode's rule (UAX #29, GB9c) joins a
+# consonant to a virama (a Linker, such as ्) only when a consonant comes
+# before the virama: क्ष is one character. regex also joins it after any other
+# character (a Latin letter, a digit, a vowel sign, the start), where the
+# browser's Intl.Segmenter doesn't, so the CLI would count a character fewer
+# and could accept what the browser refuses (#546). This splits there.
+_CONJUNCT_EXTEND = r'[\p{InCB=Extend}\p{InCB=Linker}]*'
+_UNJOINED_CONJUNCT = (
+    rf'(?<!\p{{InCB=Consonant}}{_CONJUNCT_EXTEND})'
+    rf'(?<=\p{{InCB=Linker}}{_CONJUNCT_EXTEND})'
+    r'(?=\p{InCB=Consonant})'
+)
+
+
+def _graphemes(normalized: str) -> list:
+    """The grapheme clusters of a password, split as Intl.Segmenter splits them."""
+    regex = _regex_module()
+    return [part
+            for cluster in regex.findall(r'\X', normalized)
+            for part in regex.split(_UNJOINED_CONJUNCT, cluster, flags=regex.V1)]
+
+
 def _characters_of(normalized: str) -> list:
     """The characters of a password as the person typing it sees them.
 
     Grapheme clusters, each without the accents that make no different
     letter of it, as charactersOf in passphrase.js (#553).
     """
-    regex = _regex()
+    regex = _regex_module()
     return [regex.sub(r'(?=\p{Diacritic})\p{M}', '', cluster) or cluster
-            for cluster in regex.findall(r'\X', normalized)]
+            for cluster in _graphemes(normalized)]
 
 
 def _normalize_leet(password: str) -> str:
@@ -1435,10 +1453,14 @@ def _not_utf8(password: str) -> bool:
     return False
 
 
+# The refusal of an empty password.
+EMPTY_REFUSAL = "Error: the password is empty."
+
+
 def _missing_or_not_utf8(password: str) -> str | None:
     """Why no key can be derived from `password`, or None."""
     if not password:
-        return "Error: the password is empty."
+        return EMPTY_REFUSAL
     if _not_utf8(password):
         return NOT_UTF8_REFUSAL
     return None
@@ -1454,10 +1476,11 @@ def gate_refusal(password: str, advice: str) -> str | None:
     a measure of it. Unlike the browser's meter, stderr ends up in logs, and
     a password's bits tell a reader how long it is and what it is made of.
     """
-    if not password:
-        return f"Error: the password is empty. {advice}"
-    if _not_utf8(password):
-        return NOT_UTF8_REFUSAL
+    unusable = _missing_or_not_utf8(password)
+    if unusable == EMPTY_REFUSAL:
+        return f"{EMPTY_REFUSAL} {advice}"
+    if unusable:
+        return unusable
     result = assess_password(password)
     if result['strength'] == 'common':
         return ("Error: password rejected: it is one of the most common "
@@ -2183,23 +2206,38 @@ def _dropzone_error(resp, prefix: str = "Error") -> None:
     sys.exit(1)
 
 
-def _dropzone_password(provided: str, new: bool = False) -> str:
-    """The -p/--password value, or a getpass prompt.
-
-    A new zone's password must pass the browser's gate (gate_refusal),
-    and a typed one is confirmed; an existing zone's was judged when it was
-    made, so only one the key derivation can't encode is refused.
-    """
-    import getpass
-    password = provided if provided is not None else getpass.getpass("Dropzone password: ")
-    refusal = (gate_refusal(password, DROPZONE_ADVICE) if new
-               else _missing_or_not_utf8(password))
+def _exit_if_refused(refusal: str | None) -> None:
+    """Print a password's refusal (fixed text) and exit 1, if there is one."""
     if refusal:
         print(refusal, file=sys.stderr)
         sys.exit(1)
-    if new and provided is None and password != getpass.getpass("Confirm password: "):
-        print("Error: passwords do not match.", file=sys.stderr)
-        sys.exit(1)
+
+
+def _given_or_typed_password(provided: str | None) -> str:
+    """The -p/--password value, or one typed at a getpass prompt."""
+    if provided is not None:
+        return provided
+    import getpass
+    return getpass.getpass("Dropzone password: ")
+
+
+def _new_dropzone_password(provided: str | None) -> str:
+    """A new zone's password: it must pass the browser's gate, and a typed one is confirmed."""
+    password = _given_or_typed_password(provided)
+    _exit_if_refused(gate_refusal(password, DROPZONE_ADVICE))
+    if provided is None:
+        import getpass
+        if password != getpass.getpass("Confirm password: "):
+            print("Error: passwords do not match.", file=sys.stderr)
+            sys.exit(1)
+    return password
+
+
+def _existing_dropzone_password(provided: str | None) -> str:
+    """An existing zone's password: judged when the zone was made, so only
+    one the key derivation can't encode is refused."""
+    password = _given_or_typed_password(provided)
+    _exit_if_refused(_missing_or_not_utf8(password))
     return password
 
 
@@ -2238,7 +2276,7 @@ def cmd_dropzone_create(args) -> None:
         sys.exit(1)
 
     # Before anything is sent, the token setup's login included.
-    password = _dropzone_password(args.password, new=True)
+    password = _new_dropzone_password(args.password)
 
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
@@ -2336,7 +2374,7 @@ def cmd_dropzone_collect(args) -> None:
         print("Error: malformed dropzone data from server.", file=sys.stderr)
         sys.exit(1)
 
-    password = _dropzone_password(args.password)
+    password = _existing_dropzone_password(args.password)
     master = _derive_master(password, salt)
     v = _hkdf(master, salt, _HKDF_INFO_VER)
     kw = _hkdf(master, salt, _HKDF_INFO_DZ_WRAP)
@@ -2638,10 +2676,7 @@ def main():
     if password_generated:
         password = generate_passphrase()
     else:
-        refusal = gate_refusal(password, DROP_ADVICE)
-        if refusal:
-            print(refusal, file=sys.stderr)
-            sys.exit(1)
+        _exit_if_refused(gate_refusal(password, DROP_ADVICE))
 
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)

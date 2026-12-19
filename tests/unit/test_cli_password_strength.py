@@ -20,16 +20,16 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 PASSPHRASE_JS = os.path.join(ROOT, 'static', 'js', 'lib', 'passphrase.js')
 
 with open(os.path.join(ROOT, 'tests', 'parity', 'cases.json'), encoding='utf-8') as _cases:
-    PARITY_PASSWORDS = json.load(_cases)['passwords']
-# The list writes bits to two decimals.
-PARITY_BITS_TOLERANCE = 0.005
+    PARITY = json.load(_cases)
+PARITY_PASSWORDS = PARITY['passwords']
 
 # A password from argv whose bytes aren't UTF-8 (Linux), as Python decodes it.
 NOT_UTF8 = os.fsdecode(b'caf\xe9-correct-horse-battery-staple')
-# One password of each verdict, as tests/parity/cases.json scores them.
+# One password of each verdict, from tests/parity/cases.json: a common one,
+# and the two either side of MIN_ENTROPY_BITS.
 COMMON = 'P4ssw0rd!'
-WEAK = 'qM#xK%w'  # 44.87 bits: the most a weak one gets
-FAIR = 'qmxkwtzbn27'  # 45.50 bits: the least a fair one gets
+WEAK = max((c for c in PARITY_PASSWORDS if c['strength'] == 'weak'), key=lambda c: c['bits'])['password']
+FAIR = min((c for c in PARITY_PASSWORDS if c['strength'] == 'fair'), key=lambda c: c['bits'])['password']
 
 
 def _js_source():
@@ -42,7 +42,7 @@ def test_the_cli_gives_every_shared_password_the_browsers_verdict(case):
     result = buzz.assess_password(case['password'])
 
     assert result['strength'] == case['strength']
-    assert abs(result['bits'] - case['bits']) <= PARITY_BITS_TOLERANCE
+    assert abs(result['bits'] - case['bits']) <= PARITY['bits_tolerance']
     assert result['blocked'] == (case['strength'] in ('common', 'weak'))
 
 
@@ -147,32 +147,37 @@ class _Sent(Exception):
     """The CLI reached for the server: its token, or a request."""
 
 
-def _send_drop(monkeypatch, capsys, tmp_path, *password_args):
-    """Run `buzz report.pdf <password_args>`; what it printed to stderr, or None if it reached for the server."""
-    path = tmp_path / 'report.pdf'
-    path.write_bytes(b'%PDF')
+def _sent(*_args, **_kwargs):
+    raise _Sent
 
-    def sent(*_args, **_kwargs):
-        raise _Sent
 
-    monkeypatch.setattr('sys.argv', ['buzz', str(path), *password_args])
-    monkeypatch.setattr(buzz, 'read_token_file', sent)
-    monkeypatch.setattr(buzz, 'upload_begin', sent)
+def _stderr_unless(stop, capsys, run):
+    """Call `run`: None if it raised `stop`, else what it printed to stderr as it exited 1."""
     try:
-        buzz.main()
-    except _Sent:
+        run()
+    except stop:
         return None
     except SystemExit as exit_:
         assert exit_.code == 1
     return capsys.readouterr().err
 
 
-@pytest.mark.parametrize('password, why', [
-    ('', 'empty'),
-    (COMMON, 'common'),
-    (WEAK, 'too weak'),
-    (NOT_UTF8, 'not valid UTF-8'),
-])
+# Each refused password, and the words that say why.
+REFUSED = [('', 'empty'), (COMMON, 'common'), (WEAK, 'too weak')]
+
+
+def _send_drop(monkeypatch, capsys, tmp_path, *password_args):
+    """Run `buzz report.pdf <password_args>`; what it printed to stderr, or None if it reached for the server."""
+    path = tmp_path / 'report.pdf'
+    path.write_bytes(b'%PDF')
+
+    monkeypatch.setattr('sys.argv', ['buzz', str(path), *password_args])
+    monkeypatch.setattr(buzz, 'read_token_file', _sent)
+    monkeypatch.setattr(buzz, 'upload_begin', _sent)
+    return _stderr_unless(_Sent, capsys, buzz.main)
+
+
+@pytest.mark.parametrize('password, why', [*REFUSED, (NOT_UTF8, 'not valid UTF-8')])
 def test_a_drop_with_a_refused_password_stops_before_anything_is_sent(
         monkeypatch, capsys, tmp_path, password, why):
     err = _send_drop(monkeypatch, capsys, tmp_path, '-p', password)
@@ -192,30 +197,16 @@ def test_a_drop_with_a_fair_or_generated_password_goes_ahead(monkeypatch, capsys
 
 def _create(monkeypatch, capsys, password=None, typed=()):
     """Run `buzz dropzone create`; what it printed to stderr, or None if it reached for the server."""
-    def sent(*_args, **_kwargs):
-        raise _Sent
-
     answers = iter(typed)
     monkeypatch.setattr('getpass.getpass', lambda _prompt='': next(answers))
-    monkeypatch.setattr(buzz, 'read_token_file', sent)
-    monkeypatch.setattr(buzz, '_dropzone_request', sent)
-    try:
-        buzz.cmd_dropzone_create(argparse.Namespace(
-            server=None, insecure=False, password=password,
-            email=None, notify=False, expiry=None, memo=None))
-    except _Sent:
-        return None
-    except SystemExit as exit_:
-        assert exit_.code == 1
-    return capsys.readouterr().err
+    monkeypatch.setattr(buzz, 'read_token_file', _sent)
+    monkeypatch.setattr(buzz, '_dropzone_request', _sent)
+    return _stderr_unless(_Sent, capsys, lambda: buzz.cmd_dropzone_create(argparse.Namespace(
+        server=None, insecure=False, password=password,
+        email=None, notify=False, expiry=None, memo=None)))
 
 
-@pytest.mark.parametrize('password, why', [
-    ('', 'empty'),
-    (COMMON, 'common'),
-    (WEAK, 'too weak'),
-    (NOT_UTF8, 'not valid UTF-8'),
-])
+@pytest.mark.parametrize('password, why', [*REFUSED, (NOT_UTF8, 'not valid UTF-8')])
 def test_a_dropzone_with_a_refused_password_from_p_is_not_created(monkeypatch, capsys, password, why):
     err = _create(monkeypatch, capsys, password=password)
 
@@ -225,11 +216,7 @@ def test_a_dropzone_with_a_refused_password_from_p_is_not_created(monkeypatch, c
         assert buzz.DROPZONE_ADVICE in err
 
 
-@pytest.mark.parametrize('typed, why', [
-    ('', 'empty'),
-    (COMMON, 'common'),
-    (WEAK, 'too weak'),
-])
+@pytest.mark.parametrize('typed, why', REFUSED)
 def test_a_dropzone_with_a_refused_typed_password_is_not_created(monkeypatch, capsys, typed, why):
     err = _create(monkeypatch, capsys, typed=[typed, typed])
 
@@ -271,14 +258,8 @@ def _collect(monkeypatch, capsys, password):
 
     monkeypatch.setattr(buzz, '_dropzone_request', answer)
     monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
-    try:
-        buzz.cmd_dropzone_collect(argparse.Namespace(
-            server=None, insecure=False, dropzone_id='dz-1', password=password, output=None))
-    except _Released:
-        return None
-    except SystemExit as exit_:
-        assert exit_.code == 1
-    return capsys.readouterr().err
+    return _stderr_unless(_Released, capsys, lambda: buzz.cmd_dropzone_collect(argparse.Namespace(
+        server=None, insecure=False, dropzone_id='dz-1', password=password, output=None)))
 
 
 def test_collect_does_not_judge_the_password_chosen_earlier(monkeypatch, capsys):

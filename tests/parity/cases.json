@@ -1,5 +1,6 @@
 {
-  "about": "Inputs every part of Buzzdrop must judge alike (docs/dev/client-parity.md, Keeping them in step). passwords: the strength assessPassword (static/js/lib/passphrase.js) and assess_password (cli/buzz) give, and its bits to two decimals.",
+  "about": "Inputs every part of Buzzdrop must judge alike (docs/dev/client-parity.md, Keeping them in step). passwords: the strength assessPassword (static/js/lib/passphrase.js) and assess_password (cli/buzz) give, and its bits to two decimals, so within bits_tolerance.",
+  "bits_tolerance": 0.005,
   "passwords": [
     {
       "password": "",
@@ -210,6 +211,24 @@
       "strength": "fair",
       "bits": 49.39,
       "note": "Devanagari syllables"
+    },
+    {
+      "password": "l\u094d\u091f\u0920\u0921\u0922\u0923\u0924\u093fs\u0926",
+      "strength": "weak",
+      "bits": 30,
+      "note": "virama after a Latin letter, then consonants in sequence: the virama joins no consonant, so the sequence caps it (the CLI once joined it and accepted)"
+    },
+    {
+      "password": "x\u094d\u0915y\u094d\u0937z\u094d\u0924q",
+      "strength": "fair",
+      "bits": 51.19,
+      "note": "viramas after Latin letters: each consonant after them is a character of its own (the CLI once joined it and refused)"
+    },
+    {
+      "password": "\u0915\u094d\u0937\u0924\u094d\u0930\u091c\u094d\u091e\u0936\u094d\u0930",
+      "strength": "weak",
+      "bits": 28.22,
+      "note": "Devanagari conjuncts (consonant, virama, consonant): one character each"
     },
     {
       "password": "\u5bc6\u7801\u5bc6\u7801\u5bc6\u7801",
