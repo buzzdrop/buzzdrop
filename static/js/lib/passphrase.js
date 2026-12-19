@@ -91,22 +91,26 @@ const LEET_MAP = {
 
 const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '0123456789'];
 
-const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const COMBINING_MARKS = /\p{M}/gu;
 
 /**
- * The characters of a password as the person typing it sees them: an emoji
- * (two UTF-16 units) or a letter with a combining accent (two code points)
- * is one character, so it counts once toward the length, the different
- * characters and the sequences (#553). Each is read as its first code point,
- * the letter its accents sit on: stacking marks on one letter neither makes
- * it a different character nor breaks a sequence.
- * @param {string} password
+ * The characters of a password as the person typing it sees them (#553).
+ * An emoji (two UTF-16 units), a flag, an emoji with a skin tone or a letter
+ * with a combining accent is one character, so it counts once toward the
+ * length, the different characters and the sequences.
+ *
+ * The password must already be in NFC, so an accent counts the same whether
+ * the keyboard typed it precomposed (`é`) or as a mark (`e` + U+0301). Marks
+ * left over after NFC, where a letter has no precomposed form with them, are
+ * dropped: stacking accents on a letter doesn't make it a different
+ * character. A cluster that is only marks keeps them.
+ * @param {string} normalized - the password in NFC
  * @returns {string[]}
  */
-function charactersOf(password) {
-    // A segment is never empty, so it always has a first code point.
-    return Array.from(GRAPHEMES.segment(password),
-        ({ segment }) => String.fromCodePoint(/** @type {number} */ (segment.codePointAt(0))));
+function charactersOf(normalized) {
+    return Array.from(GRAPHEME_SEGMENTER.segment(normalized),
+        ({ segment }) => segment.replace(COMBINING_MARKS, '') || segment);
 }
 
 /**
@@ -138,7 +142,9 @@ function characterPoolSize(password) {
 /**
  * True if the password is one short token repeated to fill space —
  * "abcabcabc", "xyxyxyxy", "!!!!". Work factor is the seed, not the length.
- * @param {string} password
+ * It compares whole strings, so it needs no count of characters: a token of
+ * emoji repeats as its UTF-16 units do.
+ * @param {string} password - in NFC
  * @returns {boolean}
  */
 function isRepetition(password) {
@@ -155,7 +161,9 @@ function isRepetition(password) {
 /**
  * Fraction of adjacent character pairs that walk a keyboard row or the
  * alphabet/digits by ±1. "qwerty", "abcd", "13579" score high, and so do
- * "😀😁😂" and "áb́ć".
+ * "😀😁😂" and "a̲b̲c̲". A character steps by its first code point, so a
+ * flag, a skin tone or a ZWJ family steps by its first part: a row of them
+ * may read as a sequence, which only makes the estimate stricter.
  * @param {string[]} characters - from charactersOf
  * @returns {number}
  */
@@ -224,13 +232,16 @@ function isEffPassphrase(password) {
 
 /**
  * Estimate password strength.
- * @param {string} password
+ * @param {string} typed - the password as typed
  * @returns {Assessment}
  */
-export function assessPassword(password) {
-    if (!password) {
+export function assessPassword(typed) {
+    if (!typed) {
         return { strength: 'empty', bits: 0, blocked: false };
     }
+    // One form for every check, so the same password scores the same however
+    // the keyboard encoded its accents (#553).
+    const password = typed.normalize('NFC');
 
     // Blocklist: leet-normalized, and the same with trailing digits/punct
     // stripped BEFORE normalization ("!" would otherwise become "i"), so

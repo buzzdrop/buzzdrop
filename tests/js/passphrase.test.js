@@ -194,6 +194,19 @@ const creditPerCharacter = (password, pool) => assessPassword(password).bits / (
 
 // Distinct letters, none next to another on the keyboard or in the alphabet.
 const SCATTERED = 'qmxkwtzbnphvrjdycgfs';
+/** @param {number} distinct @returns {string} 14 letters, only `distinct` of them different, no token repeated */
+const usingOnly = (distinct) => SCATTERED.slice(0, distinct) + 'qmxqqmxxmqxmmq'.slice(distinct);
+// How many steps (pairs of neighbouring characters) the sequence inputs have.
+const SEQUENCE_STEPS = 15;
+const MOST_SEQUENTIAL_STEPS = Math.floor(MAX_SEQUENTIAL_FRACTION * SEQUENCE_STEPS);
+/**
+ * A run of the alphabet, then a symbol and a letter in turn: no step after
+ * the run is sequential, the run's last letter to a symbol included.
+ * @param {number} sequential - how many of its steps are
+ * @returns {string}
+ */
+const withSequentialSteps = (sequential) => 'abcdefghijklmnop'.slice(0, sequential + 1)
+    + '#q%m&x*t!w(r)k-v'.slice(0, SEQUENCE_STEPS - sequential);
 
 test('one kind of character earns less below the simple-password length', () => {
     const shortest = SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH);
@@ -205,8 +218,6 @@ test('one kind of character earns less below the simple-password length', () => 
 });
 
 test('fewer different characters than the minimum are capped', () => {
-    /** @param {number} distinct */
-    const usingOnly = (distinct) => SCATTERED.slice(0, distinct) + 'qmxqqmxxmqxmmq'.slice(distinct); // no repeat in it
     assert.equal(new Set(usingOnly(MIN_DISTINCT_CHARACTERS - 1)).size, MIN_DISTINCT_CHARACTERS - 1);
     assert.equal(assessPassword(usingOnly(MIN_DISTINCT_CHARACTERS - 1)).bits, REPETITIVE_MAX_BITS);
     assert.ok(assessPassword(usingOnly(MIN_DISTINCT_CHARACTERS)).bits > REPETITIVE_MAX_BITS);
@@ -218,16 +229,9 @@ test('a token written twice is already a repetition, capped at 20 bits', () => {
 });
 
 test('input is sequential when more than the maximum fraction of its steps are', () => {
-    const steps = 15;
-    // A run of the alphabet, then a symbol and a letter in turn: no step
-    // after the run is sequential, the run's last letter to a symbol included.
-    /** @param {number} sequential - how many of its steps are */
-    const withSequentialSteps = (sequential) => 'abcdefghijklmnop'.slice(0, sequential + 1)
-        + '#q%m&x*t!w(r)k-v'.slice(0, steps - sequential);
-    const mostAllowed = Math.floor(MAX_SEQUENTIAL_FRACTION * steps);
-    assert.equal(withSequentialSteps(mostAllowed).length, steps + 1);
-    assert.ok(assessPassword(withSequentialSteps(mostAllowed)).bits > SEQUENTIAL_MAX_BITS);
-    assert.equal(assessPassword(withSequentialSteps(mostAllowed + 1)).bits, SEQUENTIAL_MAX_BITS);
+    assert.equal(withSequentialSteps(MOST_SEQUENTIAL_STEPS).length, SEQUENCE_STEPS + 1);
+    assert.ok(assessPassword(withSequentialSteps(MOST_SEQUENTIAL_STEPS)).bits > SEQUENTIAL_MAX_BITS);
+    assert.equal(assessPassword(withSequentialSteps(MOST_SEQUENTIAL_STEPS + 1)).bits, SEQUENTIAL_MAX_BITS);
 });
 
 test("a keyboard row's first key starts a sequence only with its neighbour", () => {
@@ -285,32 +289,84 @@ test('a letter outside ASCII widens the pool, however few there are', () => {
 // An emoji is two UTF-16 units and an accent written as a combining mark is
 // a second code point, yet each is one character to the person typing it,
 // and the estimate counts it once (#553).
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** @param {string} text @returns {string[]} what the person typing it sees as its characters */
+const graphemes = (text) => Array.from(GRAPHEME_SEGMENTER.segment(text), ({ segment }) => segment);
 // Emoji outside the BMP, no two of them neighbouring code points.
 const SCATTERED_EMOJI = [...'🔑🌲🎈🐝🚀🍋🌵🎲🦊🍄🧩🐙🌙🍉🎻'];
+// U+1F600, the first of a run of smileys at consecutive code points.
+const FIRST_SMILEY = 0x1F600;
 const COMBINING_ACUTE = '\u0301';
+// No letter has a precomposed form with it, so it stays a mark after NFC.
+const COMBINING_LOW_LINE = '\u0332';
+// Two regional indicators make a flag; every flag here starts with 🇦.
+const REGIONAL_INDICATOR_A = 0x1F1E6;
+// Five skin tones on each of three hands, none of them neighbouring code points.
+const SKIN_TONES = ['\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
+const HANDS = ['👍', '👋', '✋'];
+
 /** @param {string} letters - from SCATTERED @returns {string} the same, one emoji for each letter */
 const asEmoji = (letters) => [...letters].map((letter) => SCATTERED_EMOJI[SCATTERED.indexOf(letter)]).join('');
-/** @param {string} plain @returns {string} the same, every character with a combining accent */
-const accented = (plain) => [...plain].map((character) => character + COMBINING_ACUTE).join('');
+/** @param {string} letters - from SCATTERED @returns {string} the same, one flag 🇦x for each letter */
+const asFlags = (letters) => [...letters].map((letter) => String.fromCodePoint(REGIONAL_INDICATOR_A,
+    REGIONAL_INDICATOR_A + SCATTERED.indexOf(letter))).join('');
+/** @param {string} letters - from SCATTERED @returns {string} the same, one hand in a skin tone for each letter */
+const asSkinTones = (letters) => [...letters].map((letter) => {
+    const index = SCATTERED.indexOf(letter);
+    return HANDS[Math.floor(index / SKIN_TONES.length)] + SKIN_TONES[index % SKIN_TONES.length];
+}).join('');
+/** @param {string} plain @param {string} mark @returns {string} the same, every character with the mark */
+const marked = (plain, mark) => [...plain].map((character) => character + mark).join('');
+/** @param {string} plain @returns {string} every character with a combining acute */
+const accented = (plain) => marked(plain, COMBINING_ACUTE);
+/** @param {string} plain @returns {string} the same accents, precomposed wherever a letter has a form with one */
+const precomposed = (plain) => accented(plain).normalize('NFC');
 // Emoji and combining marks are symbols outside ASCII.
 const EMOJI_POOL = SYMBOL_POOL_SIZE + NON_ASCII_POOL_SIZE;
 const ACCENTED_LETTER_POOL = LOWERCASE_POOL_SIZE + EMOJI_POOL;
 
+// Each turns letters of SCATTERED into as many characters, written another way.
+const WRITINGS = /** @type {const} */ ([
+    ['emoji', asEmoji],
+    ['flags that all start with 🇦', asFlags],
+    ['hands in skin tones', asSkinTones],
+    ['accents as combining marks', accented],
+    ['precomposed accents', precomposed],
+]);
+
+test('each way of writing the test input keeps one character for each letter', () => {
+    for (const [name, written] of WRITINGS) {
+        assert.equal(graphemes(written(SCATTERED.slice(0, SCATTERED_EMOJI.length))).length,
+            SCATTERED_EMOJI.length, name);
+        for (const distinct of [MIN_DISTINCT_CHARACTERS - 1, MIN_DISTINCT_CHARACTERS]) {
+            assert.equal(new Set(graphemes(written(usingOnly(distinct)))).size, distinct, `${distinct} ${name}`);
+        }
+    }
+});
+
 test('emoji and accented letters count one character each toward the strength limits', () => {
     for (const [name, pool, ofLength] of /** @type {const} */ ([
         ['emoji', EMOJI_POOL, (/** @type {number} */ length) => asEmoji(SCATTERED.slice(0, length))],
+        ['flags', EMOJI_POOL, (/** @type {number} */ length) => asFlags(SCATTERED.slice(0, length))],
+        ['hands in skin tones', EMOJI_POOL, (/** @type {number} */ length) => asSkinTones(SCATTERED.slice(0, length))],
         // An emoji, a zero-width joiner and another emoji draw as one.
         ['emoji joined by ZWJ', EMOJI_POOL, (/** @type {number} */ length) => SCATTERED_EMOJI.slice(0, length)
             .map((emoji) => `${emoji}\u200D🔥`).join('')],
-        ['accented letters', ACCENTED_LETTER_POOL,
+        // Every length starts with q, which has no precomposed accented form,
+        // so both writings keep a lowercase letter in the pool.
+        ['accents as combining marks', ACCENTED_LETTER_POOL,
             (/** @type {number} */ length) => accented(SCATTERED.slice(0, length))],
+        ['precomposed accents', ACCENTED_LETTER_POOL,
+            (/** @type {number} */ length) => precomposed(SCATTERED.slice(0, length))],
     ])) {
         const fewestFair = Math.ceil(MIN_ENTROPY_BITS / Math.log2(pool));
         const fewestStrong = Math.ceil(STRONG_ENTROPY_BITS / Math.log2(pool));
         for (const [length, strength] of /** @type {const} */ ([
             [fewestFair - 1, 'weak'], [fewestFair, 'fair'], [fewestStrong - 1, 'fair'], [fewestStrong, 'strong'],
         ])) {
-            const result = assessPassword(ofLength(length));
+            const password = ofLength(length);
+            assert.equal(graphemes(password).length, length, `${length} ${name}`);
+            const result = assessPassword(password);
             assertBitsNear(result.bits, length * Math.log2(pool), `${length} ${name}`);
             assert.equal(result.strength, strength, `${length} ${name}`);
         }
@@ -318,44 +374,57 @@ test('emoji and accented letters count one character each toward the strength li
 });
 
 test('six emoji in a row of code points are weak, not strong', () => {
-    const run = String.fromCodePoint(...[0, 1, 2, 3, 4, 5].map((step) => 0x1F600 + step));
+    const run = String.fromCodePoint(...[0, 1, 2, 3, 4, 5].map((step) => FIRST_SMILEY + step));
     assert.equal(assessPassword(run).strength, 'weak');
 });
 
-test('an emoji or an accented letter is one distinct character, not two', () => {
-    /** @param {number} distinct */
-    const usingOnly = (distinct) => SCATTERED.slice(0, distinct) + 'qmxqqmxxmqxmmq'.slice(distinct);
-    for (const [name, written] of /** @type {const} */ ([['emoji', asEmoji], ['accented letters', accented]])) {
+test('an emoji, a flag or an accented letter is one distinct character, not two or none', () => {
+    for (const [name, written] of WRITINGS) {
         assert.equal(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS - 1))).bits, REPETITIVE_MAX_BITS, name);
         assert.ok(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS))).bits > REPETITIVE_MAX_BITS, name);
     }
 });
 
 test('accents stacked on a letter make no different character of it', () => {
-    /** @param {number} distinct */
-    const usingOnly = (distinct) => SCATTERED.slice(0, distinct) + 'qmxqqmxxmqxmmq'.slice(distinct);
     // Each letter carries one more accent than the one before, so no two are the same cluster.
     /** @param {string} plain */
     const stacked = (plain) => [...plain].map((letter, i) => letter + COMBINING_ACUTE.repeat(i)).join('');
-    assert.equal(assessPassword(stacked(usingOnly(MIN_DISTINCT_CHARACTERS - 1))).bits, REPETITIVE_MAX_BITS);
-    assert.ok(assessPassword(stacked(usingOnly(MIN_DISTINCT_CHARACTERS))).bits > REPETITIVE_MAX_BITS);
+    for (const [name, written] of /** @type {const} */ ([
+        ['as typed', stacked], ['precomposed', (/** @type {string} */ plain) => stacked(plain).normalize('NFC')],
+    ])) {
+        assert.equal(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS - 1))).bits, REPETITIVE_MAX_BITS, name);
+        assert.ok(assessPassword(written(usingOnly(MIN_DISTINCT_CHARACTERS))).bits > REPETITIVE_MAX_BITS, name);
+    }
+});
+
+test('an accent scores the same typed precomposed or as a combining mark', () => {
+    for (const password of ['éèêëēėęàáâäãåā', 'élève-Ünïcode-ŻÓŁW', 'q́ḿx́ḱẃt́ź', 'Çà-ñ-ő-ẅ-ǘ-ḉ']) {
+        assert.deepEqual(assessPassword(password.normalize('NFD')), assessPassword(password.normalize('NFC')), password);
+    }
 });
 
 test('emoji and accented letters walk a sequence by their code points', () => {
-    const steps = 15;
-    const mostAllowed = Math.floor(MAX_SEQUENTIAL_FRACTION * steps);
     /** @param {number} sequential - how many of its steps are */
     const emojiWithSequentialSteps = (sequential) => String.fromCodePoint(
-        ...Array.from({ length: sequential + 1 }, (_, step) => 0x1F600 + step),
-    ) + SCATTERED_EMOJI.slice(0, steps - sequential).join('');
-    /** @param {number} sequential - how many of its steps are */
-    const accentedWithSequentialSteps = (sequential) => accented('abcdefghijklmnop'.slice(0, sequential + 1)
-        + '#q%m&x*t!w(r)k-v'.slice(0, steps - sequential));
-    for (const [name, withSequentialSteps] of /** @type {const} */ ([
-        ['emoji', emojiWithSequentialSteps], ['accented letters', accentedWithSequentialSteps],
+        ...Array.from({ length: sequential + 1 }, (_, step) => FIRST_SMILEY + step),
+    ) + SCATTERED_EMOJI.slice(0, SEQUENCE_STEPS - sequential).join('');
+    for (const [name, written] of /** @type {const} */ ([
+        ['emoji', emojiWithSequentialSteps],
+        // A mark that stays a mark after NFC leaves the letter it sits on in the sequence.
+        ['underlined letters', (/** @type {number} */ sequential) => marked(withSequentialSteps(sequential),
+            COMBINING_LOW_LINE)],
     ])) {
-        assert.ok(assessPassword(withSequentialSteps(mostAllowed)).bits > SEQUENTIAL_MAX_BITS, name);
-        assert.equal(assessPassword(withSequentialSteps(mostAllowed + 1)).bits, SEQUENTIAL_MAX_BITS, name);
+        assert.equal(graphemes(written(MOST_SEQUENTIAL_STEPS)).length, SEQUENCE_STEPS + 1, name);
+        assert.ok(assessPassword(written(MOST_SEQUENTIAL_STEPS)).bits > SEQUENTIAL_MAX_BITS, name);
+        assert.equal(assessPassword(written(MOST_SEQUENTIAL_STEPS + 1)).bits, SEQUENTIAL_MAX_BITS, name);
+    }
+});
+
+test('half an emoji, cut off, is one character', () => {
+    const highSurrogate = '\uD83D';
+    for (const password of [highSurrogate + SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH - 1),
+        SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH - 1) + highSurrogate]) {
+        assertBitsNear(assessPassword(password).bits, SIMPLE_PASSWORD_LENGTH * Math.log2(ACCENTED_LETTER_POOL));
     }
 });
 
