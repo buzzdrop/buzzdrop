@@ -177,8 +177,8 @@ describe('in Polish', () => {
 
         await upload.sendNote('kod do bramy', undefined, { server: 'too-large' });
 
-        expect(upload.sendError()).toBe('Ten plik jest za duży dla tego serwera.');
-        expect(screen.getByText('Ten plik jest za duży dla tego serwera.')).toHaveRole('alert');
+        expect(upload.sendError()).toBe('Ta notatka jest za duża dla tego serwera.');
+        expect(screen.getByText('Ta notatka jest za duża dla tego serwera.')).toHaveRole('alert');
     });
 
     it('says in Polish that an expired session must log in again to send', async () => {

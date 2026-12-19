@@ -2,7 +2,7 @@
 // pages can't show through their screens (docs/frontend-test-strategy.md §7,
 // JS integration).
 import { describe, expect, it, vi } from 'vitest';
-import { BASE64_CHUNK_BYTES, claimShare, createShare, DROP_FORM_BYTES, maxDropFileBytes, maxDropNoteBytes } from '../../../static/js/features/share-protocol/index.js';
+import { BASE64_CHUNK_BYTES, BASE64_GROUP_BYTES, BASE64_GROUP_CHARS, claimShare, createShare, DROP_FORM_BYTES, maxDropFileBytes, maxDropNoteBytes } from '../../../static/js/features/share-protocol/index.js';
 import { MAX_NAME_BYTES } from '../../../static/js/lib/bkp.js';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
 import { makeProtocolFake } from '../support/protocol-fake.js';
@@ -306,9 +306,32 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
             expect(maxDropNoteBytes(maxBytes, WIDEST_OPTIONS)).toBeLessThan(maxDropNoteBytes(maxBytes, NO_OPTIONS));
         });
 
+        // Without a memo or an email, the sealed note or file fills all the
+        // room DROP_FORM_BYTES leaves, and one byte more is over it.
+        it.each([4096, 4097, 4098, 4099])('the longest note for a %i-byte request fills its room, and one byte more is over it', async (maxBytes) => {
+            const room = maxBytes - DROP_FORM_BYTES;
+            const noteChars = async (/** @type {number} */ length) => String(
+                (await uploadedForm({ kind: 'text', bytes: new Uint8Array(length) }, NO_OPTIONS)).get('note_text')).length;
+            const longest = maxDropNoteBytes(maxBytes, NO_OPTIONS);
+
+            expect(await noteChars(longest)).toBeLessThanOrEqual(room);
+            expect(room - await noteChars(longest)).toBeLessThan(BASE64_GROUP_CHARS);
+            expect(await noteChars(longest + 1)).toBeGreaterThan(room);
+        });
+
+        it('the longest file fills its room to the byte, and one byte more is over it', async () => {
+            const maxBytes = 8192;
+            const sent = async (/** @type {number} */ length) => {
+                const file = sealedFile(await uploadedForm({ kind: 'file', name: 'plan.txt', bytes: new Uint8Array(length) }, NO_OPTIONS));
+                return file.size + file.name.length;
+            };
+            const longest = maxDropFileBytes(maxBytes, 'plan.txt', NO_OPTIONS);
+
+            expect(await sent(longest)).toBe(maxBytes - DROP_FORM_BYTES);
+            expect(await sent(longest + 1)).toBe(maxBytes - DROP_FORM_BYTES + 1);
+        });
+
         it('the shortest note that fills its base64 needs room for its envelope', async () => {
-            // Base64 writes every 3 bytes as 4 characters, padding the last group.
-            const BASE64_GROUP_BYTES = 3;
             const length = BASE64_GROUP_BYTES - (shareCrypto.MIN_BLOB_LENGTH % BASE64_GROUP_BYTES);
             const form = await uploadedForm({ kind: 'text', bytes: new Uint8Array(length) }, NO_OPTIONS);
             const smallest = DROP_FORM_BYTES + String(form.get('note_text')).length;
@@ -325,8 +348,8 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
             ['a short name', 'plan.txt'],
             ['a name of two-byte letters', 'żółć.żółć'],
             ['a name with no dot, all extension', 'readme'],
-            ['the longest name sent whole', `${'n'.repeat(MAX_NAME_BYTES - 4)}.txt`],
-            ['a name one byte too long to be sent whole', `${'n'.repeat(MAX_NAME_BYTES - 3)}.txt`],
+            ['the longest name sent whole', `${'n'.repeat(MAX_NAME_BYTES - '.txt'.length)}.txt`],
+            ['a name one byte too long to be sent whole', `${'n'.repeat(MAX_NAME_BYTES - '.txt'.length + 1)}.txt`],
             ['a name cut in the middle of a two-byte letter', `${'ż'.repeat(Math.ceil(MAX_NAME_BYTES / 2))}.txt`],
         ])('the longest file under %s fits in the request, with every option', async (_, name) => {
             // Room for the longest name, the form, the options and the envelope, and some data.

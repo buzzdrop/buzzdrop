@@ -472,6 +472,8 @@ describe('index page', () => {
         // and the file's name have two-byte letters: the cap counts bytes.
         const REQUEST_BYTES = DROP_FORM_BYTES + 256;
         const NO_OPTIONS = { expiry: '', privateNote: '', notifyOnOpen: false, notificationEmail: '' };
+        // 'żó' is 2 characters and 4 bytes, so padding to 2 characters fewer
+        // than the byte limit gives a note of exactly that many bytes.
         const LONGEST_NOTE = 'żó'.padEnd(maxDropNoteBytes(REQUEST_BYTES, NO_OPTIONS) - 2, 'x');
         const FILE_NAME = 'żółć.pdf';
         const LONGEST_FILE = maxDropFileBytes(REQUEST_BYTES, FILE_NAME, NO_OPTIONS);
@@ -556,8 +558,8 @@ describe('index page', () => {
 
             await upload.sendNote('the gate code', SIX_WORDS, { server: 'too-large' });
 
-            expect(upload.sendError()).toBe('That file is too large for this server.');
-            expect(screen.getByText('That file is too large for this server.')).toHaveRole('alert');
+            expect(upload.sendError()).toBe('That note is too large for this server.');
+            expect(screen.getByText('That note is too large for this server.')).toHaveRole('alert');
         });
 
         it('an expired session says to log in again', async () => {
@@ -587,7 +589,7 @@ describe('index page', () => {
             await upload.send();
 
             expect(upload.sendError()).toBe('');
-            expect(screen.queryByText('That file is too large for this server.')).not.toBeInTheDocument();
+            expect(screen.queryByText('That note is too large for this server.')).not.toBeInTheDocument();
             expect(upload.requestsSent()).toHaveLength(requests);
         });
     });

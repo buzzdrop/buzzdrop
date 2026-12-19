@@ -126,7 +126,10 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
             deps.navigate(buildOneClickLink(`/success/${result.fileId}`, password));
             return;
         }
-        error.textContent = result.kind === 'refused' ? refusals.text(result.reason) : strings.text('unreachable');
+        // The server has one code for a request over its cap, a note's too.
+        const reason = result.kind === 'refused' && result.reason === 'file_too_large' && payload.kind === 'text'
+            ? 'note_too_large' : result.kind === 'refused' ? result.reason : null;
+        error.textContent = reason ? refusals.text(reason) : strings.text('unreachable');
         uploadInProgress = false;
         sendBtn.disabled = false;
         sendBtn.hidden = false;

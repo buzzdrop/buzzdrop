@@ -161,6 +161,10 @@ export const DROP_FORM_BYTES = 2048;
 
 const encoder = new TextEncoder();
 
+// Base64 writes every group of 3 bytes as 4 characters.
+export const BASE64_GROUP_BYTES = 3;
+export const BASE64_GROUP_CHARS = 4;
+
 /**
  * The bytes the options take beyond DROP_FORM_BYTES: the memo and the email,
  * in UTF-8, with every line break sent as CRLF, as a multipart form sends it.
@@ -174,14 +178,15 @@ function optionBytes(options) {
 
 /**
  * The longest note, in bytes, that fits in a request of `maxRequestBytes`
- * sent with `options`: sealing adds an envelope, and base64 turns every 3
- * bytes into 4.
+ * sent with `options`: sealing adds an envelope, and base64 turns every
+ * BASE64_GROUP_BYTES into BASE64_GROUP_CHARS.
  * @param {number} maxRequestBytes - the server's cap on the whole request
  * @param {ShareOptions} options
  * @returns {number}
  */
 export function maxDropNoteBytes(maxRequestBytes, options) {
-    const sealed = Math.floor((maxRequestBytes - DROP_FORM_BYTES - optionBytes(options)) / 4) * 3;
+    const groups = Math.floor((maxRequestBytes - DROP_FORM_BYTES - optionBytes(options)) / BASE64_GROUP_CHARS);
+    const sealed = groups * BASE64_GROUP_BYTES;
     return Math.max(0, sealed - MIN_BLOB_LENGTH);
 }
 
