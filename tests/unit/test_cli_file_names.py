@@ -13,6 +13,7 @@ from conftest import import_buzz
 buzz = import_buzz()
 
 NOT_UTF8 = os.fsdecode(b'caf\xe9')  # 'café' in Latin-1
+HALF_A_LETTER = os.fsdecode('ż'.encode('utf-8')[:1])  # the first of its two bytes
 
 
 class _Spent(Exception):
@@ -32,40 +33,90 @@ def _run_main(monkeypatch, capsys, path, ends=SystemExit):
     return capsys.readouterr().err
 
 
-@pytest.mark.parametrize('name, shown', [
-    (NOT_UTF8 + '.pdf', 'caf\ufffd.pdf'),        # in the name
-    ('report.' + NOT_UTF8, 'report.caf\ufffd'),  # in the extension
-])
-def test_a_file_whose_name_is_not_utf8_is_refused_before_a_key_share_is_taken(
-        monkeypatch, capsys, tmp_path, name, shown):
-    err = _run_main(monkeypatch, capsys, os.path.join(tmp_path, name))
-
-    assert 'not valid UTF-8' in err
-    assert shown in err  # printing the name doesn't crash on it either
+def _pretend_it_exists(monkeypatch, path, is_dir=False):
+    """Make `path`, which can't be created here, exist for the CLI."""
+    real_exists, real_isdir = os.path.exists, os.path.isdir
+    monkeypatch.setattr(buzz.os.path, 'exists', lambda p: p == path or real_exists(p))
+    monkeypatch.setattr(buzz.os.path, 'isdir', lambda p: (p == path and is_dir) or real_isdir(p))
 
 
-def test_a_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):
-    err = _run_main(monkeypatch, capsys, os.path.join(tmp_path, NOT_UTF8) + '/')
-
-    assert 'not valid UTF-8' in err
-
-
-def test_a_file_inside_a_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):
+def _photos_also_holding(monkeypatch, tmp_path, subfolder, name):
+    """A real folder photos/ with a.jpg; its walk also finds `name` in `subfolder` ('' for itself)."""
     folder = tmp_path / 'photos'
     folder.mkdir()
     (folder / 'a.jpg').write_bytes(b'jpg')
     real_walk = os.walk
 
     def walk(path):
-        for root, dirs, files in real_walk(path):
-            yield root, dirs, [*files, NOT_UTF8 + '.jpg']
+        yield from real_walk(path)
+        yield os.path.join(path, subfolder), [], [name]
 
     monkeypatch.setattr(buzz.os, 'walk', walk)
+    return folder
+
+
+@pytest.mark.parametrize('name, shown', [
+    (NOT_UTF8 + '.pdf', 'caf\ufffd.pdf'),                 # in the name
+    ('report.' + NOT_UTF8, 'report.caf\ufffd'),           # in the extension
+    ('za' + HALF_A_LETTER + '.pdf', 'za\ufffd.pdf'),      # a letter cut in the middle
+])
+def test_a_file_whose_name_is_not_utf8_is_refused_before_a_key_share_is_taken(
+        monkeypatch, capsys, tmp_path, name, shown):
+    path = os.path.join(tmp_path, name)
+    _pretend_it_exists(monkeypatch, path)
+
+    err = _run_main(monkeypatch, capsys, path)
+
+    assert 'not valid UTF-8' in err
+    assert shown in err  # printing the name doesn't crash on it either
+
+
+def test_a_missing_file_whose_name_is_not_utf8_is_not_found(monkeypatch, capsys, tmp_path):
+    err = _run_main(monkeypatch, capsys, os.path.join(tmp_path, NOT_UTF8 + '.pdf'))
+
+    assert 'not found' in err
+    assert 'caf\ufffd.pdf' in err
+
+
+def test_a_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):
+    path = os.path.join(tmp_path, NOT_UTF8) + '/'
+    _pretend_it_exists(monkeypatch, path, is_dir=True)
+
+    err = _run_main(monkeypatch, capsys, path)
+
+    assert 'not valid UTF-8' in err
+
+
+def test_the_current_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):
+    folder = tmp_path / 'photos'
+    folder.mkdir()
+    (folder / 'a.jpg').write_bytes(b'jpg')
+    monkeypatch.chdir(folder)
+    # `buzz .` names the archive's entries after the folder's real name.
+    real_abspath = os.path.abspath
+    monkeypatch.setattr(buzz.os.path, 'abspath', lambda p: real_abspath(p).replace(
+        str(folder), os.path.join(tmp_path, NOT_UTF8)))
+
+    err = _run_main(monkeypatch, capsys, '.')
+
+    assert 'caf\ufffd/a.jpg' in err
+
+
+def test_a_file_inside_a_folder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):
+    folder = _photos_also_holding(monkeypatch, tmp_path, '', NOT_UTF8 + '.jpg')
 
     err = _run_main(monkeypatch, capsys, str(folder))
 
     assert 'not valid UTF-8' in err
     assert 'caf\ufffd.jpg' in err
+
+
+def test_a_file_in_a_subfolder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):
+    folder = _photos_also_holding(monkeypatch, tmp_path, NOT_UTF8, 'ok.jpg')
+
+    err = _run_main(monkeypatch, capsys, str(folder))
+
+    assert 'caf\ufffd/ok.jpg' in err
 
 
 @pytest.mark.parametrize('name', ['a.txt', 'zażółć.txt', '😀.txt', 'cafe\u0301.txt'])
@@ -82,23 +133,6 @@ def test_a_folder_of_utf8_names_goes_on_to_the_key_share(monkeypatch, capsys, tm
     (folder / '😀.jpg').write_bytes(b'jpg')
 
     _run_main(monkeypatch, capsys, str(folder), ends=_Spent)
-
-
-def test_a_file_in_a_subfolder_whose_name_is_not_utf8_is_refused(monkeypatch, capsys, tmp_path):
-    folder = tmp_path / 'photos'
-    folder.mkdir()
-    (folder / 'a.jpg').write_bytes(b'jpg')
-    real_walk = os.walk
-
-    def walk(path):
-        yield from real_walk(path)
-        yield os.path.join(path, NOT_UTF8), [], ['ok.jpg']
-
-    monkeypatch.setattr(buzz.os, 'walk', walk)
-
-    err = _run_main(monkeypatch, capsys, str(folder))
-
-    assert 'caf\ufffd/ok.jpg' in err
 
 
 def test_an_empty_folder_goes_on_to_the_key_share(monkeypatch, capsys, tmp_path):

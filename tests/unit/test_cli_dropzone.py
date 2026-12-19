@@ -220,6 +220,23 @@ class _BrokenBlob(_Blob):
         raise self.error
 
 
+def _collect_answered_with(monkeypatch, output, submission):
+    """Collect, with the release passing and /submission answered with `submission`."""
+    def respond(method, server, token, path, **_kwargs):
+        if path.endswith('/release'):
+            return _Answer({'ws': WS})
+        if path.endswith('/submission'):
+            return submission
+        return _Answer({'salt': SALT, 'status': 'active', 'submission': {'wk': WK, 'type': 'file'}})
+
+    monkeypatch.setattr(buzz, '_dropzone_request', respond)
+    monkeypatch.setattr(buzz, '_report_dropzone_result', lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
+    with pytest.raises(SystemExit):
+        buzz.cmd_dropzone_collect(argparse.Namespace(
+            server=None, insecure=False, dropzone_id='dz-1', password='pw', output=output))
+
+
 @pytest.mark.parametrize('error', [
     'ChunkedEncodingError',  # the connection broke
     'ConnectionError',       # a read timed out: requests wraps urllib3's ReadTimeoutError in it
@@ -227,27 +244,41 @@ class _BrokenBlob(_Blob):
 def test_a_submission_that_breaks_off_says_it_is_lost(monkeypatch, capsys, tmp_path, error):
     requests = pytest.importorskip('requests')
 
-    def respond(method, server, token, path, **_kwargs):
-        if path.endswith('/release'):
-            return _Answer({'ws': WS})
-        if path.endswith('/submission'):
-            return _BrokenBlob(getattr(requests.exceptions, error)('boom'))
-        return _Answer({'salt': SALT, 'status': 'active', 'submission': {'wk': WK, 'type': 'file'}})
-
-    monkeypatch.setattr(buzz, '_dropzone_request', respond)
-    monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
-    with pytest.raises(SystemExit):
-        buzz.cmd_dropzone_collect(argparse.Namespace(
-            server=None, insecure=False, dropzone_id='dz-1', password='pw', output=str(tmp_path)))
+    _collect_answered_with(monkeypatch, str(tmp_path),
+                           _BrokenBlob(getattr(requests.exceptions, error)('boom')))
 
     err = capsys.readouterr().err
     assert 'boom' in err
-    assert 'submission is lost' in err
+    assert buzz._SUBMISSION_LOST in err
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize('missing', [1, buzz.DOWNLOAD_CHUNK_SIZE])
+def test_a_submission_that_ends_short_without_an_error_says_it_is_lost(
+        monkeypatch, capsys, tmp_path, missing):
+    blob = b'x' * buzz.DOWNLOAD_CHUNK_SIZE
+
+    _collect_answered_with(monkeypatch, str(tmp_path), _Blob(blob, len(blob) + missing))
+
+    err = capsys.readouterr().err
+    assert f'{len(blob)} of {len(blob) + missing} bytes' in err
+    assert buzz._SUBMISSION_LOST in err
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_submission_that_doesnt_decrypt_says_it_is_lost(monkeypatch, capsys, tmp_path):
+    blob = b'x' * buzz.DOWNLOAD_CHUNK_SIZE
+
+    _collect_answered_with(monkeypatch, str(tmp_path), _Blob(blob, len(blob)))
+
+    err = capsys.readouterr().err
+    assert 'decryption failed' in err
+    assert buzz._SUBMISSION_LOST.capitalize() in err
+
+
 @pytest.mark.parametrize('error', ['ReadTimeout', 'ConnectionError'])
-def test_a_submission_whose_answer_never_comes_says_it_may_be_lost(monkeypatch, capsys, error):
+def test_a_submission_whose_answer_never_comes_says_it_is_lost_if_the_server_got_the_request(
+        monkeypatch, capsys, error):
     requests = pytest.importorskip('requests')
 
     def send(method, url, **_kwargs):
@@ -263,4 +294,4 @@ def test_a_submission_whose_answer_never_comes_says_it_may_be_lost(monkeypatch, 
         buzz.cmd_dropzone_collect(argparse.Namespace(
             server=None, insecure=False, dropzone_id='dz-1', password='pw', output=None))
 
-    assert 'the submission is lost' in capsys.readouterr().err
+    assert f'If the server got the request, {buzz._SUBMISSION_LOST}.' in capsys.readouterr().err

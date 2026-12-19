@@ -1131,34 +1131,46 @@ def _render_progress(done: int, total: int, label: str = "") -> None:
     )
 
 
+def _zip_entries(path: str) -> list:
+    """(file, name in the archive) for each file _zip_path puts in it.
+
+    A folder's entries start with the folder's own name, taken from its
+    absolute path, so `buzz .` names them after the current folder.
+    """
+    if not os.path.isdir(path):
+        return [(path, os.path.basename(path))]
+    base = os.path.dirname(os.path.abspath(path))
+    return [(full, os.path.relpath(full, base))
+            for root, _dirs, files in os.walk(path)
+            for full in (os.path.join(root, fname) for fname in files)]
+
+
+def _zip_name(path: str) -> str:
+    """The name a zipped file or folder is sent under."""
+    return os.path.basename(path.rstrip('/\\')) + '.zip'
+
+
 def _zip_path(path: str) -> bytes:
     """Return an in-memory ZIP archive of a file or directory (recursive)."""
     buf = BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
-        if os.path.isdir(path):
-            base = os.path.dirname(os.path.abspath(path))
-            for root, _dirs, files in os.walk(path):
-                for fname in files:
-                    full = os.path.join(root, fname)
-                    zf.write(full, os.path.relpath(full, base))
-        else:
-            zf.write(path, os.path.basename(path))
+        for full, name in _zip_entries(path):
+            zf.write(full, name)
     return buf.getvalue()
 
 
-def _name_not_utf8(path: str):
+def _name_not_utf8(path: str, zipped: bool):
     """The first name the drop would carry that isn't valid UTF-8, or None.
 
     Linux allows any bytes in a name; Python decodes the ones that aren't
     UTF-8 as surrogate escapes, which the encrypted name, the multipart
-    name and the ZIP entries can't encode (#552). For a folder that is
-    its own name and the path of every file it zips.
+    name and the ZIP entries can't encode (#552). A zipped drop carries
+    its own name and the name of every entry.
     """
-    top = path.rstrip('/\\')
-    names = [os.path.basename(top)]
-    if os.path.isdir(path):
-        names += [os.path.relpath(os.path.join(root, fname), top)
-                  for root, _dirs, files in os.walk(path) for fname in files]
+    if zipped:
+        names = [_zip_name(path)] + [name for _full, name in _zip_entries(path)]
+    else:
+        names = [os.path.basename(path)]
     for name in names:
         try:
             name.encode('utf-8')
@@ -1830,9 +1842,15 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
     """
     One Bearer-authed dropzone API call. Returns the Response for the
     caller to interpret (403s and 410s carry meaning per route); exits on
-    transport errors and 401. failure_note follows the transport error,
-    for a call the server may have acted on before the answer was lost.
+    transport errors and 401. failure_note, a sentence, follows a
+    transport error, for a call the server may have acted on before the
+    answer was lost.
     """
+    def fail(message: str):
+        print(f"{message}. {failure_note}" if failure_note else message,
+              file=sys.stderr)
+        sys.exit(1)
+
     requests = _requests()
     try:
         resp = requests.request(
@@ -1848,13 +1866,9 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
             stream=stream,
         )
     except requests.ConnectionError:
-        print(f"Error: could not connect to {server}{failure_note}",
-              file=sys.stderr)
-        sys.exit(1)
+        fail(f"Error: could not connect to {server}")
     except requests.RequestException as exc:
-        print(f"Error: {method} {path} failed: {exc}{failure_note}",
-              file=sys.stderr)
-        sys.exit(1)
+        fail(f"Error: {method} {path} failed: {exc}")
     if resp.status_code == 401:
         print(
             "Error: authentication failed — check your token in ~/.buzz_token "
@@ -1864,6 +1878,10 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
         sys.exit(1)
     return resp
 
+
+# Why a collect that breaks off can't be tried again: the server deletes
+# the submission once it has started sending it (app.py, generate()).
+_SUBMISSION_LOST = 'the submission is lost: it can be collected only once'
 
 # The `code` the server's rate limit puts on its 429 (app.py's 429 handler).
 _RATE_LIMITED_CODE = 'rate_limited'
@@ -2085,16 +2103,15 @@ def cmd_dropzone_collect(args) -> None:
               file=sys.stderr)
         sys.exit(1)
 
-    # The claim is consumed before the body streams — one shot, like
+    # The submission is spent before the body streams — one shot, like
     # /download; a broken transfer cannot resume. The ticket proves we
-    # hold the released wS: without it the bare URL can't burn the claim.
+    # hold the released wS: without it the bare URL can't spend it.
     collect_ticket = _hkdf(ws, b'\x00' * 32,
                            _HKDF_INFO_DZ_COLLECT_TICKET).hex()
     resp = _dropzone_request(
         'GET', server, token, f'/dropzones/{dropzone_id}/submission',
         stream=True, extra_headers={'X-Collect-Ticket': collect_ticket},
-        failure_note=". If the server got the request, the submission is "
-                     "lost: it can be collected only once.")
+        failure_note=f"If the server got the request, {_SUBMISSION_LOST}.")
     if resp.status_code == 403:
         print("Error: dropzone is not released.", file=sys.stderr)
         sys.exit(1)
@@ -2118,16 +2135,20 @@ def cmd_dropzone_collect(args) -> None:
             if total:
                 _render_progress(done, total, "Downloading")
     except requests.RequestException as exc:
-        # A timeout or a broken connection mid-stream (#552). The claim
-        # was spent when the stream began, so nothing can retry it.
-        if total:
-            print()
-        print(f"Error: collecting broke off ({exc}). A submission can be "
-              "collected only once, so the submission is lost.",
-              file=sys.stderr)
-        sys.exit(1)
+        # A timeout or a broken connection mid-stream (#552). The server
+        # deleted the submission when the stream began, so nothing can
+        # collect it again.
+        broke_off = str(exc)
+    else:
+        # A connection that closes early but cleanly raises nothing.
+        broke_off = (f"{done} of {total} bytes came"
+                     if done < total else None)
     if total:
         print()
+    if broke_off is not None:
+        print(f"Error: collecting broke off ({broke_off}), so "
+              f"{_SUBMISSION_LOST}.", file=sys.stderr)
+        sys.exit(1)
     blob = b''.join(chunks)
 
     try:
@@ -2137,7 +2158,10 @@ def cmd_dropzone_collect(args) -> None:
     except Exception as exc:
         _report_dropzone_result(
             server, token, dropzone_id, success=False, receipt=None)
-        print(f"Error: decryption failed: {exc}", file=sys.stderr)
+        # The server deleted the submission as it sent it, so this is
+        # final too, whether the bytes were cut off or damaged.
+        print(f"Error: decryption failed: {exc}. "
+              f"{_SUBMISSION_LOST.capitalize()}.", file=sys.stderr)
         sys.exit(1)
 
     if submission.get('type') == 'text' and not args.output:
@@ -2328,9 +2352,17 @@ def main():
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
 
-    # Before anything else: the server must not spend a key share on a
-    # drop whose name can't be encrypted.
-    bad_name = _name_not_utf8(args.file)
+    if not os.path.exists(args.file):
+        print(f"Error: file or directory not found: {_shown_name(args.file)}",
+              file=sys.stderr)
+        sys.exit(1)
+
+    is_dir = os.path.isdir(args.file)
+    should_zip = args.zip or is_dir
+
+    # Before anything is read or sent: the server must not spend a key
+    # share on a drop whose name can't be encrypted.
+    bad_name = _name_not_utf8(args.file, should_zip)
     if bad_name is not None:
         print(
             f"Error: the name {_shown_name(bad_name)} is not valid UTF-8 — "
@@ -2338,13 +2370,6 @@ def main():
             file=sys.stderr,
         )
         sys.exit(1)
-
-    if not os.path.exists(args.file):
-        print(f"Error: file or directory not found: {args.file}", file=sys.stderr)
-        sys.exit(1)
-
-    is_dir = os.path.isdir(args.file)
-    should_zip = args.zip or is_dir
 
     # Determine password
     password = args.password
@@ -2365,7 +2390,7 @@ def main():
             end=' ', flush=True,
         )
         file_bytes = _zip_path(args.file)
-        upload_name = os.path.basename(args.file.rstrip('/\\')) + '.zip'
+        upload_name = _zip_name(args.file)
         print(f"done  →  {_format_size(len(file_bytes))}")
     else:
         try:
