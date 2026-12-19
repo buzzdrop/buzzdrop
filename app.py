@@ -1233,11 +1233,13 @@ def create_api_token():
     data = request.get_json(silent=True)
     if data is None and not request.get_data():
         data = {}
-    if not isinstance(data, dict):
-        return {'error': 'Invalid request', 'code': 'invalid_request'}, 400
     current_user = get_current_user()
     current_username = current_user['username']
-    requested_username = data.get('username') or current_username
+    # A body that isn't a JSON object, or a username that isn't a string,
+    # can't name the token's owner.
+    requested_username = (
+        (data.get('username') or current_username) if isinstance(data, dict) else None
+    )
     if not isinstance(requested_username, str):
         return {'error': 'Invalid request', 'code': 'invalid_request'}, 400
     requested_expiry_days = data.get('expires_in_days', DEFAULT_TOKEN_EXPIRY_DAYS)

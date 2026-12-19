@@ -1493,7 +1493,8 @@ class SQLiteTokenStore(_SQLiteStoreBase, TokenStore):
         return cursor.rowcount > 0
 
     def remove_by_ids(self, doc_ids: Iterable[int]) -> int:
-        # An id SQLite can't hold names no row, and binding it would raise.
+        # Skip ids outside SQLite's INTEGER range: no row can have one, and
+        # passing one to the query raises OverflowError.
         ids = [doc_id for doc_id in doc_ids if _is_storable_integer(doc_id)]
         if not ids:
             return 0
