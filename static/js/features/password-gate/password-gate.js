@@ -1,7 +1,7 @@
 // A password field with its strength meter, Show/Hide, Generate, and the gate
 // every upload and new dropzone passes through. The server never sees the
 // password (encryption is client-side), so each client must refuse a weak
-// key itself: this gate in the browser, password_refusal in the `buzz` CLI
+// key itself: this gate in the browser, gate_refusal in the `buzz` CLI
 // (#546).
 
 import { formatNumber } from '../../lib/format.js';

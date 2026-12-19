@@ -1417,7 +1417,7 @@ DROPZONE_ADVICE = 'Use a longer passphrase.'
 
 
 # The refusal of a password from argv with bytes that aren't UTF-8.
-PASSWORD_NOT_UTF8 = ("Error: the password is not valid UTF-8 — "
+NOT_UTF8_REFUSAL = ("Error: the password is not valid UTF-8 — "
                      "set your terminal to UTF-8 and type it again.")
 
 
@@ -1439,11 +1439,11 @@ def _missing_or_not_utf8(password: str) -> str | None:
     if not password:
         return "Error: the password is empty."
     if _not_utf8(password):
-        return PASSWORD_NOT_UTF8
+        return NOT_UTF8_REFUSAL
     return None
 
 
-def password_refusal(password: str, advice: str) -> str | None:
+def gate_refusal(password: str, advice: str) -> str | None:
     """Why a drop or a new dropzone can't use `password`, or None if it can.
 
     The browser's gate in the CLI: missing, common or too weak, followed
@@ -1456,7 +1456,7 @@ def password_refusal(password: str, advice: str) -> str | None:
     if not password:
         return f"Error: the password is empty. {advice}"
     if _not_utf8(password):
-        return PASSWORD_NOT_UTF8
+        return NOT_UTF8_REFUSAL
     result = assess_password(password)
     if result['strength'] == 'common':
         return ("Error: password rejected: it is one of the most common "
@@ -2185,13 +2185,13 @@ def _dropzone_error(resp, prefix: str = "Error") -> None:
 def _dropzone_password(provided: str, new: bool = False) -> str:
     """The -p/--password value, or a getpass prompt.
 
-    A new zone's password must pass the browser's gate (password_refusal),
+    A new zone's password must pass the browser's gate (gate_refusal),
     and a typed one is confirmed; an existing zone's was judged when it was
     made, so only one the key derivation can't encode is refused.
     """
     import getpass
     password = provided if provided is not None else getpass.getpass("Dropzone password: ")
-    refusal = (password_refusal(password, DROPZONE_ADVICE) if new
+    refusal = (gate_refusal(password, DROPZONE_ADVICE) if new
                else _missing_or_not_utf8(password))
     if refusal:
         print(refusal, file=sys.stderr)
@@ -2637,7 +2637,7 @@ def main():
     if password_generated:
         password = generate_passphrase()
     else:
-        refusal = password_refusal(password, DROP_ADVICE)
+        refusal = gate_refusal(password, DROP_ADVICE)
         if refusal:
             print(refusal, file=sys.stderr)
             sys.exit(1)

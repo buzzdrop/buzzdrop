@@ -87,27 +87,27 @@ def test_the_cli_walks_the_browsers_keyboard_rows():
 
 def test_a_generated_passphrase_passes_the_gate():
     for _ in range(10):
-        assert buzz.password_refusal(buzz.generate_passphrase(), buzz.DROP_ADVICE) is None
+        assert buzz.gate_refusal(buzz.generate_passphrase(), buzz.DROP_ADVICE) is None
 
 
 # --- What the CLI says when it refuses ---------------------------------------
 
 def test_a_missing_password_is_refused_as_missing():
-    refusal = buzz.password_refusal('', buzz.DROP_ADVICE)
+    refusal = buzz.gate_refusal('', buzz.DROP_ADVICE)
 
     assert 'empty' in refusal
     assert buzz.DROP_ADVICE in refusal
 
 
 def test_a_common_password_is_refused_as_common():
-    refusal = buzz.password_refusal(COMMON, buzz.DROPZONE_ADVICE)
+    refusal = buzz.gate_refusal(COMMON, buzz.DROPZONE_ADVICE)
 
     assert 'common' in refusal
     assert buzz.DROPZONE_ADVICE in refusal
 
 
 def test_a_weak_password_is_refused_with_the_floor_it_falls_short_of():
-    refusal = buzz.password_refusal(WEAK, buzz.DROP_ADVICE)
+    refusal = buzz.gate_refusal(WEAK, buzz.DROP_ADVICE)
 
     assert 'too weak' in refusal
     assert f'under {buzz.MIN_ENTROPY_BITS} bits' in refusal
@@ -122,16 +122,16 @@ def test_a_refusal_shows_nothing_measured_from_the_password(weaker, weak):
     """stderr ends up in logs: it may say that a password is too weak, never
     how weak, since its bits tell a reader how long it is and what it is made of."""
     assert buzz.assess_password(weaker)['bits'] != buzz.assess_password(weak)['bits']
-    assert buzz.password_refusal(weaker, buzz.DROP_ADVICE) == buzz.password_refusal(weak, buzz.DROP_ADVICE)
+    assert buzz.gate_refusal(weaker, buzz.DROP_ADVICE) == buzz.gate_refusal(weak, buzz.DROP_ADVICE)
 
 
 @pytest.mark.parametrize('password', [FAIR, 'qmxkwtzbnphvrjdy', 'abacus-abdomen-abide-ability'])
 def test_a_fair_or_strong_password_is_accepted(password):
-    assert buzz.password_refusal(password, buzz.DROP_ADVICE) is None
+    assert buzz.gate_refusal(password, buzz.DROP_ADVICE) is None
 
 
 def test_a_password_that_is_not_utf8_is_refused_before_it_reaches_the_key_derivation():
-    refusal = buzz.password_refusal(NOT_UTF8, buzz.DROP_ADVICE)
+    refusal = buzz.gate_refusal(NOT_UTF8, buzz.DROP_ADVICE)
 
     assert 'not valid UTF-8' in refusal
 
