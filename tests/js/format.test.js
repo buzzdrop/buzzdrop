@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clockTime, formatNumber, formatPercent, fullTime, localInstant, parseTimestamp, relativeTime, showTime, timeZoneName } from '../../static/js/lib/format.js';
+import {
+    clockTime, DAYS_PER_MONTH, DAYS_PER_YEAR, MONTHS_PER_YEAR, formatNumber, formatPercent, fullTime, localInstant, parseTimestamp, relativeTime, showTime, timeZoneName,
+} from '../../static/js/lib/format.js';
 
 test('numbers follow the language', () => {
     assert.equal(formatNumber(12345, 'en'), '12,345');
@@ -109,15 +111,19 @@ test('counts days, months and years further out', () => {
 const daysAgo = (days) => relativeTime(Date.UTC(2026, 9, 6 - days, 12), NOW, WARSAW);
 
 test('days give way to months, and months to years', () => {
-    assert.equal(daysAgo(29), '29 days ago');
-    assert.equal(daysAgo(30), 'last month');
-    assert.equal(daysAgo(44), 'last month');
-    assert.equal(daysAgo(45), '2 months ago');
-    // 11.5 months of 30 days rounds to the twelfth, which is a year.
-    assert.equal(daysAgo(344), '11 months ago');
-    assert.equal(daysAgo(345), 'last year');
-    assert.equal(daysAgo(547), 'last year');
-    assert.equal(daysAgo(548), '2 years ago');
+    // Each unit rounds to the nearest whole one, so a unit and a half is the
+    // first that reads as two.
+    const halfMonth = DAYS_PER_MONTH / 2;
+    assert.equal(daysAgo(DAYS_PER_MONTH - 1), `${DAYS_PER_MONTH - 1} days ago`);
+    assert.equal(daysAgo(DAYS_PER_MONTH), 'last month');
+    assert.equal(daysAgo(DAYS_PER_MONTH + halfMonth - 1), 'last month');
+    assert.equal(daysAgo(DAYS_PER_MONTH + halfMonth), '2 months ago');
+    // Half a month short of a year rounds up to the year's last month, which is a year.
+    const firstDayOfAYear = (MONTHS_PER_YEAR - 1) * DAYS_PER_MONTH + halfMonth;
+    assert.equal(daysAgo(firstDayOfAYear - 1), `${MONTHS_PER_YEAR - 1} months ago`);
+    assert.equal(daysAgo(firstDayOfAYear), 'last year');
+    assert.equal(daysAgo(Math.floor(1.5 * DAYS_PER_YEAR)), 'last year');
+    assert.equal(daysAgo(Math.ceil(1.5 * DAYS_PER_YEAR)), '2 years ago');
 });
 
 test('writes relative times in the page\'s language', () => {

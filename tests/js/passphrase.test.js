@@ -5,15 +5,25 @@ import { EFF_WORDLIST } from '../../static/js/lib/eff-wordlist.js';
 import {
     assessPassword,
     COMMON_PASSWORD_BITS,
+    DIGIT_POOL_SIZE,
     DIGIT_TAIL_PENALTY_BITS,
     generatePassphrase,
+    LOWERCASE_POOL_SIZE,
     MAX_PASSPHRASE_WORDS,
+    MAX_SEQUENTIAL_FRACTION,
+    MIN_DISTINCT_CHARACTERS,
     MIN_ENTROPY_BITS,
     MIN_PASSPHRASE_WORDS,
+    MIN_TAIL_DIGITS,
+    NON_ASCII_POOL_SIZE,
+    PASSPHRASE_WORDS,
     REPETITIVE_MAX_BITS,
     SEQUENTIAL_MAX_BITS,
     SIMPLE_PASSWORD_CREDIT,
+    SIMPLE_PASSWORD_LENGTH,
+    SIMPLE_POOL_MAX_SIZE,
     STRONG_ENTROPY_BITS,
+    SYMBOL_POOL_SIZE,
 } from '../../static/js/lib/passphrase.js';
 
 const WORD_SET = new Set(EFF_WORDLIST);
@@ -44,10 +54,21 @@ test('wordlist is the full EFF large wordlist', () => {
     assert.equal(WORD_SET.size, 7776);
 });
 
-test('generated passphrase has 6 EFF words by default', () => {
+test('a generated passphrase has at least 6 words: fewer are easier to guess', () => {
+    assert.ok(PASSPHRASE_WORDS >= 6);
+});
+
+test('a generated passphrase has as many words as asked, none included', () => {
+    for (const count of [0, 1, MAX_PASSPHRASE_WORDS]) {
+        const phrase = generatePassphrase(count);
+        assert.equal(phrase === '' ? 0 : passphraseWords(phrase).length, count);
+    }
+});
+
+test('a generated passphrase has its default number of EFF words', () => {
     const phrase = generatePassphrase();
     const parts = passphraseWords(phrase);
-    assert.equal(parts.length, 6);
+    assert.equal(parts.length, PASSPHRASE_WORDS);
     for (const part of parts) {
         assert.ok(WORD_SET.has(part), `${part} not in wordlist`);
     }
@@ -138,6 +159,14 @@ test('weak gives way to fair, and fair to strong, at their limits', () => {
     }
 });
 
+test('a hyphenated word typed in a passphrase is scored as one word', () => {
+    // Split on its hyphens, 't-shirt' reads as 't' and 'shirt', and 't' is
+    // no word: the halves are joined again before the words are counted.
+    const words = ['t-shirt', 'abacus', 'drop-down', 'abdomen', 'felt-tip', 'yo-yo'];
+    assert.equal(words.length, PASSPHRASE_WORDS);
+    assert.equal(assessPassword(words.join('-')).bits, words.length * Math.log2(EFF_WORDLIST.length));
+});
+
 test('too few or too many words are scored by their characters, not as a passphrase', () => {
     /** @param {number} count */
     const isByWords = (count) => {
@@ -149,20 +178,38 @@ test('too few or too many words are scored by their characters, not as a passphr
     ].map(isByWords), [false, true, true, false]);
 });
 
+// The estimate is a sum of logarithms: equal up to floating-point error.
+const BITS_TOLERANCE = 0.001;
+/** @param {number} actual @param {number} expected @param {string} [message] */
+const assertBitsNear = (actual, expected, message) => {
+    assert.ok(Math.abs(actual - expected) < BITS_TOLERANCE, message ?? `${actual} bits, not ${expected}`);
+};
+// The pool of a password of lowercase letters and digits.
+const LETTERS_AND_DIGITS = LOWERCASE_POOL_SIZE + DIGIT_POOL_SIZE;
+/** @param {number} length */
+const digitTail = (length) => '27495'.repeat(length).slice(0, length);
+
 /** @param {string} password @param {number} pool - how many characters it draws from */
 const creditPerCharacter = (password, pool) => assessPassword(password).bits / (password.length * Math.log2(pool));
 
-test('one kind of character earns four fifths below 12 characters', () => {
-    assert.ok(Math.abs(creditPerCharacter('qmxkwtzbnph', 26) - SIMPLE_PASSWORD_CREDIT) < 0.001);
-    assert.ok(Math.abs(creditPerCharacter('qmxkwtzbnphv', 26) - 1) < 0.001);
-    // 36 characters, letters and digits, still count as one kind; 43 don't.
-    assert.ok(Math.abs(creditPerCharacter('q7mx2kw9tz4', 36) - SIMPLE_PASSWORD_CREDIT) < 0.001);
-    assert.ok(Math.abs(creditPerCharacter('7#2%9&4*8!3', 43) - 1) < 0.001);
+// Distinct letters, none next to another on the keyboard or in the alphabet.
+const SCATTERED = 'qmxkwtzbnphvrjdycgfs';
+
+test('one kind of character earns less below the simple-password length', () => {
+    const shortest = SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH);
+    assertBitsNear(creditPerCharacter(shortest.slice(0, -1), LOWERCASE_POOL_SIZE), SIMPLE_PASSWORD_CREDIT);
+    assertBitsNear(creditPerCharacter(shortest, LOWERCASE_POOL_SIZE), 1);
+    // Letters and digits still make a simple pool; digits and symbols, a wider one, don't.
+    assertBitsNear(creditPerCharacter('q7mx2kw9tz4', SIMPLE_POOL_MAX_SIZE), SIMPLE_PASSWORD_CREDIT);
+    assertBitsNear(creditPerCharacter('7#2%9&4*8!3', DIGIT_POOL_SIZE + SYMBOL_POOL_SIZE), 1);
 });
 
-test('fewer than four different characters are capped at 20 bits', () => {
-    assert.equal(assessPassword('qmxqqmxxmqxmmq').bits, REPETITIVE_MAX_BITS);
-    assert.ok(assessPassword('qmxkqmxxmqxmmq').bits > REPETITIVE_MAX_BITS);
+test('fewer different characters than the minimum are capped', () => {
+    /** @param {number} distinct */
+    const usingOnly = (distinct) => SCATTERED.slice(0, distinct) + 'qmxqqmxxmqxmmq'.slice(distinct); // no repeat in it
+    assert.equal(new Set(usingOnly(MIN_DISTINCT_CHARACTERS - 1)).size, MIN_DISTINCT_CHARACTERS - 1);
+    assert.equal(assessPassword(usingOnly(MIN_DISTINCT_CHARACTERS - 1)).bits, REPETITIVE_MAX_BITS);
+    assert.ok(assessPassword(usingOnly(MIN_DISTINCT_CHARACTERS)).bits > REPETITIVE_MAX_BITS);
 });
 
 test('a token written twice is already a repetition, capped at 20 bits', () => {
@@ -170,10 +217,17 @@ test('a token written twice is already a repetition, capped at 20 bits', () => {
     assert.ok(assessPassword('q#mx%kwq#mx%kt').bits > REPETITIVE_MAX_BITS);
 });
 
-test('input is sequential when more than 6 in 10 of its steps are', () => {
-    // 15 steps each: 9 sequential (exactly 0.6), then 10.
-    assert.ok(assessPassword('abcdefghijmxtkwr').bits > SEQUENTIAL_MAX_BITS);
-    assert.equal(assessPassword('abcdefghijkxtmwr').bits, SEQUENTIAL_MAX_BITS);
+test('input is sequential when more than the maximum fraction of its steps are', () => {
+    const steps = 15;
+    // A run of the alphabet, then a symbol and a letter in turn: no step
+    // after the run is sequential, the run's last letter to a symbol included.
+    /** @param {number} sequential - how many of its steps are */
+    const withSequentialSteps = (sequential) => 'abcdefghijklmnop'.slice(0, sequential + 1)
+        + '#q%m&x*t!w(r)k-v'.slice(0, steps - sequential);
+    const mostAllowed = Math.floor(MAX_SEQUENTIAL_FRACTION * steps);
+    assert.equal(withSequentialSteps(mostAllowed).length, steps + 1);
+    assert.ok(assessPassword(withSequentialSteps(mostAllowed)).bits > SEQUENTIAL_MAX_BITS);
+    assert.equal(assessPassword(withSequentialSteps(mostAllowed + 1)).bits, SEQUENTIAL_MAX_BITS);
 });
 
 test("a keyboard row's first key starts a sequence only with its neighbour", () => {
@@ -187,9 +241,45 @@ test("a keyboard row's first key starts a sequence only with its neighbour", () 
     }
 });
 
-test('two digits at the end cost 8 bits, one does not', () => {
-    assert.ok(Math.abs(assessPassword('qmxkwtzbnphv7').bits - 13 * Math.log2(36)) < 0.001);
-    assert.ok(Math.abs(assessPassword('qmxkwtzbnphv27').bits - (14 * Math.log2(36) - DIGIT_TAIL_PENALTY_BITS)) < 0.001);
+test('a tail of digits costs bits from its shortest length on, not one shorter', () => {
+    /** @param {number} digits */
+    const withTail = (digits) => SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH) + digitTail(digits);
+    /** @param {number} digits */
+    const bitsBeforePenalty = (digits) => (SIMPLE_PASSWORD_LENGTH + digits) * Math.log2(LETTERS_AND_DIGITS);
+    const short = MIN_TAIL_DIGITS - 1;
+    assertBitsNear(assessPassword(withTail(short)).bits, bitsBeforePenalty(short));
+    assertBitsNear(assessPassword(withTail(MIN_TAIL_DIGITS)).bits,
+        bitsBeforePenalty(MIN_TAIL_DIGITS) - DIGIT_TAIL_PENALTY_BITS);
+});
+
+test('one letter just before the digits is enough to make them a tail', () => {
+    const password = `9274051836q${digitTail(MIN_TAIL_DIGITS)}`;
+    assertBitsNear(assessPassword(password).bits,
+        password.length * Math.log2(LETTERS_AND_DIGITS) - DIGIT_TAIL_PENALTY_BITS);
+});
+
+test('a password of digits alone pays no tail penalty: nothing comes before them', () => {
+    // A row's digits would read as a sequence, so these skip about.
+    const digits = '9274051836';
+    assertBitsNear(assessPassword(digits).bits, digits.length * Math.log2(DIGIT_POOL_SIZE) * SIMPLE_PASSWORD_CREDIT);
+});
+
+test('one character, and two in a row, are weak but scored', () => {
+    for (const password of ['q', 'qm', 'ab', '🔑']) {
+        const result = assessPassword(password);
+        assert.equal(result.strength, 'weak', password);
+        assert.ok(result.bits >= 0, password);
+    }
+});
+
+test('a letter outside ASCII widens the pool, however few there are', () => {
+    // No short-password cap at this length, so the pool alone decides.
+    const ascii = SCATTERED.slice(0, SIMPLE_PASSWORD_LENGTH);
+    const accented = `${ascii.slice(0, -1)}ż`;
+    assertBitsNear(assessPassword(ascii).bits, SIMPLE_PASSWORD_LENGTH * Math.log2(LOWERCASE_POOL_SIZE));
+    // It counts as a symbol too: anything outside ASCII letters and digits is.
+    assertBitsNear(assessPassword(accented).bits,
+        SIMPLE_PASSWORD_LENGTH * Math.log2(LOWERCASE_POOL_SIZE + SYMBOL_POOL_SIZE + NON_ASCII_POOL_SIZE));
 });
 
 test('a draw past the last whole run of the wordlist is thrown away', (t) => {

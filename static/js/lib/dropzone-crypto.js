@@ -22,6 +22,7 @@
  */
 
 import { packPayload, parsePayload } from './bkp.js';
+import { IV_LENGTH, TAG_LENGTH } from './crypto.js';
 import { bytesToHex, hexToBytes } from './hex.js';
 import { hkdf, pbkdf2Master } from './kdf.js';
 
@@ -29,9 +30,7 @@ import { hkdf, pbkdf2Master } from './kdf.js';
 
 const encoder = new TextEncoder();
 export const SALT_LENGTH = 16;
-const IV_LENGTH = 12;
-const TAG_LENGTH = 16; // what AES-GCM adds
-const SECRET_LENGTH = 32;
+export const SECRET_LENGTH = 32;
 const SUBMISSION_MAGIC = encoder.encode('BKD1');
 const INFO_WRAP = encoder.encode('dz-wrap');
 const INFO_VER = encoder.encode('ver');

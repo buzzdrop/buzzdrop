@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { downloadTicket, MIN_BLOB_LENGTH, open, openSalted, receiptHash, SALT_LENGTH, seal, SHARE_LENGTH } from '../../static/js/lib/crypto.js';
+import {
+    downloadTicket, IV_LENGTH, MIN_BLOB_LENGTH, open, openSalted, receiptHash, SALT_LENGTH, seal, SHARE_LENGTH,
+    TAG_LENGTH,
+} from '../../static/js/lib/crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
 const encoder = new TextEncoder();
@@ -58,6 +61,32 @@ test('a drop salt is 16 bytes', () => {
 test('the server share H is 32 bytes', () => {
     assert.equal(SHARE_LENGTH, 32);
 });
+
+test('an iv is 12 bytes', () => {
+    assert.equal(IV_LENGTH, 12);
+});
+
+test('a GCM tag is 16 bytes', () => {
+    assert.equal(TAG_LENGTH, 16);
+});
+
+// Passwords run through PBKDF2 as their UTF-8 bytes, as the CLI does
+// (V3_FIXTURE's salt; each verifier from cli/buzz, in test_cli_crypto.py too).
+// Neither normalises: an accent written apart is another password.
+const PASSWORD_VECTORS = [
+    ['zażółć 🔑', '3957f5ccd31a06da53da29ef492ff507c65616fb4f7fb2057fa33dcdb199934d'],
+    ['z\u0307', '3d907c85cffa480cb6f635794baa00fdd77fe8e71b562ca9c2a5f9eabd37f073'],
+    ['', '106d00799b601d44911b42ba01de8d9459e4e5ee826e8b97e20043c02e4cc4c8'],
+    ['e\u0301', '21ad6127fd41869d4efde4a7928f676cc95354fbb00e78fe123fc0aead9c5990'],
+    ['\u00e9', 'c1460c2d11f69323612c9603757ac50a204f27f52ceefd7588c9a978953c6161'],
+];
+
+for (const [password, verifier] of PASSWORD_VECTORS) {
+    test(`the password ${JSON.stringify(password)} derives the verifier the CLI derives`, async () => {
+        const attempt = await openSalted(saltOf(V3_FIXTURE)).unlock(password);
+        assert.equal(bytesToHex(attempt.verifier), verifier);
+    });
+}
 
 test('the shortest drop is 90 bytes: its envelope (48) around an empty plaintext (42)', () => {
     assert.equal(MIN_BLOB_LENGTH, 90);

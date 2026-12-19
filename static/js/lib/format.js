@@ -65,9 +65,17 @@ export function localInstant(localValue) {
     return localValue ? new Date(localValue).toISOString() : null;
 }
 
-const MINUTE = 60 * 1000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
+const SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTE = SECONDS_PER_MINUTE * SECOND;
+const MINUTES_PER_HOUR = 60;
+const HOUR = MINUTES_PER_HOUR * MINUTE;
+const HOURS_PER_DAY = 24;
+// The lengths relativeTime rounds by: past them, it counts the next unit.
+export const DAYS_PER_MONTH = 30;
+export const MONTHS_PER_YEAR = 12;
+export const DAYS_PER_YEAR = 365;
+const DAY = HOURS_PER_DAY * HOUR;
 
 /**
  * How a time is written for the viewer: the page's language, and the zone to
@@ -110,13 +118,13 @@ export function relativeTime(then, now, format) {
 
     if (distance < MINUTE) return words.format(0, 'second');
     const minutes = Math.round(distance / MINUTE);
-    if (minutes < 60) return words.format(sign * minutes, 'minute');
+    if (minutes < MINUTES_PER_HOUR) return words.format(sign * minutes, 'minute');
     const days = calendarDay(then, format) - calendarDay(now, format);
     if (days === 0) return words.format(sign * Math.round(distance / HOUR), 'hour');
-    if (Math.abs(days) < 30) return words.format(days, 'day');
-    const months = Math.round(Math.abs(days) / 30);
-    if (months < 12) return words.format(sign * months, 'month');
-    return words.format(sign * Math.max(Math.round(Math.abs(days) / 365), 1), 'year');
+    if (Math.abs(days) < DAYS_PER_MONTH) return words.format(days, 'day');
+    const months = Math.round(Math.abs(days) / DAYS_PER_MONTH);
+    if (months < MONTHS_PER_YEAR) return words.format(sign * months, 'month');
+    return words.format(sign * Math.max(Math.round(Math.abs(days) / DAYS_PER_YEAR), 1), 'year');
 }
 
 /**

@@ -9,7 +9,7 @@
 const encoder = new TextEncoder();
 
 // PBKDF2 iteration count for the master key — one derivation per attempt.
-const ITERATIONS = 600000;
+export const ITERATIONS = 600000;
 
 /**
  * The master key: PBKDF2-SHA256(password, salt, 600k) → 32 bytes.

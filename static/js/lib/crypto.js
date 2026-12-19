@@ -24,7 +24,7 @@
  * attempt, keeping Kp for finish() so the 600k PBKDF2 never runs twice.
  */
 
-import { packPayload, parsePayload } from './bkp.js';
+import { MIN_PLAINTEXT_LENGTH, packPayload, parsePayload } from './bkp.js';
 import { bytesToHex } from './hex.js';
 import { hkdf, pbkdf2Master } from './kdf.js';
 
@@ -90,12 +90,14 @@ const HKDF_INFO_VER = encoder.encode('ver');
 const HKDF_INFO_FILE = encoder.encode('file');
 const HKDF_INFO_DOWNLOAD_TICKET = encoder.encode('buzzdrop-download-ticket');
 export const SALT_LENGTH = 16;
-const IV_LENGTH = 12;
+// AES-GCM's sizes, for drops and dropzone submissions alike (as the CLI's).
+export const IV_LENGTH = 12;
+// What AES-GCM adds to what it encrypts.
+export const TAG_LENGTH = 16;
 export const SHARE_LENGTH = 32;
-// Smallest legal blob: magic + salt + iv + GCM tag (16) + the inner header
-// (8) + receipt (32) + name length (2) — anything shorter can't be a BKV3
-// blob.
-export const MIN_BLOB_LENGTH = 4 + 16 + 12 + 16 + 8 + 32 + 2;
+// Smallest legal blob: magic, salt, iv and GCM tag around the shortest
+// plaintext (no name, no data) — anything shorter can't be a BKV3 blob.
+export const MIN_BLOB_LENGTH = ENVELOPE_MAGIC.length + SALT_LENGTH + IV_LENGTH + TAG_LENGTH + MIN_PLAINTEXT_LENGTH;
 
 /**
  * Encrypt data for a share.

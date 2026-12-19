@@ -204,7 +204,7 @@ From [Which behaviours and journeys must each layer cover?](https://github.com/b
 - **Share options sent on upload, for file and for note:** expiry, memo, notify-on-open, notification email. Asserted on the request bodies.
 - **Upload error paths, file mode only:** begin fails → the retry runs a fresh begin; upload fails → the retry finishes the newly issued share, not the stale one; 413 shows its message and the UI unlocks.
 - **View:** release → ticketed download of the blob → decrypt → report the receipt, plus one upload → view round trip on one fake instance. 403 with `attempts_remaining`. The other `/release` statuses only pick a message and are DOM-tested.
-- **Share protocol (`features/share-protocol/`) on its own:** a successful open runs PBKDF2 once; a large note uploads and arrives whole; a server share a byte short or long is a refused handshake; an `/upload` answered 299 is a success and 300 a refusal.
+- **Share protocol (`features/share-protocol/`) on its own:** a successful open runs PBKDF2 once; a large note uploads and arrives whole, and so does one whose sealed blob is empty, a byte short of a base64 chunk (`BASE64_CHUNK_BYTES`), exactly one, a byte over, or exactly two; a server share a byte short or long is a refused handshake; an `/upload` answered 299 is a success and 300 a refusal.
 
 ### E2E journeys (Playwright, against the app container)
 1. File: upload → success → share link → confirm → decrypt → downloaded bytes equal the original.

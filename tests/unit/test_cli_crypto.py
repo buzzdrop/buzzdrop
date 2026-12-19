@@ -241,7 +241,7 @@ def test_encrypt_cuts_the_name_at_what_its_length_field_holds(over):
     ('ż', '\ufffd'),    # two bytes: the odd limit falls inside one
     ('🔑', '\ufffd'),   # four bytes: three of the last one fit
     ('€a', '€'),        # three and one: the cut falls between two letters
-    ('z\u0307', ''),    # a letter and its accent, three bytes: they all fit
+    ('z\u0307', ''),    # a letter and its accent, three bytes: the cut falls between pairs
 ])
 def test_encrypt_cuts_a_name_by_bytes_not_letters(letters, tail):
     """The cut may fall inside a letter; the name still opens, its broken last
@@ -253,6 +253,23 @@ def test_encrypt_cuts_a_name_by_bytes_not_letters(letters, tail):
 
     data, _receipt, name = buzz.decrypt_file(blob, 'pw', h)
     assert name == letters * fit + tail
+    assert data == b'data'
+
+
+@requires_cryptography
+def test_encrypt_cuts_a_name_between_a_letter_and_its_accent():
+    """Two one-byte letters first move the cut to just after a z, before its
+    two-byte accent: the z stays and the accent goes, as the browser shows it."""
+    buzz = import_buzz()
+    prefix, pair = 'ab', 'z\u0307'
+    room = buzz._MAX_NAME_BYTES - len(prefix.encode())
+    fit = room // len(pair.encode())
+    assert room - fit * len(pair.encode()) == len('z'.encode())
+    h = os.urandom(buzz._H_LEN)
+    blob, _v, _rh = buzz.encrypt_file(b'data', 'pw', h, name=prefix + pair * (fit + 1))
+
+    data, _receipt, name = buzz.decrypt_file(blob, 'pw', h)
+    assert name == prefix + pair * fit + 'z'
     assert data == b'data'
 
 

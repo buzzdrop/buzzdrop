@@ -30,7 +30,8 @@ export function browserDeps() {
  * @returns {Bytes | null}
  */
 function takeFragmentSecret(win) {
-    const match = /^#s=([0-9a-f]{64})$/.exec(win.location.hash);
+    // The link writes the secret as lowercase hex, two characters a byte.
+    const match = new RegExp(`^#s=([0-9a-f]{${2 * dropzoneCrypto.SECRET_LENGTH}})$`).exec(win.location.hash);
     return match ? hexToBytes(match[1]) : null;
 }
 
