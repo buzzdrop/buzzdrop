@@ -12,8 +12,9 @@ from datetime import timedelta
 
 import pytest
 from flask import url_for
+from werkzeug.datastructures import MultiDict
 
-from app import _KEY_MATERIAL_HEX_LENGTH
+from app import _KEY_MATERIAL_HEX_LENGTH, SHARE_PROTOCOL_VERSION
 from conftest import TICK, import_buzz
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
@@ -55,6 +56,7 @@ def _key_release_upload(client, filename='key-release.txt', content=b'encrypted 
     import secrets
     begin = client.post(
         url_for('upload_begin'),
+        data={'protocol': SHARE_PROTOCOL_VERSION},
         headers={'X-Requested-With': 'XMLHttpRequest',
                       'X-CSRF-Token': 'test-csrf-token'},
     )
@@ -70,6 +72,7 @@ def _key_release_upload(client, filename='key-release.txt', content=b'encrypted 
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': hashlib.sha256(receipt).hexdigest(),
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         content_type='multipart/form-data',
@@ -108,6 +111,7 @@ def test_upload_begin_bearer_exempt_from_csrf(client):
     token = generate_api_token('testuser')
     response = client.post(
         url_for('upload_begin'),
+        data={'protocol': SHARE_PROTOCOL_VERSION},
         headers={'Authorization': f'Bearer {token}'},
     )
     assert response.status_code == 200
@@ -118,6 +122,7 @@ def test_upload_begin_returns_pending_share(client, files_store):
     login_user(client)
     response = client.post(
         url_for('upload_begin'),
+        data={'protocol': SHARE_PROTOCOL_VERSION},
         headers={'X-Requested-With': 'XMLHttpRequest',
                       'X-CSRF-Token': 'test-csrf-token'},
     )
@@ -132,6 +137,115 @@ def test_upload_begin_returns_pending_share(client, files_store):
     assert share['released_at'] is None
     # No files row yet — the record is created by the finish call.
     assert files_store.get_by_id(body['file_id']) is None
+
+
+def test_upload_begin_names_the_share_protocol(client):
+    """The response names the share-protocol version the app speaks
+    (#346), so a client can fail fast when it stops matching."""
+    login_user(client)
+    response = client.post(
+        url_for('upload_begin'),
+        data={'protocol': SHARE_PROTOCOL_VERSION},
+        headers={'X-Requested-With': 'XMLHttpRequest',
+                      'X-CSRF-Token': 'test-csrf-token'},
+    )
+    assert response.status_code == 200
+    assert response.get_json()['protocol'] == SHARE_PROTOCOL_VERSION
+
+
+def test_upload_begin_refuses_a_declared_mismatch(client):
+    """A client declaring a share protocol the server doesn't speak is
+    refused before a share mints — no file_id, no dangling H (#346)."""
+    login_user(client)
+    response = client.post(
+        url_for('upload_begin'),
+        data={'protocol': SHARE_PROTOCOL_VERSION + 'x'},
+        headers={'X-Requested-With': 'XMLHttpRequest',
+                      'X-CSRF-Token': 'test-csrf-token'},
+    )
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body['code'] == 'protocol_mismatch'
+    assert body['protocol'] == SHARE_PROTOCOL_VERSION
+    assert 'file_id' not in body
+
+
+def test_upload_begin_refuses_an_undeclared_request(client):
+    """Silence isn't a bypass: a missing ``protocol`` field is refused
+    the same as a mismatched one (#346)."""
+    login_user(client)
+    response = client.post(
+        url_for('upload_begin'),
+        headers={'X-Requested-With': 'XMLHttpRequest',
+                      'X-CSRF-Token': 'test-csrf-token'},
+    )
+    assert response.status_code == 400
+    assert response.get_json()['code'] == 'protocol_mismatch'
+
+
+def test_upload_refuses_a_declared_mismatch(client):
+    """/upload runs the same check (#346): a declared-incompatible client
+    stops before the share binds."""
+    login_user(client)
+    response = client.post(
+        url_for('upload_file'),
+        data={'protocol': SHARE_PROTOCOL_VERSION + 'x',
+              'file': (io.BytesIO(b'blob'), 'x.txt')},
+        content_type='multipart/form-data',
+        headers={'X-Requested-With': 'XMLHttpRequest',
+                      'X-CSRF-Token': 'test-csrf-token'},
+    )
+    assert response.status_code == 400
+    assert response.get_json()['code'] == 'protocol_mismatch'
+
+
+def _post_with_protocol(client, route, form):
+    """POST to /upload/begin or /upload with the given protocol form fields."""
+    headers = {'X-Requested-With': 'XMLHttpRequest',
+               'X-CSRF-Token': 'test-csrf-token'}
+    if route == 'upload_begin':
+        return client.post(url_for(route), data=form, headers=headers)
+    if isinstance(form, dict):
+        form = {**form, 'file': (io.BytesIO(b'blob'), 'x.txt')}
+    else:
+        form = MultiDict(list(form) + [('file', (io.BytesIO(b'blob'), 'x.txt'))])
+    return client.post(
+        url_for(route), data=form, content_type='multipart/form-data',
+        headers=headers)
+
+
+@pytest.mark.parametrize('route', ['upload_begin', 'upload_file'])
+@pytest.mark.parametrize('declared', [
+    '',
+    SHARE_PROTOCOL_VERSION.swapcase(),
+    ' ' + SHARE_PROTOCOL_VERSION,
+    SHARE_PROTOCOL_VERSION + ' ',
+])
+def test_refuses_a_protocol_that_is_not_the_exact_version(client, route, declared):
+    """Empty, differently cased or padded declarations are mismatches
+    (#346): the check is an exact comparison, nothing is normalised."""
+    login_user(client)
+    response = _post_with_protocol(client, route, {'protocol': declared})
+    assert response.status_code == 400
+    assert response.get_json()['code'] == 'protocol_mismatch'
+
+
+@pytest.mark.parametrize('route', ['upload_begin', 'upload_file'])
+@pytest.mark.parametrize('first_wins', [True, False])
+def test_a_duplicated_protocol_takes_the_first_value(client, route, first_wins):
+    """A request declaring ``protocol`` twice is judged by the first one
+    (#346): ``request.form.get`` reads the first occurrence, which this
+    pins. The second value never gets a say."""
+    login_user(client)
+    wrong = SHARE_PROTOCOL_VERSION + 'x'
+    versions = [SHARE_PROTOCOL_VERSION, wrong] if first_wins else [wrong, SHARE_PROTOCOL_VERSION]
+    form = MultiDict([('protocol', version) for version in versions])
+    response = _post_with_protocol(client, route, form)
+    if first_wins:
+        assert response.get_json().get('code') != 'protocol_mismatch'
+    else:
+        assert response.status_code == 400
+        assert response.get_json()['code'] == 'protocol_mismatch'
 
 
 # ---------------------------------------------------------------------------
@@ -160,6 +274,7 @@ def test_key_release_upload_rejects_unknown_share(client, files_store):
             'file_id': 'does-not-exist',
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         content_type='multipart/form-data',
@@ -181,6 +296,7 @@ def test_key_release_upload_rejects_finalized_share(client, files_store):
             'file_id': file_id,
             'key_verifier': 'dd' * 32,
             'receipt_hash': 'aa' * 32,
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         content_type='multipart/form-data',
@@ -195,15 +311,16 @@ def test_key_release_upload_rejects_partial_handshake(client):
     csrf = 'test-csrf-token'
     for data in (
         {'file': (io.BytesIO(b'b'), 'x.txt'), 'file_id': 'abc',
-         'csrf_token': csrf},
+         'protocol': SHARE_PROTOCOL_VERSION, 'csrf_token': csrf},
         {'file': (io.BytesIO(b'b'), 'x.txt'), 'key_verifier': 'cc' * 32,
-         'csrf_token': csrf},
+         'protocol': SHARE_PROTOCOL_VERSION, 'csrf_token': csrf},
         {'file': (io.BytesIO(b'b'), 'x.txt'),
-         'file_id': 'abc', 'key_verifier': 'not-hex', 'csrf_token': csrf},
+         'file_id': 'abc', 'key_verifier': 'not-hex', 'protocol': SHARE_PROTOCOL_VERSION,
+         'csrf_token': csrf},
         # Key material of any other length.
         *({'file': (io.BytesIO(b'b'), 'x.txt'), 'file_id': 'abc',
            'key_verifier': 'c' * verifier, 'receipt_hash': 'd' * receipt_hash,
-           'csrf_token': csrf}
+           'protocol': SHARE_PROTOCOL_VERSION, 'csrf_token': csrf}
           for verifier, receipt_hash in (
               (_KEY_MATERIAL_HEX_LENGTH - 1, _KEY_MATERIAL_HEX_LENGTH), (_KEY_MATERIAL_HEX_LENGTH + 1, _KEY_MATERIAL_HEX_LENGTH),
               (_KEY_MATERIAL_HEX_LENGTH, _KEY_MATERIAL_HEX_LENGTH - 1), (_KEY_MATERIAL_HEX_LENGTH, _KEY_MATERIAL_HEX_LENGTH + 1))),
@@ -250,6 +367,7 @@ def test_upload_finish_bearer_exempt_from_csrf(client, key_share):
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
+            'protocol': SHARE_PROTOCOL_VERSION,
         },
         content_type='multipart/form-data',
         headers={'Authorization': f'Bearer {token}',
@@ -264,6 +382,7 @@ def test_upload_without_key_release_fields_rejected(client, files_store):
     response = client.post(
         url_for('upload_file'),
         data={'file': (io.BytesIO(b'plain blob'), 'legacy.txt'),
+              'protocol': SHARE_PROTOCOL_VERSION,
               'csrf_token': 'test-csrf-token'},
         content_type='multipart/form-data',
         headers={'X-Requested-With': 'XMLHttpRequest',
@@ -278,6 +397,7 @@ def test_key_release_upload_rejects_other_users_share(client, files_store):
     login_user(client)  # testuser mints the pending share
     begin = client.post(
         url_for('upload_begin'),
+        data={'protocol': SHARE_PROTOCOL_VERSION},
         headers={'X-Requested-With': 'XMLHttpRequest',
                       'X-CSRF-Token': 'test-csrf-token'},
     )
@@ -292,6 +412,7 @@ def test_key_release_upload_rejects_other_users_share(client, files_store):
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         content_type='multipart/form-data',
@@ -315,6 +436,7 @@ def test_upload_missing_receipt_hash_rejected(client, key_share):
             'file': (io.BytesIO(b'blob'), 'x.txt'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
+            'protocol': SHARE_PROTOCOL_VERSION,
         },
         content_type='multipart/form-data',
         headers={'X-Requested-With': 'XMLHttpRequest',
@@ -596,6 +718,7 @@ def test_key_release_end_to_end(client, files_store, key_release_settings):
 
     begin = client.post(
         url_for('upload_begin'),
+        data={'protocol': SHARE_PROTOCOL_VERSION},
         headers={'X-Requested-With': 'XMLHttpRequest',
                       'X-CSRF-Token': 'test-csrf-token'},
     )
@@ -613,6 +736,7 @@ def test_key_release_end_to_end(client, files_store, key_release_settings):
             'file_id': file_id,
             'key_verifier': v_hex,
             'receipt_hash': receipt_hash,
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         content_type='multipart/form-data',
@@ -668,7 +792,8 @@ def test_begin_sweeps_pending_shares_past_their_time(app, client, files_store, c
 
     def begin():
         return client.post(
-            url_for('upload_begin'), headers={'X-CSRF-Token': 'test-csrf-token'}).get_json()['file_id']
+            url_for('upload_begin'), data={'protocol': SHARE_PROTOCOL_VERSION},
+            headers={'X-CSRF-Token': 'test-csrf-token'}).get_json()['file_id']
 
     pending = begin()
 

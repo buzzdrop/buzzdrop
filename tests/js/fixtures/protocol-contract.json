@@ -28,6 +28,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -37,7 +40,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -58,7 +62,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -247,6 +252,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -256,7 +264,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -279,7 +288,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -404,6 +414,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -413,7 +426,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -434,7 +448,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -568,6 +583,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -577,7 +595,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -598,7 +617,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -736,6 +756,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -745,7 +768,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -766,7 +790,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -903,6 +928,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -912,7 +940,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -933,7 +962,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -1039,6 +1069,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -1048,7 +1081,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -1070,6 +1104,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "expiry": "2000-01-01T00:00:00.000Z"
             },
             "files": {
@@ -1230,6 +1265,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -1239,7 +1277,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -1298,6 +1337,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -1307,7 +1349,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -1328,7 +1371,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -1430,6 +1474,9 @@
             ],
             "headers": {
               "X-Requested-With": "XMLHttpRequest"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -1454,6 +1501,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -1463,7 +1513,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -1483,7 +1534,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -1528,6 +1580,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -1537,7 +1592,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -1558,7 +1614,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "not-hex",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -1581,7 +1638,7 @@
       ]
     },
     {
-      "name": "upload-note-not-base64",
+      "name": "upload-protocol-mismatch",
       "config": {
         "KEY_RELEASE_MAX_ATTEMPTS": 1,
         "KEY_RELEASE_BURN_ON_LOCKOUT": true,
@@ -1593,6 +1650,60 @@
       },
       "steps": [
         {
+          "name": "begin-old",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3x"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "protocol_mismatch",
+              "error": "Unsupported share protocol version",
+              "protocol": "BKV3"
+            }
+          }
+        },
+        {
+          "name": "begin-undeclared",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {}
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "protocol_mismatch",
+              "error": "Unsupported share protocol version",
+              "protocol": "BKV3"
+            }
+          }
+        },
+        {
           "name": "begin",
           "as": "testuser",
           "request": {
@@ -1603,6 +1714,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -1612,12 +1726,13 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
         {
-          "name": "one-letter",
+          "name": "upload-old",
           "as": "testuser",
           "request": {
             "method": "POST",
@@ -1629,13 +1744,18 @@
               "X-CSRF-Token": "fixture-csrf-token"
             },
             "form": {
-              "note_text": "A",
-              "type": "text",
               "file_id": {
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3x"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext"
+              }
             }
           },
           "response": {
@@ -1644,13 +1764,14 @@
               "Content-Type": "application/json"
             },
             "json": {
-              "code": "invalid_upload",
-              "error": "Note is not valid base64"
+              "code": "protocol_mismatch",
+              "error": "Unsupported share protocol version",
+              "protocol": "BKV3"
             }
           }
         },
         {
-          "name": "no-padding",
+          "name": "upload-undeclared",
           "as": "testuser",
           "request": {
             "method": "POST",
@@ -1662,13 +1783,17 @@
               "X-CSRF-Token": "fixture-csrf-token"
             },
             "form": {
-              "note_text": "QUI",
-              "type": "text",
               "file_id": {
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext"
+              }
             }
           },
           "response": {
@@ -1677,108 +1802,9 @@
               "Content-Type": "application/json"
             },
             "json": {
-              "code": "invalid_upload",
-              "error": "Note is not valid base64"
-            }
-          }
-        },
-        {
-          "name": "not-the-alphabet",
-          "as": "testuser",
-          "request": {
-            "method": "POST",
-            "path": [
-              "/upload"
-            ],
-            "headers": {
-              "X-Requested-With": "XMLHttpRequest",
-              "X-CSRF-Token": "fixture-csrf-token"
-            },
-            "form": {
-              "note_text": "!!",
-              "type": "text",
-              "file_id": {
-                "$ref": "begin.file_id"
-              },
-              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
-            }
-          },
-          "response": {
-            "status": 400,
-            "headers": {
-              "Content-Type": "application/json"
-            },
-            "json": {
-              "code": "invalid_upload",
-              "error": "Note is not valid base64"
-            }
-          }
-        },
-        {
-          "name": "not-ascii",
-          "as": "testuser",
-          "request": {
-            "method": "POST",
-            "path": [
-              "/upload"
-            ],
-            "headers": {
-              "X-Requested-With": "XMLHttpRequest",
-              "X-CSRF-Token": "fixture-csrf-token"
-            },
-            "form": {
-              "note_text": "\u017c\u017c",
-              "type": "text",
-              "file_id": {
-                "$ref": "begin.file_id"
-              },
-              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
-            }
-          },
-          "response": {
-            "status": 400,
-            "headers": {
-              "Content-Type": "application/json"
-            },
-            "json": {
-              "code": "invalid_upload",
-              "error": "Note is not valid base64"
-            }
-          }
-        },
-        {
-          "name": "padded",
-          "as": "testuser",
-          "request": {
-            "method": "POST",
-            "path": [
-              "/upload"
-            ],
-            "headers": {
-              "X-Requested-With": "XMLHttpRequest",
-              "X-CSRF-Token": "fixture-csrf-token"
-            },
-            "form": {
-              "note_text": "QUI=",
-              "type": "text",
-              "file_id": {
-                "$ref": "begin.file_id"
-              },
-              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
-            }
-          },
-          "response": {
-            "status": 200,
-            "headers": {
-              "Content-Type": "application/json"
-            },
-            "json": {
-              "file_id": "<uuid>",
-              "share_link": "http://localhost/view/<uuid>",
-              "type": "text"
+              "code": "protocol_mismatch",
+              "error": "Unsupported share protocol version",
+              "protocol": "BKV3"
             }
           }
         }
@@ -1807,6 +1833,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -1816,7 +1845,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -1838,6 +1868,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "expiry": "2099-01-01T00:00"
             },
             "files": {
@@ -1876,6 +1907,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "expiry": "next tuesday"
             },
             "files": {
@@ -1914,6 +1946,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "expiry": "0001-01-01T00:59:59.999+01:00"
             },
             "files": {
@@ -1952,6 +1985,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "expiry": "9999-12-31T23:00:00.000-01:00"
             },
             "files": {
@@ -1990,6 +2024,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "expiry": "2099-01-01T00:00:00.000Z"
             },
             "files": {
@@ -2036,6 +2071,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2045,7 +2083,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2067,6 +2106,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "expiry": "0001-01-01T01:00:00.000+01:00"
             },
             "files": {
@@ -2113,6 +2153,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2122,7 +2165,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2144,6 +2188,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "expiry": "9999-12-31T22:59:59.999-01:00"
             },
             "files": {
@@ -2190,6 +2235,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2199,7 +2247,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2220,7 +2269,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -2260,7 +2310,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2303,7 +2354,8 @@
             "form": {
               "file_id": "00000000-0000-4000-8000-00000000dead",
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -2348,6 +2400,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2357,7 +2412,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2379,6 +2435,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "notify_on_open": "true"
             },
             "files": {
@@ -2410,6 +2467,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2419,7 +2479,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2441,6 +2502,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "notify_on_open": "true",
               "notification_email": "other@example.test"
             },
@@ -2480,6 +2542,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "notify_on_open": "true",
               "notification_email": "notify@example.test"
             },
@@ -2528,6 +2591,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2537,7 +2603,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2559,6 +2626,7 @@
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
               "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
               "notify_on_open": "true"
             },
             "files": {
@@ -2604,6 +2672,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2613,7 +2684,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2634,7 +2706,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -2726,6 +2799,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2735,7 +2811,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2789,6 +2866,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -2798,7 +2878,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -2819,7 +2900,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3000,6 +3082,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3009,7 +3094,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3030,7 +3116,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3220,6 +3307,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3229,7 +3319,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3250,7 +3341,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3355,6 +3447,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3364,7 +3459,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3386,7 +3482,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3431,6 +3528,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3440,7 +3540,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3462,7 +3563,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3508,6 +3610,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3517,7 +3622,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3533,6 +3639,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3572,6 +3681,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3581,7 +3693,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3602,7 +3715,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3641,7 +3755,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3687,6 +3802,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3696,7 +3814,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3717,7 +3836,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3816,6 +3936,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3825,7 +3948,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3846,7 +3970,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -3956,6 +4081,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -3965,7 +4093,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -3986,7 +4115,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {
@@ -8075,6 +8205,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -8084,7 +8217,8 @@
             },
             "json": {
               "file_id": "<uuid>",
-              "h": "<hex64>"
+              "h": "<hex64>",
+              "protocol": "BKV3"
             }
           }
         },
@@ -8128,6 +8262,9 @@
             "headers": {
               "X-Requested-With": "XMLHttpRequest",
               "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
             }
           },
           "response": {
@@ -8158,7 +8295,8 @@
                 "$ref": "begin.file_id"
               },
               "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
-              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
             },
             "files": {
               "file": {

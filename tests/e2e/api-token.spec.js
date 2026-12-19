@@ -8,7 +8,7 @@
 // server's answer.
 import { test, expect } from './fixtures.js';
 import { ADMIN, flash, logIn, tokenHolder, waitForPage } from './support.js';
-import { receiptHash, seal } from '../../static/js/lib/crypto.js';
+import { receiptHash, seal, SHARE_FORMAT } from '../../static/js/lib/crypto.js';
 import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
 
 /** @typedef {import('@playwright/test').APIRequestContext} APIRequestContext */
@@ -24,7 +24,7 @@ import { bytesToHex, hexToBytes } from '../../static/js/lib/hex.js';
  */
 async function uploadWithToken(request, token, password) {
     const headers = { Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' };
-    const begin = await request.post('/upload/begin', { headers });
+    const begin = await request.post('/upload/begin', { headers, form: { protocol: SHARE_FORMAT } });
     if (!begin.ok()) return { status: begin.status() };
     const { file_id: fileId, h } = await begin.json();
 
@@ -33,6 +33,7 @@ async function uploadWithToken(request, token, password) {
         headers,
         multipart: {
             type: 'text',
+            protocol: SHARE_FORMAT,
             note_text: Buffer.from(blob).toString('base64'),
             file_id: fileId,
             key_verifier: bytesToHex(verifier),

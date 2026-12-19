@@ -37,6 +37,7 @@ The server never checks crypto, so verifiers and receipt hashes are fixed
 import base64
 import hashlib
 
+from app import SHARE_PROTOCOL_VERSION
 from fixture_env import CSRF_TOKEN
 
 V = '11' * 32
@@ -101,15 +102,17 @@ def file_id(share):
 
 
 def begin(name='begin', **extra):
+    # The browser declares its share-format version on begin (#346); a
+    # scenario can refuse it by overriding ``form``.
     return {'name': name, 'method': 'POST', 'path': ['/upload/begin'],
-            'headers': SESSION_XHR, **extra}
+            'headers': SESSION_XHR, 'form': {'protocol': SHARE_PROTOCOL_VERSION}, **extra}
 
 
 def upload_file(name='upload', share='begin', verifier=V, **form):
     return {
         'name': name, 'method': 'POST', 'path': ['/upload'], 'headers': SESSION_XHR,
         'form': {'file_id': ref(f'{share}.file_id'), 'key_verifier': verifier,
-                 'receipt_hash': RECEIPT_HASH, **form},
+                 'receipt_hash': RECEIPT_HASH, 'protocol': SHARE_PROTOCOL_VERSION, **form},
         # The multipart filename is the neutral "drop.<ext>" the browser
         # and CLI send: the real name stays inside the ciphertext (#246).
         'files': {'file': {'filename': 'drop.pdf', 'content': FILE_CONTENT}},
@@ -121,7 +124,7 @@ def upload_note(name='upload', share='begin', note_text=base64.b64encode(NOTE_BY
         'name': name, 'method': 'POST', 'path': ['/upload'], 'headers': SESSION_XHR,
         'form': {'note_text': note_text, 'type': 'text',
                  'file_id': ref(f'{share}.file_id'), 'key_verifier': V,
-                 'receipt_hash': RECEIPT_HASH},
+                 'receipt_hash': RECEIPT_HASH, 'protocol': SHARE_PROTOCOL_VERSION},
     }
 
 
@@ -299,6 +302,17 @@ SCENARIOS = [
                   upload_note('not-the-alphabet', note_text='!!'),
                   upload_note('not-ascii', note_text='żż'),
                   upload_note('padded', note_text='QUI=')],
+        # A client that doesn't declare the share-format version — or
+        # declares one the server doesn't speak — is refused on either
+        # route, before a share mints (#346).
+        'name': 'upload-protocol-mismatch',
+        'steps': [begin('begin-old', form={'protocol': SHARE_PROTOCOL_VERSION + 'x'}),
+                  {**begin('begin-undeclared'), 'form': {}},
+                  begin(),
+                  upload_file('upload-old', protocol=SHARE_PROTOCOL_VERSION + 'x'),
+                  {**upload_file('upload-undeclared'), 'form': {
+                      'file_id': ref('begin.file_id'), 'key_verifier': V,
+                      'receipt_hash': RECEIPT_HASH}}],
     },
     {
         # A wall-clock expiry with no zone is refused before the share is
@@ -325,7 +339,8 @@ SCENARIOS = [
     {
         'name': 'upload-unknown-share',
         'steps': [{**upload_file(), 'form': {
-            'file_id': MISSING_ID, 'key_verifier': V, 'receipt_hash': RECEIPT_HASH}}],
+            'file_id': MISSING_ID, 'key_verifier': V, 'receipt_hash': RECEIPT_HASH,
+            'protocol': SHARE_PROTOCOL_VERSION}}],
     },
     {
         # Open notifications are checked before the key material: only to the

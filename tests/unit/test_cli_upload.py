@@ -45,3 +45,45 @@ def test_a_body_of_exactly_two_chunks_takes_two(monkeypatch):
     form = sum(_chunks_sent(monkeypatch, 0))
 
     assert _chunks_sent(monkeypatch, 2 * buzz.UPLOAD_CHUNK_SIZE - form) == 2 * [buzz.UPLOAD_CHUNK_SIZE]
+
+
+class _BeginAnswer:
+    """A /upload/begin response with the given JSON body."""
+    ok = True
+    status_code = 200
+
+    def __init__(self, body):
+        self._body = body
+
+    def json(self):
+        return self._body
+
+
+def _begin_against(monkeypatch, body):
+    """Run upload_begin against a server answering with this JSON body."""
+    monkeypatch.setattr(requests, 'post', lambda *a, **kw: _BeginAnswer(body))
+    return buzz.upload_begin('https://buzz.example', 'token')
+
+
+def test_upload_begin_aborts_when_the_server_speaks_another_protocol(monkeypatch):
+    """A 200 that names a version buzz doesn't speak is a split (#346):
+    abort before any ciphertext exists, naming both sides."""
+    body = {'file_id': 'file-1', 'h': 'ab' * 32,
+            'protocol': buzz.PROTOCOL_VERSION + 'x'}
+    with pytest.raises(SystemExit):
+        _begin_against(monkeypatch, body)
+
+
+def test_upload_begin_tolerates_a_response_naming_no_protocol(monkeypatch):
+    """An older server answers without `protocol` at all; buzz still
+    uploads to it (#346) — the refusal is the server's job."""
+    answer = _begin_against(monkeypatch, {'file_id': 'file-1', 'h': 'ab' * 32})
+    assert answer['file_id'] == 'file-1'
+    assert answer['h'] == bytes.fromhex('ab' * 32)
+
+
+def test_upload_begin_accepts_the_matching_protocol(monkeypatch):
+    body = {'file_id': 'file-1', 'h': 'ab' * 32,
+            'protocol': buzz.PROTOCOL_VERSION}
+    answer = _begin_against(monkeypatch, body)
+    assert answer['file_id'] == 'file-1'
