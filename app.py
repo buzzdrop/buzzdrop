@@ -231,15 +231,17 @@ def _is_valid_notification_email(email_address: str) -> bool:
 def _notification_email_for(username: str, requested_email: str) -> str:
     """The account email a notification may go to, or a raised
     NotificationPreferenceError. Email is bound to the configured
-    account address — a client can't aim notifications elsewhere."""
+    account address — a client can't aim notifications elsewhere. The
+    errors name no kind of notification: an open notification (/upload)
+    and a submission notification (/api/dropzones) share them (#575)."""
     if not _notifications_configured():
-        raise NotificationPreferenceError('Open notifications are not configured on this server',
+        raise NotificationPreferenceError('Notifications are not configured on this server',
                                          'notifications_unconfigured')
 
     configured_email = (get_users().get(username, {}).get('email') or '').strip()
 
     if not configured_email:
-        raise NotificationPreferenceError('Configure an account email before enabling open notifications',
+        raise NotificationPreferenceError('Configure an account email before enabling notifications',
                                          'account_email_missing')
 
     if not _is_valid_notification_email(configured_email):
@@ -247,7 +249,7 @@ def _notification_email_for(username: str, requested_email: str) -> str:
                                          'account_email_invalid')
 
     if requested_email and requested_email != configured_email:
-        raise NotificationPreferenceError('Open notifications can only be sent to your configured account email',
+        raise NotificationPreferenceError('Notifications can only be sent to your configured account email',
                                          'notification_email_mismatch')
 
     return configured_email

@@ -295,3 +295,42 @@ def test_a_submission_whose_answer_never_comes_says_it_is_lost_if_the_server_got
             server=None, insecure=False, dropzone_id='dz-1', password='pw', output=None))
 
     assert f'If the server got the request, {buzz._SUBMISSION_LOST}.' in capsys.readouterr().err
+
+
+# --- `buzz dropzone create --notify` (#575) ---------------------------------
+#
+# The server sends a submission notification only to the account's own
+# email, so the CLI offers no option to choose another address.
+
+def _create(monkeypatch, *argv):
+    """Run `buzz dropzone create -p pw <argv>`; return the JSON body it sent."""
+    sent = []
+
+    def request(_method, _server, _token, _path, json_body=None, **_kwargs):
+        sent.append(json_body)
+        return _Answer({'dropzone_id': 'zone-1'})
+
+    monkeypatch.setattr(buzz, 'read_token_file', lambda **_k: ('token', 'https://buzz.example'))
+    monkeypatch.setattr(buzz, '_dropzone_request', request)
+    buzz.dropzone_main(['create', '-p', 'pw', *argv])
+    return sent
+
+
+def test_notify_asks_for_a_submission_notification_and_names_no_address(monkeypatch):
+    [body] = _create(monkeypatch, '--notify')
+    assert body['notify_on_submission'] is True
+    assert 'notification_email' not in body
+
+
+def test_create_has_no_email_option(monkeypatch, capsys):
+    with pytest.raises(SystemExit):
+        _create(monkeypatch, '--notify', '--email', 'someone@example.com')
+    assert 'unrecognized arguments: --email' in capsys.readouterr().err
+
+
+def test_notify_help_says_where_the_email_goes(capsys):
+    with pytest.raises(SystemExit):
+        buzz.dropzone_main(['create', '--help'])
+    help_text = ' '.join(capsys.readouterr().out.split())
+    assert '--email' not in help_text
+    assert "Email you, at your account's address, when a submission lands" in help_text

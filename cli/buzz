@@ -1961,11 +1961,6 @@ def cmd_dropzone_create(args) -> None:
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
 
-    if args.email and not args.notify:
-        print("Error: --email only makes sense together with --notify.",
-              file=sys.stderr)
-        sys.exit(1)
-
     password = _dropzone_password(args.password,
                                   confirm=args.password is None)
     secrets_d = create_dropzone_secrets(password)
@@ -1981,8 +1976,6 @@ def cmd_dropzone_create(args) -> None:
         body['expiry'] = args.expiry
     if args.memo:
         body['memo'] = args.memo
-    if args.email:
-        body['notification_email'] = args.email
 
     resp = _dropzone_request(
         'POST', server, token, '/api/dropzones', json_body=body)
@@ -2258,11 +2251,7 @@ def dropzone_main(argv) -> None:
     )
     p_create.add_argument(
         '--notify', action='store_true',
-        help='Email you when a submission lands',
-    )
-    p_create.add_argument(
-        '--email', metavar='ADDR',
-        help='Notification address for --notify (default: account email)',
+        help="Email you, at your account's address, when a submission lands",
     )
     p_create.set_defaults(func=cmd_dropzone_create)
 

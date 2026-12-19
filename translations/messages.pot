@@ -253,7 +253,7 @@ msgstr ""
 msgid "Dropzone"
 msgstr ""
 
-#: app.py templates/_collect_strings.html templates/_dropzones_strings.html
+#: app.py templates/_collect_strings.html
 msgid "This submission was already collected."
 msgstr ""
 
@@ -261,7 +261,7 @@ msgstr ""
 msgid "Each submission can be collected once."
 msgstr ""
 
-#: app.py templates/_dropzones_strings.html
+#: app.py
 msgid "This dropzone has expired."
 msgstr ""
 
@@ -426,20 +426,18 @@ msgstr ""
 msgid "Download complete."
 msgstr ""
 
-#: templates/_collect_strings.html templates/_dropzones_strings.html
-#: templates/_view_strings.html
+#: templates/_collect_strings.html templates/_view_strings.html
 msgid "Incorrect password."
 msgstr ""
 
-#: templates/_collect_strings.html templates/_dropzones_strings.html
-#: templates/_view_strings.html
+#: templates/_collect_strings.html templates/_view_strings.html
 #, python-format
 msgid "Incorrect password. %(count)s attempt remaining."
 msgid_plural "Incorrect password. %(count)s attempts remaining."
 msgstr[0] ""
 msgstr[1] ""
 
-#: templates/_collect_strings.html templates/_dropzones_strings.html
+#: templates/_collect_strings.html
 msgid "Nothing has been submitted to this dropzone yet."
 msgstr ""
 
@@ -547,30 +545,10 @@ msgstr ""
 msgid "This link already carries the key — continue and the drop goes BZZT."
 msgstr ""
 
-#: templates/_dropzones_strings.html templates/index.html
-msgid "Create dropzone"
-msgstr ""
-
-#: templates/_dropzones_strings.html
-msgid "Creating…"
-msgstr ""
-
 #: templates/_dropzones_strings.html
 msgid ""
 "Dropzone created — copy the request link now; it is never shown again. "
 "The link carries the secret itself, so the server cannot recreate it."
-msgstr ""
-
-#: templates/_dropzones_strings.html templates/index.html
-msgid "Copy request link"
-msgstr ""
-
-#: templates/_dropzones_strings.html
-msgid "Collecting…"
-msgstr ""
-
-#: templates/_dropzones_strings.html
-msgid "Enter the dropzone password"
 msgstr ""
 
 #: templates/_dropzones_strings.html
@@ -630,7 +608,19 @@ msgid "Your session has expired. Log in again to manage your dropzones."
 msgstr ""
 
 #: templates/_dropzones_strings.html
-msgid "Could not download the submission."
+msgid "This server can't send notifications — create the dropzone without one."
+msgstr ""
+
+#: templates/_dropzones_strings.html templates/index.html
+msgid "Notifications need an email on your account — ask your admin."
+msgstr ""
+
+#: templates/_dropzones_strings.html
+msgid "The email on your account isn't valid — ask your admin."
+msgstr ""
+
+#: templates/_dropzones_strings.html
+msgid "Notifications can only go to the email on your account."
 msgstr ""
 
 #: templates/_flash_toasts.html
@@ -1164,10 +1154,6 @@ msgid "Open notifications are sent only to this account email."
 msgstr ""
 
 #: templates/index.html
-msgid "Notifications need an email on your account — ask your admin."
-msgstr ""
-
-#: templates/index.html
 msgid ""
 "Stored as ciphertext only, destroyed the moment the recipient downloads "
 "it."
@@ -1303,7 +1289,15 @@ msgid "Memo"
 msgstr ""
 
 #: templates/index.html
+msgid "Create dropzone"
+msgstr ""
+
+#: templates/index.html
 msgid "Email me when a submission lands"
+msgstr ""
+
+#: templates/index.html
+msgid "Copy request link"
 msgstr ""
 
 #: templates/index.html
