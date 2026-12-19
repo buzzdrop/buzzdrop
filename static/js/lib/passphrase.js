@@ -91,6 +91,31 @@ const LEET_MAP = {
 
 const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '0123456789'];
 
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+// Accents and other marks that only modify a letter. A vowel sign is a mark
+// too, but it makes another letter (क, कि, की), so it stays.
+const ACCENT_MARKS = /(?=\p{Diacritic})\p{M}/gu;
+
+/**
+ * The characters of a password as the person typing it sees them (#553).
+ * An emoji (two UTF-16 units), a flag, an emoji with a skin tone or a letter
+ * with a combining accent is one character, so it counts once toward the
+ * length, the different characters and the sequences.
+ *
+ * The password must already be in NFC, so an accent counts the same whether
+ * the keyboard typed it precomposed (`é`) or as a mark (`e` + U+0301). Marks
+ * left over after NFC, where a letter has no precomposed form with them, are
+ * dropped: stacking accents on a letter doesn't make it a different
+ * character. Only accents are: a vowel sign makes a syllable of its own. A
+ * cluster that is only accents keeps them.
+ * @param {string} normalized - the password in NFC
+ * @returns {string[]}
+ */
+function charactersOf(normalized) {
+    return Array.from(GRAPHEME_SEGMENTER.segment(normalized),
+        ({ segment }) => segment.replace(ACCENT_MARKS, '') || segment);
+}
+
 /**
  * @param {string} password
  * @returns {string}
@@ -120,14 +145,14 @@ function characterPoolSize(password) {
 /**
  * True if the password is one short token repeated to fill space —
  * "abcabcabc", "xyxyxyxy", "!!!!". Work factor is the seed, not the length.
- * @param {string} password
+ * @param {string[]} characters - from charactersOf, so an accent left on one
+ *   copy of the token doesn't make it another token
  * @returns {boolean}
  */
-function isRepetition(password) {
-    for (let period = 1; period <= Math.floor(password.length / 2); period++) {
-        if (password.length % period !== 0) continue;
-        const unit = password.slice(0, period);
-        if (unit.repeat(password.length / period) === password) {
+function isRepetition(characters) {
+    for (let period = 1; period <= Math.floor(characters.length / 2); period++) {
+        if (characters.length % period !== 0) continue;
+        if (characters.every((character, i) => character === characters[i % period])) {
             return true;
         }
     }
@@ -136,18 +161,21 @@ function isRepetition(password) {
 
 /**
  * Fraction of adjacent character pairs that walk a keyboard row or the
- * alphabet/digits by ±1. "qwerty", "abcd", "13579" score high.
- * @param {string} password
+ * alphabet/digits by ±1. "qwerty", "abcd", "13579" score high, and so do
+ * "😀😁😂" and "a̲b̲c̲". A character steps by its first code point, so a
+ * flag, a skin tone or a ZWJ family steps by its first part: a row of them
+ * may read as a sequence, which only makes the estimate stricter.
+ * @param {string[]} characters - from charactersOf
  * @returns {number}
  */
-function sequentialFraction(password) {
-    if (password.length < 2) return 0;
-    const lower = password.toLowerCase();
+function sequentialFraction(characters) {
+    if (characters.length < 2) return 0;
+    const lower = characters.map((character) => character.toLowerCase());
     let sequential = 0;
     for (let i = 1; i < lower.length; i++) {
         const a = lower[i - 1];
         const b = lower[i];
-        if (Math.abs(a.charCodeAt(0) - b.charCodeAt(0)) === 1) {
+        if (Math.abs(/** @type {number} */ (a.codePointAt(0)) - /** @type {number} */ (b.codePointAt(0))) === 1) {
             sequential++;
             continue;
         }
@@ -205,18 +233,25 @@ function isEffPassphrase(password) {
 
 /**
  * Estimate password strength.
- * @param {string} password
+ * @param {string} typed - the password as typed
  * @returns {Assessment}
  */
-export function assessPassword(password) {
-    if (!password) {
+export function assessPassword(typed) {
+    if (!typed) {
         return { strength: 'empty', bits: 0, blocked: false };
     }
+    // One form for every check, so the same password scores the same however
+    // the keyboard encoded its accents (#553).
+    const password = typed.normalize('NFC');
+    const characters = charactersOf(password);
+    // The password as the estimate reads it, its accents that make no
+    // different character dropped, so they hide no pattern either.
+    const read = characters.join('');
 
     // Blocklist: leet-normalized, and the same with trailing digits/punct
     // stripped BEFORE normalization ("!" would otherwise become "i"), so
     // "password1!" and "P4ssw0rd!" are still just "password".
-    const lowered = password.toLowerCase();
+    const lowered = read.toLowerCase();
     const stripped = lowered.replace(/[\d\W_]+$/g, '');
     const candidates = [normalizeLeet(lowered), normalizeLeet(stripped)];
     if (candidates.some((c) => COMMON_PASSWORDS.has(c))) {
@@ -231,24 +266,24 @@ export function assessPassword(password) {
     }
 
     const pool = characterPoolSize(password);
-    let bits = password.length * Math.log2(pool);
+    let bits = characters.length * Math.log2(pool);
 
     // Structural penalties: patterns make the effective pool tiny no
     // matter how long the string is.
-    if (isRepetition(password) || new Set(password).size < MIN_DISTINCT_CHARACTERS) {
+    if (isRepetition(characters) || new Set(characters).size < MIN_DISTINCT_CHARACTERS) {
         bits = Math.min(bits, REPETITIVE_MAX_BITS);
     }
-    if (sequentialFraction(password) > MAX_SEQUENTIAL_FRACTION) {
+    if (sequentialFraction(characters) > MAX_SEQUENTIAL_FRACTION) {
         // "abcd...z" and friends: entropy is really just (start, length).
         bits = Math.min(bits, SEQUENTIAL_MAX_BITS);
     }
     // "word + year" tail adds far less than the raw math suggests.
-    if (DIGIT_TAIL.test(password) && /[a-zA-Z]/.test(password.slice(0, -MIN_TAIL_DIGITS))) {
+    if (DIGIT_TAIL.test(read) && /[a-zA-Z]/.test(read.slice(0, -MIN_TAIL_DIGITS))) {
         bits -= DIGIT_TAIL_PENALTY_BITS;
     }
     // Composition rules buy little; a single-class password is cheap.
-    if (password.length < SIMPLE_PASSWORD_LENGTH && pool <= SIMPLE_POOL_MAX_SIZE) {
-        bits = Math.min(bits, password.length * Math.log2(pool) * SIMPLE_PASSWORD_CREDIT);
+    if (characters.length < SIMPLE_PASSWORD_LENGTH && pool <= SIMPLE_POOL_MAX_SIZE) {
+        bits = Math.min(bits, characters.length * Math.log2(pool) * SIMPLE_PASSWORD_CREDIT);
     }
     return rated(Math.max(0, bits));
 }
