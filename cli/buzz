@@ -1412,7 +1412,8 @@ def assess_password(typed: str) -> dict:
 
 
 # What to do instead of a refused password.
-DROP_ADVICE = f'Leave out -p to get a generated {PASSPHRASE_WORDS}-word passphrase.'
+# Fixed text, like every refusal: --help gives the passphrase's length.
+DROP_ADVICE = 'Leave out -p to get a generated passphrase.'
 DROPZONE_ADVICE = 'Use a longer passphrase.'
 
 
