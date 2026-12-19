@@ -15,7 +15,7 @@ When a change touches a rule below, update its row in the same PR.
 | Strength | Refuses a common password or one under `MIN_ENTROPY_BITS` (45), for drops and dropzones (`assessPassword`) | Never sees the password | Accepts anything for `-p` and for a typed dropzone password. `-p ''` encrypts under an empty password and prints a one-click link ending in `#` (_tried_) | **Bug** #546 |
 | Generated passphrase | 6 EFF words | – | 6 EFF words, same list | Agree |
 | Encoding before PBKDF2 | `TextEncoder` (UTF-8; a lone surrogate becomes U+FFFD) | – | `str.encode('utf-8')`. A password from argv with bytes that aren't UTF-8 (Linux) raises `UnicodeEncodeError`, with a traceback, after `/upload/begin` has spent a key share | **Bug**, with #546: refuse it before `/upload/begin`, as #552 did for names |
-| Unicode normalization | None | – | None | Agree. Both hash the code points as typed, so `é` typed as one code point and as `e` + accent are different passwords. Decide whether to NFC both (a format change) |
+| Unicode normalization | None | – | None | **Bug**: both hash the code points as typed, so `é` typed as one code point and as `e` + accent are different passwords. Decided: normalize to NFC in both clients before PBKDF2 (a change to the key derivation, so `docs/how-it-works.md` and its fingerprint follow) |
 | Password in the one-click link | Percent-encoded (`buildOneClickLink`) | – | Percent-encoded (`build_one_click_link`) | Fixed by #547 |
 
 ### Files and names
@@ -50,7 +50,7 @@ When a change touches a rule below, update its row in the same PR.
 |---|---|---|---|---|
 | Must name a moment | Sends `toISOString()` of the local time | Refuses a time without a zone (`invalid_expiry`) | Refuses one without a zone, before sending (_tried_) | Agree |
 | Half-filled field | A `datetime-local` that isn't complete has the value `""`. Nothing reads `validity.badInput`, so the drop or dropzone goes out with no expiry and no warning. Read in the code; not tried in a browser (the pane wouldn't take typing into the field) | – | – | **Bug** (likely): check `badInput` and refuse |
-| In the past | Accepted | Accepted | Accepted (_tried_) | **Decide**: a drop that expires before it is sent is born dead |
+| In the past | Accepted | Accepted | Accepted (_tried_) | **Bug**. Decided: an expiry in the past is refused by all three (the server with `invalid_expiry`), since a drop or dropzone that expires before it is sent is born dead |
 
 ### Notifications
 
