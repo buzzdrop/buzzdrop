@@ -1448,6 +1448,10 @@ def password_refusal(password: str, advice: str) -> str | None:
 
     The browser's gate in the CLI: missing, common or too weak, followed
     by `advice` (DROP_ADVICE or DROPZONE_ADVICE).
+
+    The message is fixed text: it says which rule the password fails, never
+    a measure of it. Unlike the browser's meter, stderr ends up in logs, and
+    a password's bits tell a reader how long it is and what it is made of.
     """
     if not password:
         return f"Error: the password is empty. {advice}"
@@ -1458,10 +1462,8 @@ def password_refusal(password: str, advice: str) -> str | None:
         return ("Error: password rejected: it is one of the most common "
                 f"passwords. {advice}")
     if result['blocked']:
-        # Rounded down: 44.9 bits must not read as the 45 it falls short of.
-        return (f"Error: password rejected: too weak "
-                f"(~{math.floor(result['bits'])} bits, at least {MIN_ENTROPY_BITS} "
-                f"needed). {advice}")
+        return (f"Error: password rejected: too weak, under {MIN_ENTROPY_BITS} "
+                f"bits by the web app's estimate. {advice}")
     return None
 
 

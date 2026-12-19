@@ -106,13 +106,23 @@ def test_a_common_password_is_refused_as_common():
     assert buzz.DROPZONE_ADVICE in refusal
 
 
-def test_a_weak_password_is_refused_with_its_bits_and_the_floor():
+def test_a_weak_password_is_refused_with_the_floor_it_falls_short_of():
     refusal = buzz.password_refusal(WEAK, buzz.DROP_ADVICE)
 
     assert 'too weak' in refusal
-    assert f'~{buzz.MIN_ENTROPY_BITS - 1} bits' in refusal  # rounded down: it falls short of the floor
-    assert f'at least {buzz.MIN_ENTROPY_BITS}' in refusal
+    assert f'under {buzz.MIN_ENTROPY_BITS} bits' in refusal
     assert buzz.DROP_ADVICE in refusal
+
+
+@pytest.mark.parametrize('weaker, weak', [
+    ('aaaaaaaaaa', WEAK),               # 20 bits and 44.87
+    ('9274051836', 'qmxkwtzbnph'),      # 26.58 and 41.36
+])
+def test_a_refusal_shows_nothing_measured_from_the_password(weaker, weak):
+    """stderr ends up in logs: it may say that a password is too weak, never
+    how weak, since its bits tell a reader how long it is and what it is made of."""
+    assert buzz.assess_password(weaker)['bits'] != buzz.assess_password(weak)['bits']
+    assert buzz.password_refusal(weaker, buzz.DROP_ADVICE) == buzz.password_refusal(weak, buzz.DROP_ADVICE)
 
 
 @pytest.mark.parametrize('password', [FAIR, 'qmxkwtzbnphvrjdy', 'abacus-abdomen-abide-ability'])
