@@ -24,6 +24,14 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 - **A note over about 375 kB is no longer refused as too large** (#527). Notes now follow `MAX_CONTENT_LENGTH` (100 MB by default), like files. Encryption and encoding add a third, so the longest note is about three quarters of it, and the dropzone page refuses a longer one before sending it. The server holds a note in memory while it arrives, about three times `MAX_CONTENT_LENGTH` for the longest one, and a request crafted to waste memory can take about eight times: if yours is short of memory, lower it.
 - **A strong password is no longer refused as a keyboard sequence it doesn't contain** (#528). `q`, `a`, `z` or `0` before an unrelated character, as in `qz` or `a7`, counted as a step along a keyboard row, so a password with a few of these could be called weak. The mistake only made the check too strict: no weak password got through.
 - **`buzz`'s one-click link now works for any password given with `-p`** (#547). The CLI put the password into the link as it was, so for one with `%` in it the page found no password, or a wrong one, which by default locks the drop; one with a space gave a link that chat apps cut short. The link now encodes the password, as the browser's does. Generated passphrases were never affected.
+- **Malformed API requests are refused instead of failing with a server error** (#549). These used to answer 500 `server_error`:
+  - `POST /api/tokens/<id>/revoke` with an id above 2⁶³−1 now answers 404, like any id no token has.
+  - `POST /api/dropzones` with a memo holding a lone surrogate (`"\ud800"` in the JSON) now answers 400 `invalid_dropzone`.
+  - A CSRF token that is not an ASCII string, such as `"ż"` or `1` in a JSON body, now answers 403 `csrf_failed`.
+  - `POST /api/token` with a body that is not a JSON object, or a `username` that is not a string, now answers 400 `invalid_request`.
+  - `POST /upload` with a note whose `note_text` is not strict base64 now answers 400 `invalid_upload`. Until now `"!!"` was even accepted and stored as an empty note. Base64 broken across lines is refused too; send it on one line, as the browser and `buzz` do.
+
+  The browser and `buzz` never send any of these.
 - **The dropzone page refuses a file just under the size limit before sending it** (#541). `MAX_CONTENT_LENGTH` covers the whole request, which is slightly larger than the file. Until now such a file was sent in full and only then refused as too large.
 
 ## 0.4.0 — 2026-12-12

@@ -468,8 +468,18 @@ def test_upload_token_sets_uploaded_by(app, client, db_instance, key_share):
     assert entry['uploaded_by'] == 'testuser'
 
 
-@pytest.mark.parametrize('token_id', [0, MAX_SQLITE_INTEGER])
+@pytest.mark.parametrize('token_id', [0, MAX_SQLITE_INTEGER, MAX_SQLITE_INTEGER + 1])
 def test_revoking_an_id_no_token_has_is_a_404(user_client, db_instance, token_id):
-    """A larger id still answers 500 (#549); it is tested once that is fixed."""
+    """Past SQLite's largest INTEGER no row can have the id (#549)."""
     resp = user_client.post(f'/api/tokens/{token_id}/revoke', headers=_csrf_headers(user_client))
     assert resp.status_code == 404
+
+
+@pytest.mark.parametrize('token_id', [MAX_SQLITE_INTEGER, MAX_SQLITE_INTEGER + 1])
+def test_revoking_an_id_no_token_has_from_the_page_flashes_not_found(user_client, db_instance, token_id):
+    with user_client.session_transaction() as session:
+        csrf_token = session['csrf_token']
+    resp = user_client.post(f'/api/tokens/{token_id}/revoke', data={'csrf_token': csrf_token})
+    assert resp.status_code == 302
+    with user_client.session_transaction() as session:
+        assert session['_flashes'][-1] == ('message', 'API token not found')

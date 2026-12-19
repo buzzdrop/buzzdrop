@@ -22,7 +22,9 @@ import pytest
 
 from conftest import TICK
 from db import create_backend
-from db.sqlite_backend import _MAX_VARS_PER_STATEMENT, _TICKET_HEX_LENGTH
+from db.sqlite_backend import (
+    _MAX_VARS_PER_STATEMENT, _TICKET_HEX_LENGTH, MAX_SQLITE_INTEGER, MIN_SQLITE_INTEGER,
+)
 
 # How long, in these tests, a share may stay pending and a release may wait
 # for its download or collection.
@@ -1366,6 +1368,21 @@ def test_token_remove_by_id_and_ids(backend):
     assert backend.tokens.remove_by_id(id1) is True
     assert backend.tokens.remove_by_id(id1) is False
     assert backend.tokens.remove_by_ids([id2, id3]) == 2
+    assert backend.tokens.all() == []
+
+
+def test_token_ids_at_the_ends_of_the_integer_range(backend):
+    """The last ids a row can have are found; one past them names no row
+    and is not an error (#549)."""
+    for doc_id in (MIN_SQLITE_INTEGER, MAX_SQLITE_INTEGER):
+        backend.tokens.insert(_token_doc(), doc_id=doc_id)
+
+    for doc_id in (MIN_SQLITE_INTEGER - 1, MAX_SQLITE_INTEGER + 1):
+        assert backend.tokens.get_by_id(doc_id) is None
+        assert backend.tokens.remove_by_id(doc_id) is False
+    for doc_id in (MIN_SQLITE_INTEGER, MAX_SQLITE_INTEGER):
+        assert backend.tokens.get_by_id(doc_id)['doc_id'] == doc_id
+        assert backend.tokens.remove_by_id(doc_id) is True
     assert backend.tokens.all() == []
 
 

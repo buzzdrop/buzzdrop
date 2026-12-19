@@ -50,6 +50,7 @@ import timestamps
 from timestamps import now_iso, to_utc_iso
 from app import app as flask_app, get_backend, get_files_store, limiter # Import necessary items from your app
 from auth import get_users
+from db.sqlite_backend import MAX_SQLITE_INTEGER  # noqa: F401  (tests import it from here)
 
 
 def pytest_addoption(parser):
@@ -202,9 +203,6 @@ def reset_user_cache():
     get_users.cache_clear()
     yield
     get_users.cache_clear()
-
-# SQLite's largest INTEGER, the type of every id it stores.
-MAX_SQLITE_INTEGER = 2**63 - 1
 
 # The smallest step between two stored times: a limit is tested with one
 # instant a TICK before it and one at it (tests/CLAUDE.md §Boundaries).
