@@ -20,6 +20,8 @@ password = 'fixture-password-123', plaintext payload = b'fixture-data'.
 import os
 import re
 import sys
+from fractions import Fraction
+from math import ceil, floor
 
 import pytest
 
@@ -377,6 +379,24 @@ def test_unwrap_takes_a_wrapped_key_of_exactly_its_size():
 ])
 def test_format_size_changes_unit_at_1024(size, text):
     assert import_buzz()._format_size(size) == text
+
+
+@pytest.mark.parametrize('power, below, above', [
+    (1, '1023.0 B', '1.0 KB'),
+    (2, '1023.9 KB', '1.0 MB'),
+    (3, '1023.9 MB', '1.0 GB'),
+    (4, '1023.9 GB', '1.0 TB'),
+])
+def test_format_size_reads_in_the_unit_it_rounds_to(power, below, above):
+    """
+    #551: the unit is chosen after rounding, so no size reads "1024.0 KB".
+    The edge is half the last digit shown below the step: the last size that
+    rounds down in the smaller unit, and the first that rounds up out of it.
+    """
+    buzz = import_buzz()
+    half_last_digit = Fraction(buzz.SIZE_STEP ** (power - 1), 2 * 10 ** buzz.SIZE_DECIMALS)
+    assert buzz._format_size(buzz.SIZE_STEP ** power - ceil(half_last_digit)) == below
+    assert buzz._format_size(buzz.SIZE_STEP ** power - floor(half_last_digit)) == above
 
 
 @pytest.mark.parametrize('done, total, percent', [(0, 0, '100.0%'), (0, 1, '  0.0%'), (1, 1, '100.0%')])

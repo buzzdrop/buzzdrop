@@ -4,6 +4,8 @@ check on LANGUAGES/DEFAULT_LANGUAGE, the plural forms handed to page
 scripts, and the rule that flashed text is translated eagerly.
 """
 import ast
+from fractions import Fraction
+from math import ceil, floor
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
@@ -14,7 +16,8 @@ from babel.messages.mofile import write_mo
 from babel.support import Translations
 
 import i18n
-from i18n import keep_polish_orphans_attached, validate_languages
+from config import MIN_CONTENT_LENGTH_BYTES
+from i18n import SIZE_DECIMALS, SIZE_STEP, keep_polish_orphans_attached, validate_languages
 
 NBSP = ' '
 ROOT = Path(__file__).resolve().parents[2]
@@ -234,6 +237,44 @@ def test_flashed_text_is_translated_eagerly(module):
     (2048 * 1024 * 1024, 'pl', '2 048 MB'),
 ])
 def test_format_size_in_binary_megabytes_with_the_languages_numbers(size, language, expected):
+    assert i18n.format_size(size, language) == expected
+
+
+def _rounding_edge(power):
+    """
+    The last size that reads in the unit below ``SIZE_STEP ** power`` and the
+    first that rounds up into it: half the last digit shown, below the step.
+    """
+    half_last_digit = Fraction(SIZE_STEP ** (power - 1), 2 * 10 ** SIZE_DECIMALS)
+    return SIZE_STEP ** power - ceil(half_last_digit), SIZE_STEP ** power - floor(half_last_digit)
+
+
+@pytest.mark.parametrize('power, below, above', [
+    (1, f'1,023{NBSP}B', f'1{NBSP}KB'),
+    (2, f'1,023.9{NBSP}KB', f'1{NBSP}MB'),
+])
+def test_format_size_reads_in_the_unit_it_rounds_to(power, below, above):
+    """#551: the unit is chosen after rounding, so no size reads "1,024 KB"."""
+    last_below, first_above = _rounding_edge(power)
+    assert i18n.format_size(last_below, 'en') == below
+    assert i18n.format_size(first_above, 'en') == above
+
+
+@pytest.mark.parametrize('size, expected', [
+    (0, f'0{NBSP}B'),
+    (1, f'1{NBSP}B'),
+    # #551: the lowest limit read "0 MB". The text holds while the minimum is 1 KB.
+    (MIN_CONTENT_LENGTH_BYTES, f'1{NBSP}KB'),
+])
+def test_format_size_never_reads_zero_for_a_size_that_isnt(size, expected):
+    assert i18n.format_size(size, 'en') == expected
+
+
+@pytest.mark.parametrize('size, language, expected', [
+    (_rounding_edge(2)[0], 'pl', f'1{NBSP}023,9{NBSP}KB'),
+    (SIZE_STEP ** 3, 'en', f'1,024{NBSP}MB'),  # megabytes are the largest unit
+])
+def test_format_size_in_kilobytes_and_past_the_largest_unit(size, language, expected):
     assert i18n.format_size(size, language) == expected
 
 

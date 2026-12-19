@@ -16,6 +16,8 @@ lazy string is wrapped in ``str()`` before it is flashed (a lazy flash
 round-trips as ``Markup``). ``tests/unit/test_i18n.py`` enforces both.
 """
 import re
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -36,6 +38,13 @@ TRANSLATIONS_DIR = Path(__file__).resolve().parent / 'translations'
 PSEUDO_LANGUAGE = 'xx'
 # og:locale wants a territory; a language not listed here gets ll_LL.
 OG_LOCALES = {'en': 'en_US', 'pl': 'pl_PL'}
+
+# Sizes the server renders (format_size): binary units, each SIZE_STEP times
+# the one before, shown to SIZE_DECIMALS digits after the point at most.
+SIZE_STEP = 1024
+SIZE_UNITS = ('B', 'KB', 'MB')
+SIZE_DECIMALS = 1
+SIZE_FORMAT = '#,##0.' + '#' * SIZE_DECIMALS
 
 # A standalone one-letter Polish word followed by a space: at the start,
 # or after whitespace, an opening bracket or an opening quote.
@@ -178,11 +187,19 @@ def language_menu(current, return_path):
 
 def format_size(size, language):
     """
-    A size in bytes as binary megabytes, in the language's number format,
-    with a non-breaking space before the unit in every language (#266):
-    "100 MB", "1,5 MB".
+    A size in bytes in binary units, in the language's number format, with a
+    non-breaking space before the unit in every language (#266): "100 MB",
+    "1,5 MB", "512 KB". The unit is chosen after rounding (#551), so a size
+    reads in the unit it rounds to ("1 MB", never "1,024 KB") and a size that
+    isn't 0 never reads 0. Megabytes are the largest unit: "2,048 MB".
     """
-    return f'{format_decimal(size / 1024 / 1024, format="#,##0.#", locale=language)}\u00a0MB'
+    for power, unit in enumerate(SIZE_UNITS):
+        shown = round(Fraction(size) / SIZE_STEP ** power, SIZE_DECIMALS)
+        if shown < SIZE_STEP or unit == SIZE_UNITS[-1]:
+            break
+    # A Fraction rounded to SIZE_DECIMALS is exact in decimal, and Decimal keeps it so.
+    number = Decimal(shown.numerator) / Decimal(shown.denominator)
+    return f'{format_decimal(number, format=SIZE_FORMAT, locale=language)}\u00a0{unit}'
 
 
 def _short_gmt(offset):
