@@ -80,7 +80,7 @@ buzz --version
 
 # Configure: ~/.buzz_token → {"token": "<api-token>", "server": "https://your-host"}
 buzz file.pdf                  # generates a 6-word passphrase
-buzz file.pdf -p mypassword
+buzz file.pdf -p 'my long passphrase'   # refused if too weak, as the web app refuses it
 buzz file.pdf --expiry 2025-12-31T23:59+01:00   # expiry needs an explicit zone
 ```
 
