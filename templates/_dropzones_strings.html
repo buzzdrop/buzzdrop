@@ -1,6 +1,9 @@
 {# The words the dropzones section writes: the New dropzone form's feedback,
    the list's states, and per-code refusals, among them why "Email me when a
-   submission lands" stopped a create (#575). Collecting a submission has its
+   submission lands" stopped a create (#575). The form never sends an
+   address, so it can't get notification_email_mismatch today; the text is
+   there so that no refusal /api/dropzones answers ends in the generic
+   create_failed text. Collecting a submission has its
    own page and strings (_collect_strings.html). #}
 {% set strings = {
     'created': _('Dropzone created — copy the request link now; it is never shown again. The link carries the secret itself, so the server cannot recreate it.'),

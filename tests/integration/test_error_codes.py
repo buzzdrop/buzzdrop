@@ -14,6 +14,7 @@ from conftest import (
     CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT,
     multipart_request,
 )
+from tests.integration.test_dropzones import _create_payload
 from tokens import TOKEN_LABEL_MAX_LENGTH
 
 
@@ -544,21 +545,19 @@ def test_token_with_an_overlong_label(client):
 
 
 # --- /api/dropzones: refused submission notifications (#575) ---------------
-#
-# Dummies in the shapes the route validates, as in test_dropzones.py: a
-# 32-hex salt, 64-hex V and SV, a 120-hex wrapped key (iv(12)‖AES-GCM(32B)).
-
-DZ_SALT = 'aa' * 16
-DZ_WS = 'bb' * 60
-DZ_V = 'cc' * 32
-DZ_SV = 'dd' * 32
-DZ_CSRF = {'X-CSRF-Token': CSRF_TOKEN, 'X-Requested-With': 'XMLHttpRequest'}
 
 
 @pytest.mark.parametrize('smtp_host, account, code, error', REFUSED_NOTIFICATIONS)
 def test_create_dropzone_with_a_refused_submission_notification(
-        client, app, monkeypatch, restore_config, smtp_host, account, code, error):
+        client, app, csrf_headers, monkeypatch, restore_config, smtp_host, account, code, error):
     sign_in_for_notifications(client, app, monkeypatch, account, smtp_host)
-    response = client.post(url_for('create_dropzone'), headers=DZ_CSRF, json={
-        'salt': DZ_SALT, 'ws': DZ_WS, 'v': DZ_V, 'sv': DZ_SV, 'notify_on_submission': True})
+    response = client.post(url_for('create_dropzone'), headers=csrf_headers,
+                           json=_create_payload(notify_on_submission=True))
     assert_refused(response, 400, code, error)
+
+
+def test_create_dropzone_notifying_another_address(client, app, csrf_headers, monkeypatch, restore_config):
+    sign_in_for_notifications(client, app, monkeypatch, 'testuser:password:false:testuser@example.com')
+    response = client.post(url_for('create_dropzone'), headers=csrf_headers, json=_create_payload(
+        notify_on_submission=True, notification_email='other@example.com'))
+    assert_refused(response, 400, 'notification_email_mismatch', NOTIFICATION_EMAIL_MISMATCH)

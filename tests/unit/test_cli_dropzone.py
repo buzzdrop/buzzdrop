@@ -302,8 +302,8 @@ def test_a_submission_whose_answer_never_comes_says_it_is_lost_if_the_server_got
 # The server sends a submission notification only to the account's own
 # email, so the CLI offers no option to choose another address.
 
-def _create(monkeypatch, *argv):
-    """Run `buzz dropzone create -p pw <argv>`; return the JSON body it sent."""
+def _bodies_sent_by_create(monkeypatch, *argv):
+    """Run `buzz dropzone create -p pw <argv>`; return the JSON bodies it sent."""
     sent = []
 
     def request(_method, _server, _token, _path, json_body=None, **_kwargs):
@@ -317,14 +317,14 @@ def _create(monkeypatch, *argv):
 
 
 def test_notify_asks_for_a_submission_notification_and_names_no_address(monkeypatch):
-    [body] = _create(monkeypatch, '--notify')
+    [body] = _bodies_sent_by_create(monkeypatch, '--notify')
     assert body['notify_on_submission'] is True
     assert 'notification_email' not in body
 
 
 def test_create_has_no_email_option(monkeypatch, capsys):
     with pytest.raises(SystemExit):
-        _create(monkeypatch, '--notify', '--email', 'someone@example.com')
+        _bodies_sent_by_create(monkeypatch, '--notify', '--email', 'someone@example.com')
     assert 'unrecognized arguments: --email' in capsys.readouterr().err
 
 

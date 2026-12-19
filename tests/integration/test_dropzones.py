@@ -389,26 +389,7 @@ def test_create_dropzone_accepts_the_first_and_last_expiry_in_range(client, expi
     assert response.status_code == 200
 
 
-def test_create_dropzone_notify_needs_an_account_email(client):
-    """testuser has no configured email — notifications can't be enabled."""
-    login_user(client)
-    response = client.post(
-        url_for('create_dropzone'),
-        json=_create_payload(notify_on_submission=True),
-        headers=CSRF_HEADERS)
-    assert response.status_code == 400
-    assert response.get_json()['code'] == 'account_email_missing'
-
-
-def test_create_dropzone_notify_only_to_the_account_email(client, sent_messages):
-    login_user(client)
-    response = client.post(
-        url_for('create_dropzone'),
-        json=_create_payload(notify_on_submission=True,
-                             notification_email='someone-else@example.com'),
-        headers=CSRF_HEADERS)
-    assert response.status_code == 400
-    assert response.get_json()['code'] == 'notification_email_mismatch'
+# A refused submission notification, its `code` and `error`: test_error_codes.py.
 
 
 # ---------------------------------------------------------------------------
