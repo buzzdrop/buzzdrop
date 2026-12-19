@@ -1,6 +1,6 @@
 // The share protocol: creating a share (begin → seal → upload) and claiming
 // one (release → decrypt → report), as typed results for a page to word.
-export { BASE64_CHUNK_BYTES, claimShare, createShare } from './share-protocol.js';
+export { BASE64_CHUNK_BYTES, BASE64_GROUP_BYTES, BASE64_GROUP_CHARS, claimShare, createShare, DROP_FORM_BYTES, maxDropFileBytes, maxDropNoteBytes } from './share-protocol.js';
 
 /**
  * @typedef {import('./share-protocol.js').Payload} Payload

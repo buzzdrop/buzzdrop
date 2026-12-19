@@ -33,7 +33,7 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Too large (drop) | The New drop page leaves it to the server: the whole file is encrypted and sent first | 413 `file_too_large` for the whole request | Leaves it to the server. Under gunicorn the 413 comes as soon as the headers arrive, and the CLI prints `Server returned 413: File too large`, leaving the progress bar half drawn (_tried_). Not tried behind a proxy | **Bug** #570 for the browser: the New drop page has `max_content_length` and should refuse before sending, as the respond page does. CLI: #569 |
+| Too large (drop) | The New drop page refuses before sending (#570), counting the memo and the email in the request | 413 `file_too_large` for the whole request | Leaves it to the server. Under gunicorn the 413 comes as soon as the headers arrive, and the CLI prints `Server returned 413: File too large`, leaving the progress bar half drawn (_tried_). Not tried behind a proxy | Browser fixed (#570). **Bug** #569 for the CLI |
 | Too large (submission) | The respond page refuses before sending (#541) | 413 | – | Agree |
 
 ### Memos

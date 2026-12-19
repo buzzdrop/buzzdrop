@@ -9,7 +9,8 @@
 // download ticket /download requires from H (HKDF), fetches the ciphertext
 // with it — only after the password held — then reports the receipt.
 
-import { downloadTicket, SHARE_LENGTH } from '../../lib/crypto.js';
+import { encodeName } from '../../lib/bkp.js';
+import { downloadTicket, MIN_BLOB_LENGTH, SHARE_LENGTH } from '../../lib/crypto.js';
 import { fileExtension } from '../../lib/file-extensions.js';
 import { bytesToHex, hexToBytes } from '../../lib/hex.js';
 
@@ -150,6 +151,72 @@ function refused(code, otherwise) {
  *   `rate_limited` on the rate limit's 429
  */
 
+// Room in a drop's request for all but the sealed drop, its file part's
+// name and the memo and email: the other fields (file_id, key_verifier,
+// receipt_hash, type, expiry, notify_on_open) and the multipart headers and
+// boundaries of every part, up to 70 characters each. The widest form needs
+// about 1440 bytes under the longest boundary
+// (tests/js/integration/share-protocol.test.js); the rest is margin.
+export const DROP_FORM_BYTES = 2048;
+
+const encoder = new TextEncoder();
+
+// Base64 writes every group of 3 bytes as 4 characters.
+export const BASE64_GROUP_BYTES = 3;
+export const BASE64_GROUP_CHARS = 4;
+
+/**
+ * The bytes the options take beyond DROP_FORM_BYTES: the memo and the email,
+ * in UTF-8, with every line break sent as CRLF, as a multipart form sends it.
+ * @param {ShareOptions} options
+ * @returns {number}
+ */
+function optionBytes(options) {
+    const sent = (/** @type {string} */ text) => encoder.encode(text.replace(/\r\n|\r|\n/g, '\r\n')).length;
+    return sent(options.privateNote) + sent(options.notificationEmail);
+}
+
+/**
+ * The longest note, in bytes, that fits in a request of `maxRequestBytes`
+ * sent with `options`: sealing adds an envelope, and base64 turns every
+ * BASE64_GROUP_BYTES into BASE64_GROUP_CHARS.
+ * @param {number} maxRequestBytes - the server's cap on the whole request
+ * @param {ShareOptions} options
+ * @returns {number}
+ */
+export function maxDropNoteBytes(maxRequestBytes, options) {
+    const groups = Math.floor((maxRequestBytes - DROP_FORM_BYTES - optionBytes(options)) / BASE64_GROUP_CHARS);
+    const sealed = groups * BASE64_GROUP_BYTES;
+    return Math.max(0, sealed - MIN_BLOB_LENGTH);
+}
+
+/**
+ * The longest file called `name`, in bytes, that fits in a request of
+ * `maxRequestBytes` sent with `options`: sealing adds an envelope and the
+ * name, and the file part is named after its extension. Below zero when not
+ * even an empty file fits.
+ * @param {number} maxRequestBytes - the server's cap on the whole request
+ * @param {string} name
+ * @param {ShareOptions} options
+ * @returns {number}
+ */
+export function maxDropFileBytes(maxRequestBytes, name, options) {
+    return maxRequestBytes - DROP_FORM_BYTES - optionBytes(options) - MIN_BLOB_LENGTH
+        - encodeName(name).length - encoder.encode(sealedFileName(name)).length;
+}
+
+/**
+ * The name the sealed file is sent under. The real name never leaves this
+ * page: it is sealed inside the blob, so the multipart filename is a neutral
+ * "drop.<ext>" — the extension alone, which the server's ALLOWED_EXTENSIONS
+ * gate still checks (#246).
+ * @param {string} name
+ * @returns {string}
+ */
+function sealedFileName(name) {
+    return `drop.${fileExtension(name)}`;
+}
+
 /**
  * Seal `payload` under `password` and upload it through the two-phase
  * handshake. Rejects only when sealing itself fails.
@@ -192,11 +259,7 @@ export async function createShare(payload, password, options, deps) {
         payload.bytes, password, h, payload.kind === 'file' ? payload.name : '');
     const form = new FormData();
     if (payload.kind === 'file') {
-        // The name never leaves this page: it is sealed inside the blob,
-        // so the multipart filename is a neutral "drop.<ext>" — the
-        // extension alone, which the server's ALLOWED_EXTENSIONS gate
-        // still checks (#246).
-        form.append('file', new File([blob], `drop.${fileExtension(payload.name)}`));
+        form.append('file', new File([blob], sealedFileName(payload.name)));
     } else {
         form.append('note_text', toBase64(blob));
         form.append('type', 'text');

@@ -6,7 +6,7 @@ import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
 import { initComposer } from '../../features/composer/index.js';
 import { initPasswordGate } from '../../features/password-gate/index.js';
 import { createProgressBar } from '../../features/progress-bar/index.js';
-import { createShare } from '../../features/share-protocol/index.js';
+import { createShare, maxDropFileBytes, maxDropNoteBytes } from '../../features/share-protocol/index.js';
 import { buildOneClickLink } from '../../lib/one-click-link.js';
 import { required } from '../../lib/required.js';
 import { initSendSettings } from './send-settings.js';
@@ -23,10 +23,12 @@ import { initSendSettings } from './send-settings.js';
  */
 
 /**
- * The upload endpoints (`upload-endpoints-json`).
+ * The upload endpoints (`upload-endpoints-json`), and the server's cap on a
+ * whole request (MAX_CONTENT_LENGTH).
  * @typedef {object} UploadEndpoints
  * @property {string} uploadBeginUrl
  * @property {string} uploadUrl
+ * @property {number} maxBytes
  */
 
 /**
@@ -40,7 +42,7 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
     /** @type {AllowedExtensions} */
     const allowedExtensions = JSON.parse(required(root, '#allowed-extensions-json', 'script').text);
     /** @type {UploadEndpoints} */
-    const { uploadBeginUrl, uploadUrl } = JSON.parse(required(root, '#upload-endpoints-json', 'script').text);
+    const { uploadBeginUrl, uploadUrl, maxBytes } = JSON.parse(required(root, '#upload-endpoints-json', 'script').text);
     const strings = pageStrings.section('composer');
     const refusals = strings.section('refusals');
     const sendBtn = required(root, '#share-action-btn', 'button');
@@ -52,9 +54,14 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
     const progress = createProgressBar(required(root, '#share-progress', 'div'));
     const settings = initSendSettings(root, strings);
 
+    // What would not fit under the server's cap is refused before anything
+    // is sealed or sent. The memo and the email take room in the request too,
+    // so the room left is worked out at each send.
     const composer = initComposer(root, {
         strings,
         allowedExtensions,
+        maxFileSizeGivenName: (name) => maxDropFileBytes(maxBytes, name, settings.read()),
+        maxNoteBytes: () => maxDropNoteBytes(maxBytes, settings.read()),
         onModeChange: (mode) => {
             // The button holds an icon too, so only its label is rewritten.
             const label = strings.text(mode === 'file' ? 'sendFile' : 'sendNote');
@@ -119,7 +126,10 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
             deps.navigate(buildOneClickLink(`/success/${result.fileId}`, password));
             return;
         }
-        error.textContent = result.kind === 'refused' ? refusals.text(result.reason) : strings.text('unreachable');
+        // The server has one code for a request over its cap, a note's too.
+        const reason = result.kind === 'refused' && result.reason === 'file_too_large' && payload.kind === 'text'
+            ? 'note_too_large' : result.kind === 'refused' ? result.reason : null;
+        error.textContent = reason ? refusals.text(reason) : strings.text('unreachable');
         uploadInProgress = false;
         sendBtn.disabled = false;
         sendBtn.hidden = false;

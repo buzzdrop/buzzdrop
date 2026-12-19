@@ -30,8 +30,9 @@ import { required, requiredWindow } from '../../lib/required.js';
  *   size, in bytes, of a file with that name (the name takes room in the
  *   request too); a larger one is refused here. Without it there is no
  *   client-side size check and the server refuses instead
- * @property {number} [maxNoteBytes] - the longest note, in UTF-8 bytes;
- *   refused, or left to the server, in the same way
+ * @property {() => number} [maxNoteBytes] - the longest note, in UTF-8
+ *   bytes, asked at each send, since the page's other fields can take room
+ *   in the request too; refused, or left to the server, in the same way
  * @property {(mode: 'file' | 'text') => void} [onModeChange] - after every
  *   tab switch (the index page re-labels its send button from the mode)
  */
@@ -214,7 +215,7 @@ export function initComposer(root, { strings, allowedExtensions, maxFileSizeGive
                     noteField.focus();
                     return null;
                 }
-                if (maxNoteBytes !== undefined && new TextEncoder().encode(text).length > maxNoteBytes) {
+                if (maxNoteBytes !== undefined && new TextEncoder().encode(text).length > maxNoteBytes()) {
                     noteError.textContent = refusals.text('note_too_large');
                     return null;
                 }
