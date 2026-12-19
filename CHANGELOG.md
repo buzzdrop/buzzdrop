@@ -9,6 +9,7 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 ### Breaking changes
 
 - **A new API token lasts at most 365 days** (#526). `POST /api/token` answers 400 `invalid_expiry_days` when `expires_in_days` is higher. If a script asks for more, lower it to 365 or less and create a new token before the old one expires. Existing tokens keep their expiry, and the default stays 30 days.
+- **A setting in seconds can be at most one year, and `SMTP_PORT` at most 65535** (#550). `PERMANENT_SESSION_LIFETIME`, `SMTP_TIMEOUT_SECONDS`, `KEY_SHARE_PENDING_TTL_SECONDS`, `KEY_RELEASE_DOWNLOAD_TTL_SECONDS`, `DROPZONE_COLLECT_TTL_SECONDS` and `EXPIRY_SWEEP_INTERVAL_SECONDS` above 31536000, or `KEY_SHARE_PENDING_TTL_SECONDS` below 1, now stop the app at startup with a message naming the setting. Until now a huge value stopped the startup sweep with an `OverflowError`, a port above 65535 failed the first email, and a negative pending TTL swept away the shares of drops still being sent. If the app no longer starts, set the named value within range.
 
 ### Changed
 
@@ -32,7 +33,9 @@ Every pull request that changes what a user, a self-hoster, an API client or the
   - `POST /upload` with a note whose `note_text` is not strict base64 now answers 400 `invalid_upload`. Until now `"!!"` was even accepted and stored as an empty note. Base64 broken across lines is refused too; send it on one line, as the browser and `buzz` do.
 
   The browser and `buzz` never send any of these.
+- **`buzz dropzone collect` no longer calls a dropzone locked when it only hit the rate limit** (#548). Too many tries in a short time (`DROPZONE_RELEASE_RATE_LIMIT`) were reported as a lockout, so you could give up on a submission that a minute later would have been collected. The CLI now says to wait a minute and try again, as the browser does; the lockout after too many wrong passwords keeps its message.
 - **The dropzone page refuses a file just under the size limit before sending it** (#541). `MAX_CONTENT_LENGTH` covers the whole request, which is slightly larger than the file. Until now such a file was sent in full and only then refused as too large.
+- **A size just under a unit no longer reads wrong** (#551). With `MAX_CONTENT_LENGTH` under about 51 KB, the upload page said the limit was "0 MB"; a limit under 1 MB now reads in KB. `buzz` printed a size just under 1 MB as "1024.0 KB", and likewise just under 1 GB and 1 TB; it now reads "1.0 MB".
 
 ## 0.4.0 — 2026-12-12
 

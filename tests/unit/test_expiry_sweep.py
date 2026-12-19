@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from timestamps import to_utc_iso, utcnow
 
 from conftest import TICK
+from config import MAX_DURATION_SECONDS
 from app import (
     sweep_expired_files,
     start_expiry_sweep_thread,
@@ -150,5 +151,28 @@ def test_sweep_thread_expires_drop_on_interval(files_store, file_record):
         assert files_store.get_by_id(file_id)['status'] == 'expired'
     finally:
         # stop the sweeper so it can't race the rest of the suite
+        thread.sweep_stop.set()
+        thread.join(timeout=5)
+
+
+# --- the longest window Config.validate() allows (#550) ---------------------
+
+def test_the_sweeps_run_with_every_window_at_its_maximum(files_store):
+    """A window as long as validate() allows still makes a cutoff date: past
+    it, the startup sweep raised OverflowError and the app never started."""
+    files_store.purge_stale_key_shares(MAX_DURATION_SECONDS)
+    files_store.expire_unclaimed_releases(MAX_DURATION_SECONDS)
+    files_store.expire_uncollected_dropzone_releases(MAX_DURATION_SECONDS)
+
+
+def test_the_sweep_thread_waits_out_the_longest_interval():
+    """Past what a C timeout holds, the thread would die on its first wait."""
+    # Long enough for a thread that overflows its first wait to have died.
+    first_wait_seconds = 0.2
+    thread = start_expiry_sweep_thread(MAX_DURATION_SECONDS)
+    try:
+        thread.join(timeout=first_wait_seconds)
+        assert thread.is_alive()
+    finally:
         thread.sweep_stop.set()
         thread.join(timeout=5)
