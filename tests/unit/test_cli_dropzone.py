@@ -160,3 +160,31 @@ def test_a_wrong_password_says_how_many_attempts_are_left(monkeypatch, capsys, r
             server=None, insecure=False, dropzone_id='dz-1', password='pw', output=None))
 
     assert re.search(words, capsys.readouterr().err)
+
+
+# The server answers the release with 429 for two reasons (#548): its rate
+# limit, which carries code `rate_limited` and passes in a minute, and this
+# dropzone's lockout after too many wrong passwords, which has no code.
+@pytest.mark.parametrize('body, words, not_words', [
+    ({'error': 'Too many requests', 'code': 'rate_limited'},
+     r'too many tries in a short time.*try again', r'locked'),
+    ({'error': 'Too many attempts'}, r'this dropzone is locked', r'try again'),
+])
+def test_a_429_on_release_says_whether_to_wait_or_that_the_dropzone_is_locked(
+        monkeypatch, capsys, body, words, not_words):
+    def respond(method, server, token, path, **_kwargs):
+        if path.endswith('/release'):
+            refusal = _Answer(body)
+            refusal.ok, refusal.status_code = False, 429
+            return refusal
+        return _Answer({'salt': SALT, 'status': 'active', 'submission': {'wk': WK, 'type': 'file'}})
+
+    monkeypatch.setattr(buzz, '_dropzone_request', respond)
+    monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
+    with pytest.raises(SystemExit):
+        buzz.cmd_dropzone_collect(argparse.Namespace(
+            server=None, insecure=False, dropzone_id='dz-1', password='pw', output=None))
+
+    err = capsys.readouterr().err
+    assert re.search(words, err)
+    assert not re.search(not_words, err)
