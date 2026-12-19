@@ -52,6 +52,26 @@ def _looks_like_placeholder(value: Optional[str]) -> bool:
 MIN_SECRET_LENGTH = 32
 MIN_SESSION_LIFETIME_SECONDS = 60
 MIN_CONTENT_LENGTH_BYTES = 1024
+# Below this, every /upload/begin sweeps the shares of drops still being
+# sent, the one another tab has just begun included (#550).
+MIN_PENDING_SHARE_TTL_SECONDS = 1
+# The highest TCP port number.
+MAX_PORT = 65535
+# The longest window, lifetime, interval or timeout a setting may name: one
+# year. No sensible setting is longer, and longer ones are what break: a
+# cutoff date before year 1 raises OverflowError in the startup sweep, and a
+# wait past what a C timeout holds kills the sweep thread or the SMTP send
+# (#550).
+MAX_DURATION_SECONDS = 365 * 24 * 3600
+# The settings MAX_DURATION_SECONDS bounds, all in seconds.
+DURATION_SETTINGS = (
+    'PERMANENT_SESSION_LIFETIME',
+    'SMTP_TIMEOUT_SECONDS',
+    'KEY_SHARE_PENDING_TTL_SECONDS',
+    'KEY_RELEASE_DOWNLOAD_TTL_SECONDS',
+    'DROPZONE_COLLECT_TTL_SECONDS',
+    'EXPIRY_SWEEP_INTERVAL_SECONDS',
+)
 SECRET_HINT = "Generate one with: openssl rand -hex 32"
 
 
@@ -297,6 +317,8 @@ class Config:
 
         if cls.SMTP_PORT < 1:
             raise ValueError("SMTP_PORT must be greater than 0")
+        if cls.SMTP_PORT > MAX_PORT:
+            raise ValueError(f"SMTP_PORT must be at most {MAX_PORT}")
 
         if cls.SMTP_TIMEOUT_SECONDS < 1:
             raise ValueError("SMTP_TIMEOUT_SECONDS must be greater than 0")
@@ -310,6 +332,10 @@ class Config:
         if cls.KEY_RELEASE_DOWNLOAD_TTL_SECONDS < 1:
             raise ValueError("KEY_RELEASE_DOWNLOAD_TTL_SECONDS must be at least 1")
 
+        if cls.KEY_SHARE_PENDING_TTL_SECONDS < MIN_PENDING_SHARE_TTL_SECONDS:
+            raise ValueError(
+                f"KEY_SHARE_PENDING_TTL_SECONDS must be at least {MIN_PENDING_SHARE_TTL_SECONDS}")
+
         if cls.DROPZONE_MAX_ATTEMPTS < 1:
             raise ValueError("DROPZONE_MAX_ATTEMPTS must be at least 1")
 
@@ -318,6 +344,11 @@ class Config:
 
         if cls.EXPIRY_SWEEP_INTERVAL_SECONDS < 0:
             raise ValueError("EXPIRY_SWEEP_INTERVAL_SECONDS must be 0 or greater")
+
+        for name in DURATION_SETTINGS:
+            if getattr(cls, name) > MAX_DURATION_SECONDS:
+                raise ValueError(
+                    f"{name} must be at most {MAX_DURATION_SECONDS} seconds (one year)")
 
         if cls.TRUSTED_PROXY_HOPS < 0:
             raise ValueError("TRUSTED_PROXY_HOPS must be 0 or greater")
