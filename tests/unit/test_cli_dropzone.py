@@ -29,6 +29,16 @@ class _Answer:
         return self.body
 
 
+class _NotJson(_Answer):
+    """A body that isn't JSON, such as a proxy's HTML error page."""
+
+    def __init__(self):
+        super().__init__(None)
+
+    def json(self):
+        raise ValueError('not JSON')
+
+
 class _ReachedTheBlob(Exception):
     """Every check on the server's key data passed."""
 
@@ -165,16 +175,24 @@ def test_a_wrong_password_says_how_many_attempts_are_left(monkeypatch, capsys, r
 # The server answers the release with 429 for two reasons (#548): its rate
 # limit, which carries code `rate_limited` and passes in a minute, and this
 # dropzone's lockout after too many wrong passwords, which has no code.
+# Anything but that code reads as the lockout, as in the browser.
+_NOT_JSON = object()
+_LOCKED = (r'this dropzone is locked', r'try again')
+
+
 @pytest.mark.parametrize('body, words, not_words', [
     ({'error': 'Too many requests', 'code': 'rate_limited'},
      r'too many tries in a short time.*try again', r'locked'),
-    ({'error': 'Too many attempts'}, r'this dropzone is locked', r'try again'),
+    ({'error': 'Too many attempts'}, *_LOCKED),
+    ({'error': 'Too many attempts', 'code': 'something_else'}, *_LOCKED),
+    (['not', 'an', 'object'], *_LOCKED),
+    (_NOT_JSON, *_LOCKED),
 ])
 def test_a_429_on_release_says_whether_to_wait_or_that_the_dropzone_is_locked(
         monkeypatch, capsys, body, words, not_words):
     def respond(method, server, token, path, **_kwargs):
         if path.endswith('/release'):
-            refusal = _Answer(body)
+            refusal = _NotJson() if body is _NOT_JSON else _Answer(body)
             refusal.ok, refusal.status_code = False, 429
             return refusal
         return _Answer({'salt': SALT, 'status': 'active', 'submission': {'wk': WK, 'type': 'file'}})
