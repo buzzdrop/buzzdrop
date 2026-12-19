@@ -48,6 +48,10 @@ FILE_CONTENT = 'BKV3 dummy ciphertext'
 NOTE_BYTES = b'BKV3 dummy note ciphertext'
 # An expiry is an exact moment: the page sends Date.toISOString() (#250).
 PAST_EXPIRY = '2000-01-01T00:00:00.000Z'
+# The server refuses an expiry that has come (#573), so a drop or dropzone
+# that expires at PAST_EXPIRY is made one millisecond (a JS Date's smallest
+# step) before it: the step's `sent_at`.
+BEFORE_PAST_EXPIRY = '1999-12-31T23:59:59.999Z'
 # The server stores years 1 to 9999 in UTC (#526): the last moment on each
 # side of both limits, one millisecond (a JS Date's smallest step) apart.
 BEFORE_YEAR_1 = '0001-01-01T00:59:59.999+01:00'
@@ -265,7 +269,8 @@ SCENARIOS = [
     },
     {
         'name': 'release-expired',
-        'steps': [begin(), upload_file(expiry=PAST_EXPIRY), release('expired'),
+        'steps': [begin(), {**upload_file(expiry=PAST_EXPIRY), 'sent_at': BEFORE_PAST_EXPIRY},
+                  release('expired'),
                   release('expired-again'), download()],
     },
     {
@@ -311,6 +316,20 @@ SCENARIOS = [
                   upload_file(expiry='2099-01-01T00:00:00.000Z')],
     },
     {
+        # An expiry that has come is refused (#573), before the share is
+        # bound: the same share finishes once the clock stands a moment
+        # earlier.
+        'name': 'upload-expiry-passed',
+        'steps': [begin(), {**upload_file('at-expiry', expiry=PAST_EXPIRY), 'sent_at': PAST_EXPIRY},
+                  {**upload_file(expiry=PAST_EXPIRY), 'sent_at': BEFORE_PAST_EXPIRY}],
+    },
+    {
+        'name': 'dropzone-expiry-passed',
+        'steps': [{**dz_create('at-expiry', expiry=PAST_EXPIRY), 'sent_at': PAST_EXPIRY},
+                  {**dz_create(expiry=PAST_EXPIRY), 'sent_at': BEFORE_PAST_EXPIRY}],
+    },
+    {
+        # The first moment UTC can name has long passed (#573).
         'name': 'upload-first-expiry',
         'steps': [begin(), upload_file(expiry=FIRST_EXPIRY)],
     },
@@ -508,7 +527,7 @@ SCENARIOS = [
         # zone 410 expired (its secrets wiped inside the transaction).
         'name': 'dropzone-submit-refusals',
         'steps': [dz_submit('missing', zone=MISSING_ID),
-                  dz_create('create', expiry=PAST_EXPIRY),
+                  {**dz_create('create', expiry=PAST_EXPIRY), 'sent_at': BEFORE_PAST_EXPIRY},
                   dz_submit('expired'),
                   dz_release('release-expired')],
     },

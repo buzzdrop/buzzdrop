@@ -16,9 +16,16 @@ base64 for any other body except a redirect's. Server-minted values are
 normalised to ``<uuid>`` / ``<hex64>``. The script fails if a step raises
 or if two runs differ.
 
+A step with ``sent_at`` is sent while the app's clock stands at that
+moment (``timestamps.utcnow()``, as the ``clock`` fixture stops it), and
+the moment is recorded as ``sentAt`` for the replay to stand at too. The
+server refuses an expiry that has passed (#573), so a scenario that needs
+an expired drop or dropzone makes it in the past.
+
 Usage: python tests/fixtures/record_protocol_contract.py   (or: pnpm fixtures)
 """
 import base64
+import contextlib
 import hashlib
 import hmac
 import io
@@ -27,9 +34,11 @@ import logging
 import re
 import sys
 import tempfile
+from datetime import datetime
 
 from fixture_env import CSRF_TOKEN, PASSWORDS, ROOT
 
+import timestamps
 from app import app as flask_app, get_backend, limiter
 from auth import get_users
 from protocol_scenarios import SCENARIOS
@@ -147,6 +156,28 @@ def _send(client, step, responses):
                        follow_redirects=False, **kwargs)
 
 
+@contextlib.contextmanager
+def _clock_at(moment):
+    """Stand the app's clock at ``moment`` (an ISO time with a zone), or
+    leave it running for None."""
+    if moment is None:
+        yield
+        return
+    stopped = timestamps.parse_timestamp(timestamps.parse_expiry(moment))
+
+    class StoppedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return stopped.astimezone(tz)
+
+    real = timestamps.datetime
+    timestamps.datetime = StoppedDatetime
+    try:
+        yield
+    finally:
+        timestamps.datetime = real
+
+
 def _record(path, response):
     content_type = response.headers.get('Content-Type')
     recorded = {'status': response.status_code, 'headers': {'Content-Type': content_type}}
@@ -175,7 +206,8 @@ def record_scenario(scenario):
             request = {key: step[key] for key in
                        ('method', 'path', 'headers', 'json', 'form', 'files') if key in step}
             try:
-                response = _send(clients[username], request, responses)
+                with _clock_at(step.get('sent_at')):
+                    response = _send(clients[username], request, responses)
             except Exception as exc:
                 raise RuntimeError(
                     f"{scenario['name']}/{step['name']}: the request raised") from exc
@@ -185,6 +217,7 @@ def record_scenario(scenario):
                 'name': step['name'],
                 'as': username,
                 **({'injected': True} if step.get('injected') else {}),
+                **({'sentAt': step['sent_at']} if 'sent_at' in step else {}),
                 'request': request,
                 'response': _record(''.join(_resolve(request['path'], responses)), response),
             })

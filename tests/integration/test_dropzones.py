@@ -18,7 +18,7 @@ import pytest
 from flask import url_for
 
 from app import (
-    _DROPZONE_SALT_LENGTH, _KEY_MATERIAL_HEX_LENGTH, _WRAPPED_KEY_HEX_LENGTH,
+    EXPIRY_PASSED, _DROPZONE_SALT_LENGTH, _KEY_MATERIAL_HEX_LENGTH, _WRAPPED_KEY_HEX_LENGTH,
     DROPZONE_MEMO_MAX_LENGTH,
 )
 from auth import get_users
@@ -379,14 +379,43 @@ def test_create_dropzone_rejects_an_expiry_out_of_range(client, expiry):
         'error': 'Expiry must fall in years 1 to 9999 in UTC', 'code': 'invalid_expiry'}
 
 
-@pytest.mark.parametrize('expiry', MOMENTS_IN_RANGE)
-def test_create_dropzone_accepts_the_first_and_last_expiry_in_range(client, expiry):
+def test_create_dropzone_accepts_the_last_expiry_in_range(client):
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=_create_payload(expiry=expiry),
+        json=_create_payload(expiry=MOMENTS_IN_RANGE[-1]),
         headers=CSRF_HEADERS)
     assert response.status_code == 200
+
+
+def test_create_dropzone_accepts_an_expiry_a_moment_ahead(client, clock):
+    login_user(client)
+    response = client.post(
+        url_for('create_dropzone'),
+        json=_create_payload(expiry=clock.iso(TICK)),
+        headers=CSRF_HEADERS)
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize('ago', [timedelta(0), TICK])
+def test_create_dropzone_rejects_an_expiry_that_has_come(client, clock, ago):
+    """A dropzone that expires before its link is sent is born dead (#573)."""
+    login_user(client)
+    response = client.post(
+        url_for('create_dropzone'),
+        json=_create_payload(expiry=clock.iso(-ago)),
+        headers=CSRF_HEADERS)
+    assert response.status_code == 400
+    assert response.get_json() == {'error': EXPIRY_PASSED, 'code': 'invalid_expiry'}
+
+
+def test_create_dropzone_rejects_the_first_moment_in_range_as_passed(client):
+    login_user(client)
+    response = client.post(
+        url_for('create_dropzone'),
+        json=_create_payload(expiry=MOMENTS_IN_RANGE[0]),
+        headers=CSRF_HEADERS)
+    assert response.get_json() == {'error': EXPIRY_PASSED, 'code': 'invalid_expiry'}
 
 
 def test_create_dropzone_notify_needs_an_account_email(client):

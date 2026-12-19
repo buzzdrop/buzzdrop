@@ -88,7 +88,7 @@ def test_upload_text_note_with_expiry(client, app, files_store):
     login_user(client, 'testuser', 'password')
 
     mock_encrypted = base64.b64encode(b"Expiring note").decode('utf-8')
-    expiry_date = '2025-12-31T23:59+01:00'
+    expiry_date = '2099-12-31T23:59+01:00'
 
     response = upload_note(
         client, files_store,
@@ -102,7 +102,7 @@ def test_upload_text_note_with_expiry(client, app, files_store):
     note_info = files_store.get_by_id(json_data['file_id'])
     assert note_info is not None
     assert note_info['expiry_at'] is not None
-    assert '2025-12-31' in note_info['expiry_at']
+    assert '2099-12-31' in note_info['expiry_at']
 
 def test_upload_text_note_stores_private_note(client, files_store):
     """Test text note upload stores a memo for the sender."""

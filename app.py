@@ -41,7 +41,9 @@ from config import get_config, is_production, check_runtime_config
 from storage import get_storage_backend, print_backend_info, StorageError
 from auth.session import SessionInterface
 from auth import login_required, json_login_required, admin_required, api_auth_required, bearer_token, get_users, get_current_user, get_auth_backend, start_session, logout_user
-from timestamps import ExpiryOutOfRange, now_iso, parse_expiry, parse_timestamp, to_utc_iso, utcnow
+from timestamps import (
+    ExpiryOutOfRange, ExpiryPassed, now_iso, parse_timestamp, parse_upcoming_expiry, to_utc_iso, utcnow,
+)
 from utils import (
     format_file_timestamps,
     format_timestamp,
@@ -113,6 +115,8 @@ limiter = Limiter(
 EXPIRY_NOT_A_MOMENT = ('Expiry must be an ISO 8601 time with a time zone, '
                        'e.g. 2026-12-31T23:59+01:00')
 EXPIRY_OUT_OF_RANGE = 'Expiry must fall in years 1 to 9999 in UTC'
+# A drop or dropzone that expires before it is sent is born dead (#573).
+EXPIRY_PASSED = 'Expiry must be a moment that has not yet come'
 
 # What /upload flashes for each refusal `code` when the request isn't the
 # page's XHR (#305). The JSON `error` stays English for API clients, while
@@ -1554,9 +1558,11 @@ def upload_file():
     expiry_iso = None
     if expiry_raw:
         try:
-            expiry_iso = parse_expiry(expiry_raw)
+            expiry_iso = parse_upcoming_expiry(expiry_raw)
         except ExpiryOutOfRange:
             return _fail(EXPIRY_OUT_OF_RANGE, 'invalid_expiry')
+        except ExpiryPassed:
+            return _fail(EXPIRY_PASSED, 'invalid_expiry')
         except ValueError:
             return _fail(EXPIRY_NOT_A_MOMENT, 'invalid_expiry')
 
@@ -2256,9 +2262,11 @@ def create_dropzone():
         if not isinstance(expiry_raw, str):
             return {'error': EXPIRY_NOT_A_MOMENT, 'code': 'invalid_expiry'}, 400
         try:
-            expiry_iso = parse_expiry(expiry_raw)
+            expiry_iso = parse_upcoming_expiry(expiry_raw)
         except ExpiryOutOfRange:
             return {'error': EXPIRY_OUT_OF_RANGE, 'code': 'invalid_expiry'}, 400
+        except ExpiryPassed:
+            return {'error': EXPIRY_PASSED, 'code': 'invalid_expiry'}, 400
         except ValueError:
             return {'error': EXPIRY_NOT_A_MOMENT, 'code': 'invalid_expiry'}, 400
 

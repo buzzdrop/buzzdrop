@@ -31,7 +31,7 @@ import { initSendSettings } from './send-settings.js';
 
 /**
  * @param {Document} root
- * @param {Pick<import('./index-page.js').IndexDeps, 'fetch' | 'XMLHttpRequest' | 'navigate' | 'crypto'>} deps
+ * @param {Pick<import('./index-page.js').IndexDeps, 'fetch' | 'XMLHttpRequest' | 'navigate' | 'crypto' | 'now'>} deps
  * @param {{ pageStrings: import('../../lib/strings.js').Strings, csrfToken: string }} page
  */
 export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
@@ -89,13 +89,14 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
      * for the refusal's reason, and the button comes back.
      * @param {Payload} payload
      * @param {string} password - carried to the success page in the URL fragment
+     * @param {import('../../features/share-protocol/index.js').ShareOptions} options
      */
-    async function send(payload, password) {
+    async function send(payload, password, options) {
         uploadInProgress = true;
         /** @type {CreateResult} */
         let result;
         try {
-            result = await createShare(payload, password, settings.read(), {
+            result = await createShare(payload, password, options, {
                 fetch: deps.fetch,
                 XMLHttpRequest: deps.XMLHttpRequest,
                 crypto: deps.crypto,
@@ -136,12 +137,19 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         if (!payload) return;
         const password = passwordGate.input.value;
         if (!passwordGate.accept(password)) return;
+        // A half-filled expiry, or one that has come, would go out as none
+        // or be born dead (#573): said before anything is sealed.
+        const options = settings.read(deps.now());
+        if (!options) {
+            error.textContent = refusals.text('invalid_expiry');
+            return;
+        }
 
         if (payload.kind === 'file') {
             const file = payload.file;
-            await send({ kind: 'file', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, password);
+            await send({ kind: 'file', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, password, options);
         } else {
-            await send({ kind: 'text', bytes: new TextEncoder().encode(payload.text) }, password);
+            await send({ kind: 'text', bytes: new TextEncoder().encode(payload.text) }, password, options);
         }
     });
 }
