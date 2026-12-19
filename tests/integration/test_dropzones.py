@@ -306,6 +306,26 @@ def test_create_dropzone_cuts_a_memo_between_a_letter_and_its_accent(client, fil
     assert files_store.get_dropzone(dropzone_id)['memo'] == kept
 
 
+# A lone surrogate can come only from JSON's \u escapes; it is no letter
+# and can't be stored (#549). A letter outside the BMP crosses JSON as a
+# pair of them, which the parser joins into one letter.
+@pytest.mark.parametrize('memo', ['\ud800', '\udfff', 'memo \udc00', '\ude00\ud83d'])
+def test_create_dropzone_refuses_a_memo_with_a_lone_surrogate(client, files_store, memo):
+    login_user(client)
+    response = client.post(url_for('create_dropzone'), json=_create_payload(memo=memo),
+                           headers=CSRF_HEADERS)
+    assert response.status_code == 400
+    assert response.get_json() == {'error': 'Invalid dropzone', 'code': 'invalid_dropzone'}
+    assert files_store.list_dropzones("testuser") == []
+
+
+@pytest.mark.parametrize('memo', ['😀', '\ud7ff', '\ue000'])
+def test_create_dropzone_keeps_a_memo_beside_the_surrogates(client, files_store, memo):
+    login_user(client)
+    dropzone_id = _create_zone(client, memo=memo)
+    assert files_store.get_dropzone(dropzone_id)['memo'] == memo
+
+
 @pytest.mark.parametrize('memo, stored', [
     (None, None),
     ('', None),

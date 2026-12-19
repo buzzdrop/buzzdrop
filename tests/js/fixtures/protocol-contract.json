@@ -1581,6 +1581,210 @@
       ]
     },
     {
+      "name": "upload-note-not-base64",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "begin",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "h": "<hex64>"
+            }
+          }
+        },
+        {
+          "name": "one-letter",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "note_text": "A",
+              "type": "text",
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Note is not valid base64"
+            }
+          }
+        },
+        {
+          "name": "no-padding",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "note_text": "QUI",
+              "type": "text",
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Note is not valid base64"
+            }
+          }
+        },
+        {
+          "name": "not-the-alphabet",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "note_text": "!!",
+              "type": "text",
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Note is not valid base64"
+            }
+          }
+        },
+        {
+          "name": "not-ascii",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "note_text": "\u017c\u017c",
+              "type": "text",
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Note is not valid base64"
+            }
+          }
+        },
+        {
+          "name": "padded",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "note_text": "QUI=",
+              "type": "text",
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "share_link": "http://localhost/view/<uuid>",
+              "type": "text"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "upload-expiry-without-zone",
       "config": {
         "KEY_RELEASE_MAX_ATTEMPTS": 1,
@@ -5034,6 +5238,67 @@
           }
         },
         {
+          "name": "memo-lone-surrogate",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "memo": "\ud800"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_dropzone",
+              "error": "Invalid dropzone"
+            }
+          }
+        },
+        {
+          "name": "memo-astral-letter",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "memo": "\ud83d\ude00"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "dropzone_id": "<uuid>"
+            }
+          }
+        },
+        {
           "name": "no-csrf",
           "as": "testuser",
           "request": {
@@ -5227,6 +5492,18 @@
                   "id": "<uuid>",
                   "link_consumed_at": null,
                   "memo": null,
+                  "released_at": null,
+                  "status": "active",
+                  "submission": null
+                },
+                {
+                  "attempts_remaining": 3,
+                  "collected_at": null,
+                  "created_at": "<timestamp>",
+                  "expiry_at": null,
+                  "id": "<uuid>",
+                  "link_consumed_at": null,
+                  "memo": "\ud83d\ude00",
                   "released_at": null,
                   "status": "active",
                   "submission": null

@@ -116,10 +116,10 @@ def upload_file(name='upload', share='begin', verifier=V, **form):
     }
 
 
-def upload_note(name='upload', share='begin'):
+def upload_note(name='upload', share='begin', note_text=base64.b64encode(NOTE_BYTES).decode()):
     return {
         'name': name, 'method': 'POST', 'path': ['/upload'], 'headers': SESSION_XHR,
-        'form': {'note_text': base64.b64encode(NOTE_BYTES).decode(), 'type': 'text',
+        'form': {'note_text': note_text, 'type': 'text',
                  'file_id': ref(f'{share}.file_id'), 'key_verifier': V,
                  'receipt_hash': RECEIPT_HASH},
     }
@@ -289,6 +289,16 @@ SCENARIOS = [
     {
         'name': 'upload-invalid-material',
         'steps': [begin(), upload_file(verifier='not-hex')],
+    },
+    {
+        # A note that isn't strict base64 is refused before the share is
+        # bound, so the same share still finishes with a whole one (#549).
+        'name': 'upload-note-not-base64',
+        'steps': [begin(), upload_note('one-letter', note_text='A'),
+                  upload_note('no-padding', note_text='QUI'),
+                  upload_note('not-the-alphabet', note_text='!!'),
+                  upload_note('not-ascii', note_text='żż'),
+                  upload_note('padded', note_text='QUI=')],
     },
     {
         # A wall-clock expiry with no zone is refused before the share is
@@ -467,6 +477,9 @@ SCENARIOS = [
                   dz_create('first-expiry', expiry=FIRST_EXPIRY),
                   dz_create('last-expiry', expiry=LAST_EXPIRY),
                   {**dz_create('non-dict'), 'json': 'just-a-string'},
+                  # JSON can spell a lone surrogate; it is no letter (#549).
+                  dz_create('memo-lone-surrogate', memo='\ud800'),
+                  dz_create('memo-astral-letter', memo='😀'),
                   {**dz_create('no-csrf'), 'headers': JSON},
                   dz_create('notify-no-email', notify_on_submission=True),
                   {**dz_create('notify-ok', notify_on_submission=True,

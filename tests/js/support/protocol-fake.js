@@ -151,6 +151,15 @@ const ORIGIN = 'http://localhost';
 const PROGRESS_STEPS = [0.5, 1];
 
 /**
+ * What app.py's ``b64decode(validate=True)`` accepts: the base64 alphabet in
+ * whole groups of four, padding only at the end. atob() is laxer.
+ * @param {string} text
+ */
+function isStrictBase64(text) {
+    return text.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(text);
+}
+
+/**
  * Every response the fake can answer with, as `[route, status, source]`:
  * 'state' when the fake produces it from its own state, 'injected' when
  * only failNext can (413, rate-limit 429, a disallowed file type's 400). The
@@ -612,6 +621,9 @@ export function makeProtocolFake(opts = {}) {
 
         const noteText = field('note_text');
         const isText = field('type') === 'text' && Boolean(noteText);
+        if (isText && !isStrictBase64(noteText ?? '')) {
+            return json(400, { error: 'Note is not valid base64', code: 'invalid_upload' });
+        }
         /** @type {Bytes} */
         let blob;
         let name;
@@ -962,6 +974,10 @@ export function makeProtocolFake(opts = {}) {
             if (notificationError) {
                 return json(400, notificationError);
             }
+        }
+        // A lone surrogate (JSON's \ud800) is no letter: app.py refuses it.
+        if (data.memo != null && /\p{Cs}/u.test(String(data.memo))) {
+            return json(400, { error: 'Invalid dropzone', code: 'invalid_dropzone' });
         }
         const memo = data.memo == null
             ? null : (String(data.memo).trim().slice(0, 200) || null);
