@@ -36,7 +36,7 @@ import zipfile
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from io import BytesIO
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 # The version this binary belongs to (ADR-0004). The release workflow
 # (.github/workflows/release-cli.yml) replaces 'dev' with X.Y.Z when it
@@ -2199,6 +2199,19 @@ def dropzone_main(argv) -> None:
     args.func(args)
 
 
+def build_one_click_link(drop_link: str, password: str) -> str:
+    """`drop_link` with the password as its fragment, replacing any it has.
+
+    The password is percent-encoded as UTF-8, because the page decodes the
+    fragment with decodeURIComponent (`readFragmentPassword` in
+    static/js/lib/one-click-link.js): a bare `%` or `%41` there would read as
+    no password or a wrong one, and a space would let a chat app cut the
+    link (#547). It does what the browser's `buildOneClickLink` does, except
+    that `quote` also escapes !'()*, which the page decodes the same.
+    """
+    return drop_link.split('#')[0] + '#' + quote(password, safe='')
+
+
 def main():
     # 'dropzone' is a command group, not a file — a literal file named
     # 'dropzone' still uploads via ./dropzone.
@@ -2332,7 +2345,7 @@ def main():
     if password_generated:
         print(f"Password:       {password}")
     print()
-    print(f"One-click link: {share_link}#{password}")
+    print(f"One-click link: {build_one_click_link(share_link, password)}")
     print("  (embeds the password — whoever holds the link holds the key;")
     print("   convenient, but Slack history, previews and exports keep it too,")
     print("   so anyone reading it decrypts without ever touching /release)")
