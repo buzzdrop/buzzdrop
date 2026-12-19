@@ -26,8 +26,10 @@ PARITY_BITS_TOLERANCE = 0.005
 
 # A password from argv whose bytes aren't UTF-8 (Linux), as Python decodes it.
 NOT_UTF8 = os.fsdecode(b'caf\xe9-correct-horse-battery-staple')
-# Strong enough for every gate, and not one of the parity cases.
-STRONG = 'xk9#mQ2$vL7!pR4w'
+# One password of each verdict, as tests/parity/cases.json scores them.
+COMMON = 'P4ssw0rd!'
+WEAK = 'qM#xK%w'  # 44.87 bits: the most a weak one gets
+FAIR = 'qmxkwtzbn27'  # 45.50 bits: the least a fair one gets
 
 
 def _js_source():
@@ -98,22 +100,22 @@ def test_a_missing_password_is_refused_as_missing():
 
 
 def test_a_common_password_is_refused_as_common():
-    refusal = buzz.password_refusal('P4ssw0rd!', buzz.DROPZONE_ADVICE)
+    refusal = buzz.password_refusal(COMMON, buzz.DROPZONE_ADVICE)
 
     assert 'common' in refusal
     assert buzz.DROPZONE_ADVICE in refusal
 
 
 def test_a_weak_password_is_refused_with_its_bits_and_the_floor():
-    refusal = buzz.password_refusal('qM#xK%w', buzz.DROP_ADVICE)
+    refusal = buzz.password_refusal(WEAK, buzz.DROP_ADVICE)
 
     assert 'too weak' in refusal
-    assert f'~{buzz.MIN_ENTROPY_BITS - 1} bits' in refusal  # 44.87, rounded down: it falls short of the floor
+    assert f'~{buzz.MIN_ENTROPY_BITS - 1} bits' in refusal  # rounded down: it falls short of the floor
     assert f'at least {buzz.MIN_ENTROPY_BITS}' in refusal
     assert buzz.DROP_ADVICE in refusal
 
 
-@pytest.mark.parametrize('password', ['qmxkwtzbn27', 'qmxkwtzbnphvrjdy', 'abacus-abdomen-abide-ability'])
+@pytest.mark.parametrize('password', [FAIR, 'qmxkwtzbnphvrjdy', 'abacus-abdomen-abide-ability'])
 def test_a_fair_or_strong_password_is_accepted(password):
     assert buzz.password_refusal(password, buzz.DROP_ADVICE) is None
 
@@ -157,8 +159,8 @@ def _send_drop(monkeypatch, capsys, tmp_path, *password_args):
 
 @pytest.mark.parametrize('password, why', [
     ('', 'empty'),
-    ('P4ssw0rd!', 'common'),
-    ('qM#xK%w', 'too weak'),
+    (COMMON, 'common'),
+    (WEAK, 'too weak'),
     (NOT_UTF8, 'not valid UTF-8'),
 ])
 def test_a_drop_with_a_refused_password_stops_before_anything_is_sent(
@@ -171,7 +173,7 @@ def test_a_drop_with_a_refused_password_stops_before_anything_is_sent(
         assert buzz.DROP_ADVICE in err
 
 
-@pytest.mark.parametrize('password_args', [('-p', 'qmxkwtzbn27'), ()])
+@pytest.mark.parametrize('password_args', [('-p', FAIR), ()])
 def test_a_drop_with_a_fair_or_generated_password_goes_ahead(monkeypatch, capsys, tmp_path, password_args):
     assert _send_drop(monkeypatch, capsys, tmp_path, *password_args) is None
 
@@ -200,8 +202,8 @@ def _create(monkeypatch, capsys, password=None, typed=()):
 
 @pytest.mark.parametrize('password, why', [
     ('', 'empty'),
-    ('P4ssw0rd!', 'common'),
-    ('qM#xK%w', 'too weak'),
+    (COMMON, 'common'),
+    (WEAK, 'too weak'),
     (NOT_UTF8, 'not valid UTF-8'),
 ])
 def test_a_dropzone_with_a_refused_password_from_p_is_not_created(monkeypatch, capsys, password, why):
@@ -215,8 +217,8 @@ def test_a_dropzone_with_a_refused_password_from_p_is_not_created(monkeypatch, c
 
 @pytest.mark.parametrize('typed, why', [
     ('', 'empty'),
-    ('P4ssw0rd!', 'common'),
-    ('qM#xK%w', 'too weak'),
+    (COMMON, 'common'),
+    (WEAK, 'too weak'),
 ])
 def test_a_dropzone_with_a_refused_typed_password_is_not_created(monkeypatch, capsys, typed, why):
     err = _create(monkeypatch, capsys, typed=[typed, typed])
@@ -227,12 +229,12 @@ def test_a_dropzone_with_a_refused_typed_password_is_not_created(monkeypatch, ca
 
 def test_a_weak_typed_password_is_refused_before_it_is_confirmed(monkeypatch, capsys):
     # Only one answer: asking for the confirmation would run out of them.
-    assert 'too weak' in _create(monkeypatch, capsys, typed=['qM#xK%w'])
+    assert 'too weak' in _create(monkeypatch, capsys, typed=[WEAK])
 
 
 @pytest.mark.parametrize('kwargs', [
-    {'password': 'qmxkwtzbn27'},
-    {'typed': ['qmxkwtzbn27', 'qmxkwtzbn27']},
+    {'password': FAIR},
+    {'typed': [FAIR, FAIR]},
 ])
 def test_a_dropzone_with_a_fair_password_is_created(monkeypatch, capsys, kwargs):
     assert _create(monkeypatch, capsys, **kwargs) is None
@@ -270,7 +272,7 @@ def _collect(monkeypatch, capsys, password):
 
 
 def test_collect_does_not_judge_the_password_chosen_earlier(monkeypatch, capsys):
-    assert _collect(monkeypatch, capsys, 'P4ssw0rd!') is None
+    assert _collect(monkeypatch, capsys, COMMON) is None
 
 
 def test_collect_refuses_a_password_that_is_not_utf8_before_the_release(monkeypatch, capsys):

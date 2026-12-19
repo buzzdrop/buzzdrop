@@ -1272,7 +1272,14 @@ _NON_ASCII = re.compile(r'[^\x00-\x7f]')
 
 
 def _regex():
-    """The regex package, for graphemes and accents, as the browser's Intl.Segmenter reads them."""
+    """The regex package, for graphemes and accents, as the browser's Intl.Segmenter reads them.
+
+    They agree but for one case: a virama (्) after a letter it can't join,
+    such as a Latin letter or a vowel sign. regex's \X joins it to the next
+    consonant, where Unicode's rule (UAX #29, GB9c) and the browser don't,
+    so the CLI counts one character fewer and judges stricter. Browsers
+    also differ by their ICU version, so no client matches all of them.
+    """
     try:
         import regex as _re
         return _re
