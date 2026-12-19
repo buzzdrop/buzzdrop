@@ -1377,12 +1377,19 @@ def test_token_ids_at_the_ends_of_the_integer_range(backend):
     for doc_id in (MIN_SQLITE_INTEGER, MAX_SQLITE_INTEGER):
         backend.tokens.insert(_token_doc(), doc_id=doc_id)
 
-    for doc_id in (MIN_SQLITE_INTEGER - 1, MAX_SQLITE_INTEGER + 1):
+    outside = (MIN_SQLITE_INTEGER - 1, MAX_SQLITE_INTEGER + 1)
+    inside = (MIN_SQLITE_INTEGER, MAX_SQLITE_INTEGER)
+    for doc_id in outside:
         assert backend.tokens.get_by_id(doc_id) is None
+        assert backend.tokens.update_fields(doc_id, {'label': 'renamed'}) is False
         assert backend.tokens.remove_by_id(doc_id) is False
-    for doc_id in (MIN_SQLITE_INTEGER, MAX_SQLITE_INTEGER):
+    assert backend.tokens.remove_by_ids(outside) == 0
+    for doc_id in inside:
         assert backend.tokens.get_by_id(doc_id)['doc_id'] == doc_id
-        assert backend.tokens.remove_by_id(doc_id) is True
+        assert backend.tokens.update_fields(doc_id, {'label': 'renamed'}) is True
+        assert backend.tokens.get_by_id(doc_id)['label'] == 'renamed'
+    # One call mixing both: only the ids a row can have are removed.
+    assert backend.tokens.remove_by_ids([*outside, *inside]) == len(inside)
     assert backend.tokens.all() == []
 
 

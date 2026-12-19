@@ -1480,6 +1480,8 @@ class SQLiteTokenStore(_SQLiteStoreBase, TokenStore):
         return self.get_by(token_hash=token_hash)
 
     def update_fields(self, doc_id: int, fields: Mapping[str, Any]) -> bool:
+        if not _is_storable_integer(doc_id):
+            return False
         return self._update_by_clause(fields, 'doc_id = ?', (doc_id,))
 
     def remove_by_id(self, doc_id: int) -> bool:
@@ -1491,7 +1493,8 @@ class SQLiteTokenStore(_SQLiteStoreBase, TokenStore):
         return cursor.rowcount > 0
 
     def remove_by_ids(self, doc_ids: Iterable[int]) -> int:
-        ids = list(doc_ids)
+        # An id SQLite can't hold names no row, and binding it would raise.
+        ids = [doc_id for doc_id in doc_ids if _is_storable_integer(doc_id)]
         if not ids:
             return 0
         removed = 0
