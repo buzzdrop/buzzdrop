@@ -271,3 +271,22 @@ def test_collect_refuses_a_password_that_is_not_utf8_before_the_release(monkeypa
 
     assert err is not None, 'the CLI asked for the wrapped key'
     assert 'not valid UTF-8' in err
+
+
+def test_collect_refuses_an_empty_p_and_says_to_leave_it_out(monkeypatch, capsys):
+    err = _collect(monkeypatch, capsys, '')
+
+    assert err is not None, 'the CLI asked for the wrapped key'
+    assert 'empty' in err
+    assert buzz.COLLECT_ADVICE in err
+
+
+def test_a_missing_file_is_reported_before_a_refused_password(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr('sys.argv', ['buzz', str(tmp_path / 'missing.pdf'), '-p', WEAK])
+    monkeypatch.setattr(buzz, 'read_token_file', _sent)
+
+    err = _stderr_unless(_Sent, capsys, buzz.main)
+
+    assert err is not None, 'the CLI reached for the server'
+    assert 'not found' in err
+    assert 'password' not in err

@@ -1302,9 +1302,8 @@ _UNJOINED_CONJUNCT = (
 )
 
 
-def _graphemes(normalized: str) -> list:
+def _graphemes(regex, normalized: str) -> list:
     """The grapheme clusters of a password, split as Intl.Segmenter splits them."""
-    regex = _regex_module()
     return [part
             for cluster in regex.findall(r'\X', normalized)
             for part in regex.split(_UNJOINED_CONJUNCT, cluster, flags=regex.V1)]
@@ -1318,7 +1317,7 @@ def _characters_of(normalized: str) -> list:
     """
     regex = _regex_module()
     return [regex.sub(r'(?=\p{Diacritic})\p{M}', '', cluster) or cluster
-            for cluster in _graphemes(normalized)]
+            for cluster in _graphemes(regex, normalized)]
 
 
 def _normalize_leet(password: str) -> str:
@@ -1433,6 +1432,7 @@ def assess_password(typed: str) -> dict:
 # Fixed text, like every refusal: --help gives the passphrase's length.
 DROP_ADVICE = 'Leave out -p to get a generated passphrase.'
 DROPZONE_ADVICE = 'Use a longer passphrase.'
+COLLECT_ADVICE = 'Leave out -p to type it.'
 
 
 # The refusal of a password from argv with bytes that aren't UTF-8.
@@ -1457,10 +1457,14 @@ def _not_utf8(password: str) -> bool:
 EMPTY_REFUSAL = "Error: the password is empty."
 
 
-def _missing_or_not_utf8(password: str) -> str | None:
-    """Why no key can be derived from `password`, or None."""
+def _missing_or_not_utf8(password: str, advice: str | None = None) -> str | None:
+    """Why no key can be derived from `password`, or None.
+
+    An empty one is refused with `advice`, if any: no other password helps
+    one that isn't UTF-8.
+    """
     if not password:
-        return EMPTY_REFUSAL
+        return f"{EMPTY_REFUSAL} {advice}" if advice else EMPTY_REFUSAL
     if _not_utf8(password):
         return NOT_UTF8_REFUSAL
     return None
@@ -1476,9 +1480,7 @@ def gate_refusal(password: str, advice: str) -> str | None:
     a measure of it. Unlike the browser's meter, stderr ends up in logs, and
     a password's bits tell a reader how long it is and what it is made of.
     """
-    unusable = _missing_or_not_utf8(password)
-    if unusable == EMPTY_REFUSAL:
-        return f"{EMPTY_REFUSAL} {advice}"
+    unusable = _missing_or_not_utf8(password, advice)
     if unusable:
         return unusable
     result = assess_password(password)
@@ -2237,7 +2239,9 @@ def _existing_dropzone_password(provided: str | None) -> str:
     """An existing zone's password: judged when the zone was made, so only
     one the key derivation can't encode is refused."""
     password = _given_or_typed_password(provided)
-    _exit_if_refused(_missing_or_not_utf8(password))
+    # Typed at the prompt, an empty one needs no advice: type it again.
+    advice = COLLECT_ADVICE if provided is not None else None
+    _exit_if_refused(_missing_or_not_utf8(password, advice))
     return password
 
 
@@ -2669,6 +2673,11 @@ def main():
     )
     args = parser.parse_args()
 
+    if not os.path.exists(args.file):
+        print(f"Error: file or directory not found: {_shown_name(args.file)}",
+              file=sys.stderr)
+        sys.exit(1)
+
     # Determine password, before anything is sent: the browser refuses the
     # same ones, and the server never sees it to refuse it (#546).
     password = args.password
@@ -2680,11 +2689,6 @@ def main():
 
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
-
-    if not os.path.exists(args.file):
-        print(f"Error: file or directory not found: {_shown_name(args.file)}",
-              file=sys.stderr)
-        sys.exit(1)
 
     is_dir = os.path.isdir(args.file)
     should_zip = args.zip or is_dir
