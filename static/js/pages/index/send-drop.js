@@ -147,6 +147,9 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         // A new attempt: the last one's failure no longer applies.
         error.textContent = '';
         const { ok: expiryOk, options } = settings.read(deps.now());
+        // Taken even when the expiry is refused below: the composer works out
+        // the room from the memo and email as they now stand, and a refused
+        // press sends nothing, so its empty expiry never goes out.
         sendOptions = options;
         const payload = composer.getPayload();
         if (!payload) return;
