@@ -1,0 +1,34 @@
+name: Verified by hand
+
+# A PR's How to verify section has a box, "Walked with /verify-by-hand",
+# ticked only after a run, with the run's result after it (CLAUDE.md
+# §Pull requests). This fails a ready PR whose box is missing, unticked
+# or says no result. Drafts are skipped until marked ready; Dependabot's
+# PRs (label `dependencies`) need no box. Re-runs when the description is
+# edited, so ticking the box clears it.
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-box-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify-box:
+    if: ${{ !github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'dependencies') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Require the ticked verify-by-hand box with a result
+        env:
+          # Through the environment, never inlined into the script: the body is untrusted text.
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 .github/scripts/verify_box.py
