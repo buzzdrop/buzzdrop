@@ -13,9 +13,8 @@ import app as app_module
 from auth import get_users
 from conftest import (
     CSRF_TOKEN, ENVELOPE, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT,
-    envelope, multipart_request,
+    dropzone_payload, envelope, multipart_request,
 )
-from tests.integration.test_dropzones import _create_payload
 from tokens import TOKEN_LABEL_MAX_LENGTH
 
 
@@ -585,13 +584,13 @@ def test_create_dropzone_with_a_refused_submission_notification(
         client, app, csrf_headers, monkeypatch, restore_config, smtp_host, account, code, error):
     sign_in_for_notifications(client, app, monkeypatch, account, smtp_host)
     response = client.post(url_for('create_dropzone'), headers=csrf_headers,
-                           json=_create_payload(notify_on_submission=True))
+                           json=dropzone_payload(notify_on_submission=True))
     assert_refused(response, 400, code, error)
 
 
 def test_create_dropzone_notifying_another_address(client, app, csrf_headers, monkeypatch, restore_config):
     sign_in_for_notifications(client, app, monkeypatch, 'testuser:password:false:testuser@example.com')
-    response = client.post(url_for('create_dropzone'), headers=csrf_headers, json=_create_payload(
+    response = client.post(url_for('create_dropzone'), headers=csrf_headers, json=dropzone_payload(
         notify_on_submission=True, notification_email='other@example.com'))
     assert_refused(response, 400, 'notification_email_mismatch', NOTIFICATION_EMAIL_MISMATCH)
 

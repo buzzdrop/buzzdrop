@@ -13,6 +13,8 @@
 // - /upload without X-Requested-With or a multipart body throws; app.py would
 //   answer with an HTML redirect the page's XHR code can't parse.
 // - A request to a route the fake doesn't serve throws.
+// - An account email is valid only in plain address characters, where app.py's
+//   parseaddr accepts a few more (isValidNotificationEmail).
 // And one check is left out: /upload takes any file extension (the page
 // refuses a disallowed one before sending anything, which the DOM tests
 // cover).
@@ -520,13 +522,14 @@ export function makeProtocolFake(opts = {}) {
     }
 
     /**
-     * _is_valid_notification_email, short of parseaddr's rarer refusals: no
-     * space, and something before the last @ and a dot after it.
+     * _is_valid_notification_email, never looser: one @ with something
+     * before it and a dot after it, in plain address characters only. The
+     * server's parseaddr refuses what it would rewrite (a comment, a quote,
+     * a second @), so the fake refuses every character that could start one.
      * @param {string} address
      */
     function isValidNotificationEmail(address) {
-        const at = address.lastIndexOf('@');
-        return !/\s/.test(address) && at > 0 && address.slice(at + 1).includes('.');
+        return /^[\w.!#$%&'*+/=?^`{|}~-]+@[\w.!#$%&'*+/=?^`{|}~-]*\.[\w.!#$%&'*+/=?^`{|}~-]*$/.test(address);
     }
 
     /**

@@ -442,6 +442,21 @@ def envelope(ciphertext=b'\x33' * 32):
 ENVELOPE = envelope()
 
 
+# The server never checks dropzone crypto: a zone's salt/ws/v/sv are fixed
+# hex dummies in the shapes the routes validate (32-hex salt, 64-hex
+# material, 120-hex wrapped key — iv(12)‖AES-GCM(32B) = 60 bytes).
+DROPZONE_SALT = 'aa' * 16
+DROPZONE_WS = 'bb' * 60
+DROPZONE_V = 'cc' * 32
+DROPZONE_SV = 'dd' * 32
+
+
+def dropzone_payload(**overrides):
+    """A POST /api/dropzones body, with ``overrides`` on top."""
+    return {'salt': DROPZONE_SALT, 'ws': DROPZONE_WS, 'v': DROPZONE_V,
+            'sv': DROPZONE_SV, **overrides}
+
+
 @pytest.fixture
 def key_release_upload(client, key_share):
     """
