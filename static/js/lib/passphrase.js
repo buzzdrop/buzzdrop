@@ -1,9 +1,11 @@
 // Password/passphrase generation and strength assessment for the composer.
 //
-// There is deliberately no server-side check: encryption happens in this
-// browser, so the server never sees the password and cannot enforce a
-// policy. The gate below is therefore the ONLY control protecting the
-// drop from a weak key — it runs before upload and blocks weak input.
+// There is deliberately no server-side check: encryption happens in the
+// client, so the server never sees the password and cannot enforce a
+// policy. Each client refuses a weak key itself before upload: this
+// estimate in the browser, and its copy in the `buzz` CLI (assess_password
+// in cli/buzz), held to the same verdicts by tests/parity/cases.json (#546).
+// A change here changes the CLI's copy in the same PR.
 //
 // zxcvbn is not in the dependency tree, so strength is estimated with a
 // transparent heuristic instead:

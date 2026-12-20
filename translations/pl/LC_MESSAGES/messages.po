@@ -532,9 +532,13 @@ msgstr "Napisz notatkę, którą chcesz wysłać."
 msgid "Network error while sending the drop. Please try again."
 msgstr "Błąd sieci podczas wysyłania przesyłki. Spróbuj ponownie."
 
-#: templates/_composer_strings.html
-msgid "The drop is too large to send."
-msgstr "Przesyłka jest za duża, żeby ją wysłać."
+#: templates/_composer_strings.html templates/_respond_strings.html
+msgid "That file is too large for this server."
+msgstr "Ten plik jest za duży dla tego serwera."
+
+#: templates/_composer_strings.html templates/_respond_strings.html
+msgid "That note is too large for this server."
+msgstr "Ta notatka jest za duża dla tego serwera."
 
 #: templates/_composer_strings.html templates/_users_strings.html
 msgid "Your session has expired. Reload the page and try again."
@@ -762,14 +766,6 @@ msgstr "Wybierz plik do złożenia."
 #: templates/_respond_strings.html
 msgid "Write the note to submit."
 msgstr "Napisz notatkę do złożenia."
-
-#: templates/_respond_strings.html
-msgid "That file is too large for this server."
-msgstr "Ten plik jest za duży dla tego serwera."
-
-#: templates/_respond_strings.html
-msgid "That note is too large for this server."
-msgstr "Ta notatka jest za duża dla tego serwera."
 
 #: templates/_respond_strings.html
 msgid "Submit"

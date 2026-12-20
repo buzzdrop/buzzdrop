@@ -2,6 +2,7 @@ import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { COPIED_FLASH_MS, FAILED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
 import { METER_FULL_BITS } from '../../../static/js/features/password-gate/index.js';
+import { DROP_FORM_BYTES, maxDropFileBytes, maxDropNoteBytes } from '../../../static/js/features/share-protocol/index.js';
 import { settleClipboard } from '../support/clipboard.js';
 import { PASSWORDS, openUploadPage, screen } from '../support/pages/upload.js';
 
@@ -466,6 +467,81 @@ describe('index page', () => {
         });
     });
 
+    describe('what is too large for the server, refused with nothing sent', () => {
+        // A request this big has room for a short note or file only. The note
+        // and the file's name have two-byte letters: the cap counts bytes.
+        const REQUEST_BYTES = DROP_FORM_BYTES + 256;
+        const NO_OPTIONS = { expiry: '', privateNote: '', notifyOnOpen: false, notificationEmail: '' };
+        // 'żó' is 2 characters and 4 bytes, so padding to 2 characters fewer
+        // than the byte limit gives a note of exactly that many bytes.
+        const LONGEST_NOTE = 'żó'.padEnd(maxDropNoteBytes(REQUEST_BYTES, NO_OPTIONS) - 2, 'x');
+        const FILE_NAME = 'żółć.pdf';
+        const LONGEST_FILE = maxDropFileBytes(REQUEST_BYTES, FILE_NAME, NO_OPTIONS);
+        const MEMO = 'for the auditor';
+        /** @param {number} size */
+        const fileOf = (size) => ({ name: FILE_NAME, bytes: new Uint8Array(size) });
+
+        it('the longest file and the longest note that fit in a request are sent', async () => {
+            const withFile = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+            await withFile.sendFile(fileOf(LONGEST_FILE));
+            expect(withFile.navigatedTo()).toHaveLength(1);
+
+            const withNote = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+            await withNote.sendNote(LONGEST_NOTE);
+            expect(withNote.navigatedTo()).toHaveLength(1);
+        });
+
+        it('a file one byte longer than fits in a request', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+
+            await upload.sendFile(fileOf(LONGEST_FILE + 1));
+
+            expect(fileField()).toHaveAccessibleDescription('That file is too large for this server.');
+            expect(upload.sendError()).toBe('');
+            expect(upload.requestsSent()).toEqual([]);
+        });
+
+        it('a note one byte longer than fits in a request', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+
+            await upload.sendNote(`${LONGEST_NOTE}x`);
+
+            expect(screen.getByLabelText('Your note')).toHaveAccessibleDescription('That note is too large for this server.');
+            expect(upload.requestsSent()).toEqual([]);
+        });
+
+        it('the memo takes room in the request: a file that fits alone is refused with one', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+            await upload.setSendOptions({ memo: MEMO });
+
+            await upload.sendFile(fileOf(LONGEST_FILE));
+
+            expect(fileField()).toHaveAccessibleDescription('That file is too large for this server.');
+            expect(upload.requestsSent()).toEqual([]);
+        });
+
+        it('the longest file that fits with the memo is sent', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+            await upload.setSendOptions({ memo: MEMO });
+
+            await upload.sendFile(fileOf(maxDropFileBytes(REQUEST_BYTES, FILE_NAME, { ...NO_OPTIONS, privateNote: MEMO })));
+
+            expect(upload.navigatedTo()).toHaveLength(1);
+        });
+
+        it('a memo typed while the file is read is not sent: the drop goes as it was checked', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+
+            await upload.sendFile(fileOf(LONGEST_FILE), PASSWORDS.strong, {
+                whileReadingFile: () => upload.setSendOptions({ memo: MEMO }),
+            });
+
+            expect(upload.navigatedTo()).toHaveLength(1);
+            const sent = upload.requestsSent().find((request) => new URL(request.url).pathname === '/upload');
+            expect(sent?.body instanceof FormData && sent.body.get('private_note')).toBeNull();
+        });
+    });
+
     describe('upload progress', () => {
         it('the bar stands in for the share button and counts the upload up', async () => {
             const upload = openUploadPage({ account: 'no-shares' });
@@ -494,8 +570,8 @@ describe('index page', () => {
 
             await upload.sendNote('the gate code', SIX_WORDS, { server: 'too-large' });
 
-            expect(upload.sendError()).toBe('The drop is too large to send.');
-            expect(screen.getByText('The drop is too large to send.')).toHaveRole('alert');
+            expect(upload.sendError()).toBe('That note is too large for this server.');
+            expect(screen.getByText('That note is too large for this server.')).toHaveRole('alert');
         });
 
         it('an expired session says to log in again', async () => {
@@ -525,7 +601,7 @@ describe('index page', () => {
             await upload.send();
 
             expect(upload.sendError()).toBe('');
-            expect(screen.queryByText('The drop is too large to send.')).not.toBeInTheDocument();
+            expect(screen.queryByText('That note is too large for this server.')).not.toBeInTheDocument();
             expect(upload.requestsSent()).toHaveLength(requests);
         });
     });

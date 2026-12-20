@@ -12,9 +12,9 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Strength | Refuses a common password or one under `MIN_ENTROPY_BITS` (45), for drops and dropzones (`assessPassword`) | Never sees the password | Accepts anything for `-p` and for a typed dropzone password. `-p ''` encrypts under an empty password and prints a one-click link ending in `#` (_tried_) | **Bug** #546 |
+| Strength | Refuses a missing or common password, or one under `MIN_ENTROPY_BITS` (45), for drops and dropzones (`assessPassword`) | Never sees the password | The same estimate (`assess_password`), for `-p` and a typed dropzone password, before anything is sent. `dropzone collect` doesn't judge the password, as the collect page doesn't. Both held to `tests/parity/cases.json`. The CLI splits graphemes as `Intl.Segmenter` does (UAX #29, Unicode 17), including the virama rule the `regex` package reads more loosely (`_graphemes`). One gap, intended: a few code points Unicode 17 leaves unassigned (U+0B53, U+0B54) are marks to `regex`, so the CLI counts one character fewer; fuzzing found it only refusing what the browser accepts, never the reverse. Browsers differ by ICU version too | Fixed by #546 |
 | Generated passphrase | 6 EFF words | – | 6 EFF words, same list | Agree |
-| Encoding before PBKDF2 | `TextEncoder` (UTF-8; a lone surrogate becomes U+FFFD) | – | `str.encode('utf-8')`. A password from argv with bytes that aren't UTF-8 (Linux) raises `UnicodeEncodeError`, with a traceback, after `/upload/begin` has spent a key share | **Bug** #546: refuse it before `/upload/begin`, as #552 did for names |
+| Encoding before PBKDF2 | `TextEncoder` (UTF-8; a lone surrogate becomes U+FFFD) | – | `str.encode('utf-8')`. A password from argv with bytes that aren't UTF-8 (Linux) is refused before anything is sent, for drops and dropzones, as #552 does for names | Fixed by #546 |
 | Unicode normalization | None | – | None | **Bug**: both hash the code points as typed, so `é` typed as one code point and as `e` + accent are different passwords. Decided: normalize to NFC in both clients before PBKDF2 (a change to the key derivation, so `docs/how-it-works.md` and its fingerprint follow) #574 |
 | Password in the one-click link | Percent-encoded (`buildOneClickLink`) | – | Percent-encoded (`build_one_click_link`) | Fixed by #547 |
 
@@ -33,7 +33,7 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Too large (drop) | The New drop page leaves it to the server: the whole file is encrypted and sent first | 413 `file_too_large` for the whole request | Leaves it to the server. Under gunicorn the 413 comes as soon as the headers arrive, and the CLI prints `Server returned 413: File too large`, leaving the progress bar half drawn (_tried_). Not tried behind a proxy | **Bug** #570 for the browser: the New drop page has `max_content_length` and should refuse before sending, as the respond page does. CLI: #569 |
+| Too large (drop) | The New drop page refuses before sending (#570), counting the memo and the email in the request | 413 `file_too_large` for the whole request | Leaves it to the server. Under gunicorn the 413 comes as soon as the headers arrive, and the CLI prints `Server returned 413: File too large`, leaving the progress bar half drawn (_tried_). Not tried behind a proxy | Browser fixed (#570). **Bug** #569 for the CLI |
 | Too large (submission) | The respond page refuses before sending (#541) | 413 | – | Agree |
 
 ### Memos
@@ -121,7 +121,7 @@ PBKDF2 iterations (600,000), salt (16 bytes), IV (12), receipt (32), the 65,535-
 
 Tracked in #579.
 
-1. **One list of cases.** A file such as `tests/parity/cases.json` holds inputs and the outcome every part must give (accepted, or refused with a `code`): passwords (#546 starts it), names and extensions, memos, labels, expiries. `pytest` runs it against the server (test client) and the CLI's functions, `vitest` against the browser's. A rule that changes in one part then fails the other two.
+1. **One list of cases.** `tests/parity/cases.json` holds inputs and the outcome every part must give (accepted, or refused with a `code`): passwords (#546: run by `tests/js/passphrase.test.js` and `tests/unit/test_cli_password_strength.py`), names and extensions, memos, labels, expiries. `pytest` runs it against the server (test client) and the CLI's functions, `vitest` against the browser's. A rule that changes in one part then fails the other two.
 2. **The server tells clients its limits.** The browser gets `ALLOWED_EXTENSIONS`, `MAX_CONTENT_LENGTH` and the memo and label limits from the template; the CLI gets nothing, so it learns them after an upload. `/upload/begin` (or a small `/api/limits`) could return them, so the CLI refuses before it encrypts, as the browser does.
 3. **Every refusal has a `code`, and every client has an answer for every code.** A test lists the codes `app.py` can return and fails while a code has no text in the browser's string table it reaches, unless it is marked as one the page explains generically. The CLI shows the code.
 4. **A row here per rule.** A PR that adds or changes a rule updates its row, as `wiki/features.md` is kept for features.

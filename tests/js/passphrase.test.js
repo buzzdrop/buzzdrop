@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { EFF_WORDLIST } from '../../static/js/lib/eff-wordlist.js';
@@ -483,4 +484,16 @@ test('the assessment is data for the page to put into words', () => {
     assert.deepEqual(Object.keys(assessPassword('q8Zt!w')).sort(), ['bits', 'blocked', 'strength']);
     assert.equal(assessPassword('q8Zt!w').strength, 'weak');
     assert.equal(assessPassword('correct horse').strength, 'fair');
+});
+
+// The same list is held against the CLI's assess_password
+// (tests/unit/test_cli_password_strength.py): both clients refuse alike (#546).
+const PARITY_CASES = JSON.parse(readFileSync(new URL('../parity/cases.json', import.meta.url), 'utf8'));
+
+test('every password in the shared parity list gets its verdict, as the CLI gives it', () => {
+    for (const { password, strength, bits, note } of PARITY_CASES.passwords) {
+        const result = assessPassword(password);
+        assert.equal(result.strength, strength, note);
+        assert.ok(Math.abs(result.bits - bits) <= PARITY_CASES.bits_tolerance, `${note}: ${result.bits} bits, not ${bits}`);
+    }
 });
