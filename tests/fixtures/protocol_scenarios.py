@@ -511,6 +511,9 @@ SCENARIOS = [
                   dz_create('memo-astral-letter', memo='😀'),
                   {**dz_create('no-csrf'), 'headers': JSON},
                   dz_create('notify-no-email', notify_on_submission=True),
+                  {**dz_create('notify-other-email', notify_on_submission=True,
+                               notification_email='other@example.test'),
+                   'as': 'notifyuser'},
                   {**dz_create('notify-ok', notify_on_submission=True,
                                notification_email='notify@example.test'),
                    'as': 'notifyuser'},
@@ -518,6 +521,11 @@ SCENARIOS = [
                             memo='for the contractor'),
                   dz_get('get-with-expiry', zone='with-expiry'),
                   dz_list('list-with-expiry')],
+    },
+    {
+        'name': 'dropzone-notify-unconfigured',
+        'config': {'SMTP_HOST': None},
+        'steps': [{**dz_create(notify_on_submission=True), 'as': 'notifyuser'}],
     },
     {
         'name': 'dropzone-submit-enforcement',

@@ -13,10 +13,11 @@
 // - /upload without X-Requested-With or a multipart body throws; app.py would
 //   answer with an HTML redirect the page's XHR code can't parse.
 // - A request to a route the fake doesn't serve throws.
-// And two checks are left out: /upload takes any file extension (the page
+// - An account email is valid only in plain address characters, where app.py's
+//   parseaddr accepts a few more (isValidNotificationEmail).
+// And one check is left out: /upload takes any file extension (the page
 // refuses a disallowed one before sending anything, which the DOM tests
-// cover), and accountEmails are trusted as given (app.py also rejects a
-// malformed configured address, a server-config error).
+// cover).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,7 +91,10 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
  *   files: Map<string, FileRecord>,
  *   dropzones: Map<string, DropzoneRow>,
  *   submissions: Map<string, SubmissionRow>,
- * }} FakeState
+ *   notificationsConfigured: boolean,
+ *   accountEmails: Record<string, string>,
+ * }} FakeState - notificationsConfigured: SMTP is set up; accountEmails:
+ *   each account's configured email, as get_users() has it
  * @typedef {{
  *   maxAttempts?: number,
  *   burnOnLockout?: boolean,
@@ -429,11 +433,6 @@ export function makeProtocolFake(opts = {}) {
     const dropzoneBurnOnLockout = opts.dropzoneBurnOnLockout ?? false;
     const collectTtlSeconds = opts.collectTtlSeconds ?? 600;
     const csrfToken = opts.csrfToken ?? 'fixture-csrf-token';
-    // Defaults mirror the fixture environment: SMTP configured, and only
-    // notifyuser has an account email.
-    const notificationsConfigured = opts.notificationsConfigured ?? true;
-    const accountEmails = opts.accountEmails ?? { notifyuser: 'notify@example.test' };
-
     /** @type {FakeState} */
     const state = {
         user: opts.owner === undefined ? 'testuser' : opts.owner,
@@ -441,6 +440,10 @@ export function makeProtocolFake(opts = {}) {
         files: new Map(),
         dropzones: new Map(),
         submissions: new Map(),
+        // Defaults mirror the fixture environment: SMTP configured, and only
+        // notifyuser has an account email.
+        notificationsConfigured: opts.notificationsConfigured ?? true,
+        accountEmails: { ...(opts.accountEmails ?? { notifyuser: 'notify@example.test' }) },
     };
     /** @type {Array<{ method: string, url: string, headers: Record<string, string>, body: FormData | string | null }>} */
     const log = [];
@@ -519,9 +522,45 @@ export function makeProtocolFake(opts = {}) {
     }
 
     /**
-     * _get_notification_preferences: an open notification goes only to the
-     * account's own configured email, and only when SMTP is set up. Returns
-     * the server's refusal body, or null when the request is acceptable.
+     * _is_valid_notification_email, never looser: one @ with something
+     * before it and a dot after it, in plain address characters only. The
+     * server's parseaddr refuses what it would rewrite (a comment, a quote,
+     * a second @), so the fake refuses every character that could start one.
+     * @param {string} address
+     */
+    function isValidNotificationEmail(address) {
+        return /^[\w.!#$%&'*+/=?^`{|}~-]+@[\w.!#$%&'*+/=?^`{|}~-]*\.[\w.!#$%&'*+/=?^`{|}~-]*$/.test(address);
+    }
+
+    /**
+     * _notification_email_for: a notification goes only to the account's
+     * own configured email, and only when SMTP is set up. Returns the
+     * server's refusal body, or null when the request is acceptable.
+     * @param {string} user
+     * @param {unknown} emailField - the notification_email sent, if any
+     * @returns {{ error: string, code: string } | null}
+     */
+    function notificationEmailError(user, emailField) {
+        const asked = emailField ? String(emailField).trim() : '';
+        if (!state.notificationsConfigured) {
+            return { error: 'Notifications are not configured on this server', code: 'notifications_unconfigured' };
+        }
+        const configured = (state.accountEmails[user] ?? '').trim();
+        if (!configured) {
+            return { error: 'Configure an account email before enabling notifications', code: 'account_email_missing' };
+        }
+        if (!isValidNotificationEmail(configured)) {
+            return { error: 'Your configured account email is invalid', code: 'account_email_invalid' };
+        }
+        if (asked && asked !== configured) {
+            return { error: 'Notifications can only be sent to your configured account email', code: 'notification_email_mismatch' };
+        }
+        return null;
+    }
+
+    /**
+     * _get_notification_preferences: an open notification, when the upload
+     * form asks for one.
      * @param {string} user
      * @param {(field: string) => string | null} field
      * @returns {{ error: string, code: string } | null}
@@ -530,18 +569,7 @@ export function makeProtocolFake(opts = {}) {
         const requested = ['1', 'true', 'yes', 'on']
             .includes((field('notify_on_open') ?? '').trim().toLowerCase());
         if (!requested) return null;
-        if (!notificationsConfigured) {
-            return { error: 'Open notifications are not configured on this server', code: 'notifications_unconfigured' };
-        }
-        const configured = accountEmails[user];
-        if (!configured) {
-            return { error: 'Configure an account email before enabling open notifications', code: 'account_email_missing' };
-        }
-        const asked = (field('notification_email') ?? '').trim();
-        if (asked && asked !== configured) {
-            return { error: 'Open notifications can only be sent to your configured account email', code: 'notification_email_mismatch' };
-        }
-        return null;
+        return notificationEmailError(user, field('notification_email'));
     }
 
     /** @param {Record<string, string>} headers */
@@ -928,29 +956,6 @@ export function makeProtocolFake(opts = {}) {
     }
 
     /**
-     * _notification_email_for on the create-dropzone fields: a
-     * submission notification goes only to the account's own configured
-     * email, and only when SMTP is set up.
-     * @param {string} user
-     * @param {unknown} emailField - the JSON notification_email value
-     * @returns {{ error: string, code: string } | null}
-     */
-    function dropzoneNotificationError(user, emailField) {
-        if (!notificationsConfigured) {
-            return { error: 'Open notifications are not configured on this server', code: 'notifications_unconfigured' };
-        }
-        const configured = accountEmails[user];
-        if (!configured) {
-            return { error: 'Configure an account email before enabling open notifications', code: 'account_email_missing' };
-        }
-        const asked = emailField ? String(emailField).trim() : '';
-        if (asked && asked !== configured) {
-            return { error: 'Open notifications can only be sent to your configured account email', code: 'notification_email_mismatch' };
-        }
-        return null;
-    }
-
-    /**
      * The collect ticket /dropzones/<id>/submission requires, derived
      * independently of lib/dropzone-crypto.js so a divergence shows:
      * HKDF-SHA256(ikm=wS, info='buzzdrop-collect-ticket'), as
@@ -1006,7 +1011,7 @@ export function makeProtocolFake(opts = {}) {
             expiryAt = parsed;
         }
         if (data.notify_on_submission === true) {
-            const notificationError = dropzoneNotificationError(owner, data.notification_email);
+            const notificationError = notificationEmailError(owner, data.notification_email);
             if (notificationError) {
                 return json(400, notificationError);
             }

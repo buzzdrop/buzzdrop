@@ -111,8 +111,12 @@ export const PASSWORDS = {
 /**
  * How the server meets the next dropzone create: rate-limited (429 on
  * /api/dropzones), failing (a 500 with an HTML body from it), unreachable
- * (the connection drops), signed-out (the session has expired).
- * @typedef {'ok' | 'rate-limited' | 'failing' | 'unreachable' | 'signed-out'} DropzoneServer
+ * (the connection drops), signed-out (the session has expired). Since the
+ * page was rendered, the server may also have changed so that it can't send
+ * a notification: notifications-off (SMTP is no longer set up),
+ * account-email-removed or account-email-invalid (the account's email).
+ * @typedef {'ok' | 'rate-limited' | 'failing' | 'unreachable' | 'signed-out'
+ *   | 'notifications-off' | 'account-email-removed' | 'account-email-invalid'} DropzoneServer
  */
 
 /** What a server error looks like from behind the proxy. */
@@ -136,7 +140,16 @@ const DROPZONE_SITUATIONS = {
     failing: (server) => server.failNext('/api/dropzones', SERVER_ERROR_PAGE),
     unreachable: (server) => server.failNext('/api/dropzones', 'network'),
     'signed-out': signOut,
+    'notifications-off': (server) => { server.state.notificationsConfigured = false; },
+    'account-email-removed': (server) => { delete server.state.accountEmails[ownerOf(server)]; },
+    'account-email-invalid': (server) => { server.state.accountEmails[ownerOf(server)] = '@example.test'; },
 };
+
+/** @param {Fake} server */
+function ownerOf(server) {
+    if (server.state.user === null) throw new Error('nobody is signed in');
+    return server.state.user;
+}
 
 /**
  * How the server meets the next dropzone delete: gone (the dropzone was

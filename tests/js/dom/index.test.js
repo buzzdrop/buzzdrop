@@ -918,6 +918,23 @@ describe('index page', () => {
                 .toEqual([{ expiry: '2099-01-31T17:00:00.000Z', memo: 'Signed contract', notify: true }]);
         });
 
+        // The page rendered the box enabled, but the server can no longer
+        // send the notification by the time Create is pressed (#575).
+        it.each(/** @type {const} */ ([
+            ['notifications-off', 'This server can\'t send notifications — create the dropzone without one.'],
+            ['account-email-removed', 'Notifications need an email on your account — ask your admin.'],
+            ['account-email-invalid', 'The email on your account isn\'t valid — ask your admin.'],
+        ]))('says why it can\'t notify on a submission when the server is %s', async (server, message) => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'with-email' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ notify: true });
+
+            await upload.createDropzone({ server });
+
+            expect(await screen.findByText(message)).toBeVisible();
+            expect(upload.dropzoneCreated()).toBe(false);
+        });
+
         it('sends none of the options when they are left alone', async () => {
             const upload = openUploadPage({ path: '/dropzones/new', account: 'with-email' });
             await upload.enterDropzonePassword({ strength: 'strong' });

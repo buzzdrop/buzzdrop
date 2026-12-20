@@ -2274,11 +2274,6 @@ def _report_dropzone_result(server: str, token: str, dropzone_id: str,
 
 def cmd_dropzone_create(args) -> None:
     """`buzz dropzone create` — register a zone, print the request link."""
-    if args.email and not args.notify:
-        print("Error: --email only makes sense together with --notify.",
-              file=sys.stderr)
-        sys.exit(1)
-
     # Before anything is sent, the token setup's login included.
     password = _new_dropzone_password(args.password)
 
@@ -2297,8 +2292,6 @@ def cmd_dropzone_create(args) -> None:
         body['expiry'] = args.expiry
     if args.memo:
         body['memo'] = args.memo
-    if args.email:
-        body['notification_email'] = args.email
 
     resp = _dropzone_request(
         'POST', server, token, '/api/dropzones', json_body=body)
@@ -2576,11 +2569,7 @@ def dropzone_main(argv) -> None:
     )
     p_create.add_argument(
         '--notify', action='store_true',
-        help='Email you when a submission lands',
-    )
-    p_create.add_argument(
-        '--email', metavar='ADDR',
-        help='Notification address for --notify (default: account email)',
+        help="Email you, at your account's address, when a submission lands",
     )
     p_create.set_defaults(func=cmd_dropzone_create)
 

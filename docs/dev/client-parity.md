@@ -57,8 +57,8 @@ When a change touches a rule below, update its row in the same PR.
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
 | Drop: notify when opened | Checkbox, account email | `notify_on_open` | Not offered | **Intended** for now: the CLI has no drop options beyond `--expiry`. Add `--memo` and `--notify` to `buzz` if wanted |
-| Dropzone: notify on submission | Checkbox; never sends an address | Only the account's own address (`notification_email_mismatch` otherwise) | `--notify`, and `--email ADDR`, which can only repeat the account's address; `--help` says "default: account email" | **Bug** #575: drop `--email`, or say in its help that it must be the account's address |
-| Refusal text | The dropzone form has no text for `notifications_unconfigured`, `account_email_missing`, `account_email_invalid`, `notification_email_mismatch`, so it says "Could not create the dropzone" | The `error` says "Open notifications…" for a submission notification too | Prints the server's `error` and `code` | **Bug** #575 |
+| Dropzone: notify on submission | Checkbox; never sends an address | Only the account's own address (`notification_email_mismatch` otherwise) | `--notify`; never sends an address (`--email` is gone) | Fixed by #575 |
+| Refusal text | The dropzone form has its own text for `notifications_unconfigured`, `account_email_missing`, `account_email_invalid`, `notification_email_mismatch` | The `error` names no kind of notification ("Notifications are not configured…"), so it fits a drop and a dropzone | Prints the server's `error` and `code` | Fixed by #575 |
 
 ### API tokens
 
@@ -101,7 +101,7 @@ When a change touches a rule below, update its row in the same PR.
 |---|---|
 | The browser maps every server `code` to its own text. The CLI prints `Server returned <status>: <error>`, with `(<code>)` on dropzone calls only | **Intended**: the CLI shows the server's English. Add the `code` on upload errors too, for scripts (#576) |
 | The CLI prints `Share link:`; `CONTEXT.md` says **drop link** (_share link_ is on its _Avoid_ list) | **Bug** (wording) #576 |
-| `templates/_dropzones_strings.html` still holds the strings of the old in-list collect (`collecting`, `enterPassword`, `no_submission`, `release_failed`, `download_failed`, `collected`, `incorrect`, `attemptsRemaining`, …), which no script reads | **Bug** (cleanup) #575 |
+| `templates/_dropzones_strings.html` held the strings of the old in-list collect, which no script read | Fixed by #575 |
 | `/upload`'s protocol refusals (`invalid_upload`, `share_unavailable`, `share_not_owned`, `upload_failed`) have no text of their own on the New drop page, which says "Could not send the drop" | **Intended**: none of them is the user's doing |
 
 ## Offered by one client only
