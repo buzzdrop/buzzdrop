@@ -114,6 +114,16 @@ test('a sealed share opens with its password and the server share', async () => 
     assert.equal(opened.name, 'zażółć gęślą.txt');
 });
 
+test('a drop opens whether its password\'s accents are written apart or not (#574)', async () => {
+    // NFD when sealing, NFC when opening: both clients derive from NFC
+    const h = randomShare();
+    const sealed = await seal(encoder.encode('x'), 'Ze\u0301ro zaz\u0307o\u0301\u0142c\u0301 1234', h);
+
+    const attempt = await open(sealed.blob).unlock('Z\u00e9ro za\u017c\u00f3\u0142\u0107 1234');
+    assert.deepEqual(attempt.verifier, sealed.verifier);
+    assert.deepEqual((await attempt.finish(h)).data, encoder.encode('x'));
+});
+
 test('unlocking derives the master key once per attempt', async () => {
     const h = randomShare();
     const { blob } = await seal(encoder.encode('x'), 'pw', h);

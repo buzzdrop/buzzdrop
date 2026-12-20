@@ -190,6 +190,16 @@ def test_encrypt_decrypt_roundtrip():
 
 
 @requires_cryptography
+def test_a_drop_opens_whether_its_password_accents_are_written_apart_or_not():
+    """NFD when sealing, NFC when opening: both derive from NFC (#574)."""
+    buzz = import_buzz()
+    h = os.urandom(32)
+    blob, _v, _rh = buzz.encrypt_file(b'x', 'Ze\u0301ro zaz\u0307o\u0301\u0142c\u0301 1234', h)
+    data, _receipt, _name = buzz.decrypt_file(blob, 'Z\u00e9ro za\u017c\u00f3\u0142\u0107 1234', h=h)
+    assert data == b'x'
+
+
+@requires_cryptography
 def test_v3_fixture_decrypts_and_verifier_matches():
     """Pinned v3 fixture: same bytes in JS test (crypto.test.js)."""
     buzz = import_buzz()
