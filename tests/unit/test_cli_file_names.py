@@ -21,11 +21,11 @@ class _Spent(Exception):
 
 
 def _run_main(monkeypatch, capsys, path, ends=SystemExit):
-    """Run `buzz <path> -p pw` until it ends in `ends`; return what it printed to stderr."""
+    """Run `buzz <path> -p <a strong password>` until it ends in `ends`; return what it printed to stderr."""
     def begin(*_args, **_kwargs):
         raise _Spent
 
-    monkeypatch.setattr('sys.argv', ['buzz', path, '-p', 'pw'])
+    monkeypatch.setattr('sys.argv', ['buzz', path, '-p', 'kX9!mQ2%41zR7&wT'])
     monkeypatch.setattr(buzz, 'read_token_file', lambda **_k: ('token', 'https://buzz.example'))
     monkeypatch.setattr(buzz, 'upload_begin', begin)
     with pytest.raises(ends):
