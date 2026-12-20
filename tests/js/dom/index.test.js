@@ -528,6 +528,18 @@ describe('index page', () => {
 
             expect(upload.navigatedTo()).toHaveLength(1);
         });
+
+        it('a memo typed while the file is read is not sent: the drop goes as it was checked', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+
+            await upload.sendFile(fileOf(LONGEST_FILE), PASSWORDS.strong, {
+                whileReadingFile: () => upload.setSendOptions({ memo: MEMO }),
+            });
+
+            expect(upload.navigatedTo()).toHaveLength(1);
+            const sent = upload.requestsSent().find((request) => new URL(request.url).pathname === '/upload');
+            expect(sent?.body instanceof FormData && sent.body.get('private_note')).toBeNull();
+        });
     });
 
     describe('upload progress', () => {

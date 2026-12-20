@@ -13,6 +13,7 @@ import { initSendSettings } from './send-settings.js';
 
 /**
  * @typedef {import('../../features/share-protocol/index.js').Payload} Payload
+ * @typedef {import('../../features/share-protocol/index.js').ShareOptions} ShareOptions
  * @typedef {import('../../features/share-protocol/index.js').CreateResult} CreateResult
  * @typedef {import('../../features/share-protocol/index.js').RefusalReason} RefusalReason
  */
@@ -57,12 +58,15 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
 
     // What would not fit under the server's cap is refused before anything
     // is sealed or sent. The memo and the email take room in the request too,
-    // so the room left is worked out at each send.
+    // so each press of the button reads the settings once, and the room is
+    // worked out from the very options that are then sent: a memo typed
+    // while the file is read changes neither.
+    let sendOptions = settings.read();
     const composer = initComposer(root, {
         strings,
         allowedExtensions,
-        maxFileSizeGivenName: (name) => maxDropFileBytes(maxBytes, name, settings.read()),
-        maxNoteBytes: () => maxDropNoteBytes(maxBytes, settings.read()),
+        maxFileSizeGivenName: (name) => maxDropFileBytes(maxBytes, name, sendOptions),
+        maxNoteBytes: () => maxDropNoteBytes(maxBytes, sendOptions),
         onModeChange: (mode) => {
             // The button holds an icon too, so only its label is rewritten.
             const label = strings.text(mode === 'file' ? 'sendFile' : 'sendNote');
@@ -97,13 +101,14 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
      * for the refusal's reason, and the button comes back.
      * @param {Payload} payload
      * @param {string} password - carried to the success page in the URL fragment
+     * @param {ShareOptions} options - what the room was worked out for
      */
-    async function send(payload, password) {
+    async function send(payload, password, options) {
         uploadInProgress = true;
         /** @type {CreateResult} */
         let result;
         try {
-            result = await createShare(payload, password, settings.read(), {
+            result = await createShare(payload, password, options, {
                 fetch: deps.fetch,
                 XMLHttpRequest: deps.XMLHttpRequest,
                 crypto: deps.crypto,
@@ -141,6 +146,8 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         if (uploadInProgress) return;
         // A new attempt: the last one's failure no longer applies.
         error.textContent = '';
+        const options = settings.read();
+        sendOptions = options;
         const payload = composer.getPayload();
         if (!payload) return;
         const password = passwordGate.input.value;
@@ -148,9 +155,9 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
 
         if (payload.kind === 'file') {
             const file = payload.file;
-            await send({ kind: 'file', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, password);
+            await send({ kind: 'file', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, password, options);
         } else {
-            await send({ kind: 'text', bytes: new TextEncoder().encode(payload.text) }, password);
+            await send({ kind: 'text', bytes: new TextEncoder().encode(payload.text) }, password, options);
         }
     });
 }
