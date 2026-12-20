@@ -60,11 +60,8 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
     // is sealed or sent. The memo and the email take room in the request too,
     // so each press of the button reads the settings once, and the room is
     // worked out from the very options that are then sent: a memo typed
-    // while the file is read changes neither. An expiry that can't go out
-    // keeps the last options that could: the press refuses it anyway.
-    /** @type {ShareOptions} */
-    let sendOptions = settings.read(deps.now())
-        ?? { expiry: '', privateNote: '', notifyOnOpen: false, notificationEmail: '' };
+    // while the file is read changes neither.
+    let sendOptions = settings.read(deps.now()).options;
     const composer = initComposer(root, {
         strings,
         allowedExtensions,
@@ -149,8 +146,8 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         if (uploadInProgress) return;
         // A new attempt: the last one's failure no longer applies.
         error.textContent = '';
-        const options = settings.read(deps.now());
-        if (options) sendOptions = options;
+        const { ok: expiryOk, options } = settings.read(deps.now());
+        sendOptions = options;
         const payload = composer.getPayload();
         if (!payload) return;
         const password = passwordGate.input.value;
@@ -158,7 +155,7 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         // A half-filled expiry, or one that has come, would go out as none
         // or be born dead (#573): said before anything is sealed, after the
         // composer and the password, as the New dropzone form does.
-        if (!options) {
+        if (!expiryOk) {
             error.textContent = refusals.text('invalid_expiry');
             return;
         }

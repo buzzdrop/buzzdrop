@@ -1959,7 +1959,9 @@ def expiry_argument(raw: str, now: datetime | None = None) -> str:
     except OverflowError:  # outside years 1 to 9999 once in UTC (#526)
         raise argparse.ArgumentTypeError(
             f'{raw!r} is out of range: it must fall in years 1 to 9999 in UTC')
-    if moment <= (now or datetime.now(timezone.utc)):
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if moment <= now:
         raise argparse.ArgumentTypeError(
             f'{raw!r} has already come: choose a moment ahead')
     return moment.isoformat(timespec='microseconds')

@@ -985,6 +985,7 @@ describe('index page', () => {
 
             await upload.createDropzone();
 
+            expect(upload.dropzoneCreated()).toBe(false);
             expect(upload.dropzoneCreates()).toBe(0);
             expect(screen.getByText('Choose a valid expiry time.')).toHaveRole('alert');
         });
