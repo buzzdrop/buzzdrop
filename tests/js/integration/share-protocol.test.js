@@ -2,7 +2,8 @@
 // pages can't show through their screens (docs/frontend-test-strategy.md §7,
 // JS integration).
 import { describe, expect, it, vi } from 'vitest';
-import { BASE64_CHUNK_BYTES, BASE64_GROUP_BYTES, BASE64_GROUP_CHARS, claimShare, createShare, DROP_FORM_BYTES, maxDropFileBytes, maxDropNoteBytes } from '../../../static/js/features/share-protocol/index.js';
+import { BASE64_CHUNK_BYTES, claimShare, createShare, DROP_FORM_BYTES, maxDropFileBytes, maxDropNoteBytes } from '../../../static/js/features/share-protocol/index.js';
+import { BASE64_GROUP_BYTES, BASE64_GROUP_CHARS } from '../../../static/js/lib/base64.js';
 import { MAX_NAME_BYTES } from '../../../static/js/lib/bkp.js';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
 import { makeProtocolFake } from '../support/protocol-fake.js';
@@ -59,6 +60,18 @@ async function longestBody(form) {
     const body = new TextDecoder('latin1').decode(await response.arrayBuffer());
     expect(boundary && body.includes(boundary)).toBeTruthy();
     return body.replaceAll(boundary, '-'.repeat(LONGEST_BOUNDARY)).length;
+}
+
+/**
+ * The bytes the memo and the email take in `form`'s multipart body: their
+ * parts' contents, as the browser sends them.
+ * @param {FormData} form
+ */
+async function optionBodyBytes(form) {
+    const body = new TextDecoder('latin1').decode(await new Response(form).arrayBuffer());
+    const content = (/** @type {string} */ name) =>
+        new RegExp(String.raw`name="${name}"\r\n\r\n([\s\S]*?)\r\n--`).exec(body)?.[1].length ?? 0;
+    return content('private_note') + content('notification_email');
 }
 
 /**
@@ -300,8 +313,10 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
 
             const fits = await note(longest);
             expect(await longestBody(fits)).toBeLessThanOrEqual(maxBytes);
-            const over = await note(longest + 1);
-            expect(String(over.get('note_text')).length).toBeGreaterThan(String(fits.get('note_text')).length);
+            // The room the memo and the email leave the note, as they are sent.
+            const room = maxBytes - DROP_FORM_BYTES - await optionBodyBytes(fits);
+            expect(String(fits.get('note_text')).length).toBeLessThanOrEqual(room);
+            expect(String((await note(longest + 1)).get('note_text')).length).toBeGreaterThan(room);
             // The memo and the email take their own room, not DROP_FORM_BYTES'.
             expect(maxDropNoteBytes(maxBytes, WIDEST_OPTIONS)).toBeLessThan(maxDropNoteBytes(maxBytes, NO_OPTIONS));
         });

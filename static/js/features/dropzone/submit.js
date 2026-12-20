@@ -4,6 +4,7 @@
 // sent; everything the server stores is ciphertext or one-way material.
 
 import { encodeName, MIN_PLAINTEXT_LENGTH } from '../../lib/bkp.js';
+import { bytesInBase64Chars } from '../../lib/base64.js';
 import { MIN_SUBMISSION_LENGTH } from '../../lib/dropzone-crypto.js';
 
 /**
@@ -40,12 +41,12 @@ export const FORM_BYTES = 1024;
 
 /**
  * The longest note, in bytes, that fits in a request of `maxRequestBytes`: sealing
- * adds an envelope, and base64 turns every 3 bytes into 4.
+ * adds an envelope, and the note is sent as base64.
  * @param {number} maxRequestBytes - the server's cap on the whole request
  * @returns {number}
  */
 export function maxNoteBytes(maxRequestBytes) {
-    const sealed = Math.floor((maxRequestBytes - FORM_BYTES) / 4) * 3;
+    const sealed = bytesInBase64Chars(maxRequestBytes - FORM_BYTES);
     return Math.max(0, sealed - MIN_SUBMISSION_LENGTH - MIN_PLAINTEXT_LENGTH);
 }
 

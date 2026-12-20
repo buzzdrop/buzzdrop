@@ -9,6 +9,7 @@
 // download ticket /download requires from H (HKDF), fetches the ciphertext
 // with it — only after the password held — then reports the receipt.
 
+import { bytesInBase64Chars } from '../../lib/base64.js';
 import { encodeName } from '../../lib/bkp.js';
 import { downloadTicket, MIN_BLOB_LENGTH, SHARE_LENGTH } from '../../lib/crypto.js';
 import { fileExtension } from '../../lib/file-extensions.js';
@@ -154,16 +155,12 @@ function refused(code, otherwise) {
 // Room in a drop's request for all but the sealed drop, its file part's
 // name and the memo and email: the other fields (file_id, key_verifier,
 // receipt_hash, type, expiry, notify_on_open) and the multipart headers and
-// boundaries of every part, up to 70 characters each. The widest form needs
-// about 1440 bytes under the longest boundary
-// (tests/js/integration/share-protocol.test.js); the rest is margin.
+// boundaries of every part, up to 70 characters each. The widest form fits
+// with room to spare under the longest boundary, which
+// tests/js/integration/share-protocol.test.js measures.
 export const DROP_FORM_BYTES = 2048;
 
 const encoder = new TextEncoder();
-
-// Base64 writes every group of 3 bytes as 4 characters.
-export const BASE64_GROUP_BYTES = 3;
-export const BASE64_GROUP_CHARS = 4;
 
 /**
  * The bytes the options take beyond DROP_FORM_BYTES: the memo and the email,
@@ -178,15 +175,14 @@ function optionBytes(options) {
 
 /**
  * The longest note, in bytes, that fits in a request of `maxRequestBytes`
- * sent with `options`: sealing adds an envelope, and base64 turns every
- * BASE64_GROUP_BYTES into BASE64_GROUP_CHARS.
+ * sent with `options`: sealing adds an envelope, and the note is sent as
+ * base64.
  * @param {number} maxRequestBytes - the server's cap on the whole request
  * @param {ShareOptions} options
  * @returns {number}
  */
 export function maxDropNoteBytes(maxRequestBytes, options) {
-    const groups = Math.floor((maxRequestBytes - DROP_FORM_BYTES - optionBytes(options)) / BASE64_GROUP_CHARS);
-    const sealed = groups * BASE64_GROUP_BYTES;
+    const sealed = bytesInBase64Chars(maxRequestBytes - DROP_FORM_BYTES - optionBytes(options));
     return Math.max(0, sealed - MIN_BLOB_LENGTH);
 }
 

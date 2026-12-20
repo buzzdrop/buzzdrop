@@ -75,8 +75,8 @@ const LIST_WORDS = {
     },
 };
 
-/** The size cap the fixtures' upload endpoints carry (MAX_CONTENT_LENGTH). */
-const FIXTURE_MAX_BYTES = '"maxBytes": 104857600';
+/** The size cap the fixtures' upload endpoints carry (MAX_CONTENT_LENGTH), as the JSON says it. */
+const FIXTURE_MAX_BYTES_JSON = '"maxBytes": 104857600';
 
 /** When the page is looked at: the day after the fixture's newest upload. */
 const NOW = '2025-01-07T12:00:00+01:00';
@@ -246,11 +246,11 @@ export function openUploadPage({
             const paged = sharesPerPage
                 ? replaceInFixture(html, 'id="shared-files-list" role="rowgroup" data-page-size="25"',
                     `id="shared-files-list" role="rowgroup" data-page-size="${sharesPerPage}"`) : html;
-            const zoned = dropzone === 'ready'
+            const withDropzone = dropzone === 'ready'
                 ? replaceInFixture(paged, '"link_consumed_at": null', `"link_consumed_at": "${DROPZONE.createdAt}"`)
                 : paged;
-            return maxBytes === undefined ? zoned
-                : replaceInFixture(zoned, FIXTURE_MAX_BYTES, `"maxBytes": ${maxBytes}`);
+            return maxBytes === undefined ? withDropzone
+                : replaceInFixture(withDropzone, FIXTURE_MAX_BYTES_JSON, `"maxBytes": ${maxBytes}`);
         },
     });
     const { window, screen, user } = page;

@@ -14,6 +14,7 @@ import { initSendSettings } from './send-settings.js';
 /**
  * @typedef {import('../../features/share-protocol/index.js').Payload} Payload
  * @typedef {import('../../features/share-protocol/index.js').CreateResult} CreateResult
+ * @typedef {import('../../features/share-protocol/index.js').RefusalReason} RefusalReason
  */
 
 /**
@@ -126,10 +127,8 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
             deps.navigate(buildOneClickLink(`/success/${result.fileId}`, password));
             return;
         }
-        // The server has one code for a request over its cap, a note's too.
-        const reason = result.kind === 'refused' && result.reason === 'file_too_large' && payload.kind === 'text'
-            ? 'note_too_large' : result.kind === 'refused' ? result.reason : null;
-        error.textContent = reason ? refusals.text(reason) : strings.text('unreachable');
+        error.textContent = result.kind === 'refused'
+            ? refusals.text(refusalReason(result.reason, payload)) : strings.text('unreachable');
         uploadInProgress = false;
         sendBtn.disabled = false;
         sendBtn.hidden = false;
@@ -154,4 +153,15 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
             await send({ kind: 'text', bytes: new TextEncoder().encode(payload.text) }, password);
         }
     });
+}
+
+/**
+ * The words for a refused drop. The server has one code for a request over
+ * its cap, a note's too, so a note over it is called a note.
+ * @param {RefusalReason} reason
+ * @param {Payload} payload
+ * @returns {RefusalReason | 'note_too_large'}
+ */
+function refusalReason(reason, payload) {
+    return reason === 'file_too_large' && payload.kind === 'text' ? 'note_too_large' : reason;
 }

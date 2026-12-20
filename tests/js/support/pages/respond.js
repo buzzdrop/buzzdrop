@@ -17,8 +17,8 @@ export { screen } from './page.js';
  * @typedef {import('./page.js').Page} Page
  */
 
-/** The size cap the fixture's config carries (MAX_CONTENT_LENGTH). */
-const FIXTURE_MAX_BYTES = '"maxBytes": 104857600';
+/** The size cap the fixture's config carries (MAX_CONTENT_LENGTH), as the JSON says it. */
+const FIXTURE_MAX_BYTES_JSON = '"maxBytes": 104857600';
 
 /** What the page calls the controls a test uses, in each language. */
 const WORDS = {
@@ -75,7 +75,7 @@ export async function openRespondPage({
         edit: (html) => {
             const rendered = replaceInFixture(html, FIXTURE_ZONES.open, zoneId);
             return maxBytes === undefined ? rendered
-                : replaceInFixture(rendered, FIXTURE_MAX_BYTES, `"maxBytes": ${maxBytes}`);
+                : replaceInFixture(rendered, FIXTURE_MAX_BYTES_JSON, `"maxBytes": ${maxBytes}`);
         },
     });
     const { window, screen, user } = page;
