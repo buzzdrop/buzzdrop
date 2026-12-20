@@ -16,7 +16,7 @@ Helpers in this folder (`$V` below is its absolute path):
 |---|---|
 | `serve-app.sh <state> <port> [ref]` | the App from a copy of the code, own DB, uploads and users, no mail |
 | `buzz.sh <state> [args…]` | the CLI from the same copy, with its own `HOME` (never the real `~/.buzz_token`) |
-| `buzz-login.exp <state> <url>` | the CLI's first-run login on a real tty, writes the sandbox token |
+| `buzz-login.exp <state> <url>` | the CLI's first-run login on a real tty, writes the sandbox token; runs `buzz dropzone list`, so it makes no drop |
 
 `serve-app.sh` serves the checkout it lives in, or `REPO=<path>` (another worktree). Without `ref` it copies the **working tree as it is**, uncommitted and untracked files included, minus what git ignores (`.env`, `buzzdrop.db`, `uploads/`, `node_modules/`). With `ref` it exports that commit by `git archive`. No checkout is ever switched, so it works from any worktree and never disturbs other work in progress.
 
