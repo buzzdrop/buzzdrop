@@ -908,6 +908,34 @@ _RELEASED = {'error': 'Already released', 'code': 'released'}
 _LOCKED = {'error': 'Too many attempts', 'code': 'locked'}
 
 
+# Every release and report route reads its body before it looks up the drop
+# or the dropzone, so a malformed request is a 400 whatever the id names,
+# and it can't tell an id that exists from one that doesn't (#577).
+def _release_proof():
+    """The canonical V of a release request's JSON body, else None."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+    v_hex = data.get('v')
+    if isinstance(v_hex, str):
+        v_hex = v_hex.strip().lower()
+    return v_hex if _is_valid_key_material(v_hex) else None
+
+
+def _decryption_report():
+    """``(success, receipt_hex)`` from a report's JSON body, else None."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+    receipt_hex = data.get('receipt')
+    if isinstance(receipt_hex, str):
+        receipt_hex = receipt_hex.strip().lower()
+    if (not isinstance(data.get('success'), bool)
+            or not _is_valid_key_material(receipt_hex)):
+        return None
+    return data['success'], receipt_hex
+
+
 def _openable_drop(file_id):
     """The drop's record while its link can still be opened, else None."""
     file_info = file_repo.get_by_id(file_id)
@@ -1923,13 +1951,8 @@ def release_key(file_id):
     serialize: exactly one can release H, and a racing correct-V can
     never be pre-empted (or burned) by a wrong-V request that lost.
     """
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _INVALID_REQUEST, 400
-    v_hex = data.get('v')
-    if isinstance(v_hex, str):
-        v_hex = v_hex.strip().lower()
-    if not _is_valid_key_material(v_hex):
+    v_hex = _release_proof()
+    if v_hex is None:
         return _INVALID_REQUEST, 400
 
     client_ip = get_client_ip()
@@ -2000,22 +2023,14 @@ def report_decryption(file_id):
     The endpoint is unauthenticated (the receipt is the credential), so
     it is rate-limited per file_id like /release.
     """
+    report = _decryption_report()
+    if report is None:
+        return _INVALID_REQUEST, 400
+    success, receipt_hex = report
+
     file_info = file_repo.get_by_id(file_id)
     if not file_info:
         return _NOT_FOUND, 404
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _INVALID_REQUEST, 400
-    receipt_hex = data.get('receipt')
-    if isinstance(receipt_hex, str):
-        receipt_hex = receipt_hex.strip().lower()
-    if (
-        'success' not in data
-        or not isinstance(data['success'], bool)
-        or not _is_valid_key_material(receipt_hex)
-    ):
-        return _INVALID_REQUEST, 400
 
     stored_hash = file_info.get('receipt_hash')
     candidate_hash = hashlib.sha256(bytes.fromhex(receipt_hex)).hexdigest()
@@ -2023,8 +2038,8 @@ def report_decryption(file_id):
             stored_hash, candidate_hash):
         return _INVALID_RECEIPT, 403
 
-    if file_repo.record_decryption_result(file_id, data['success']):
-        file_info['decryption_success'] = data['success']
+    if file_repo.record_decryption_result(file_id, success):
+        file_info['decryption_success'] = success
 
     latest_file_info = file_repo.get_by_id(file_id) or file_info
 
@@ -2437,18 +2452,13 @@ def release_dropzone(dropzone_id):
     if not _session_csrf_required():
         return {'error': 'CSRF validation failed', 'code': 'csrf_failed'}, 403
 
+    v_hex = _release_proof()
+    if v_hex is None:
+        return _INVALID_REQUEST, 400
+
     zone = file_repo.get_dropzone(dropzone_id)
     if not zone or zone.get('created_by') != g.username:
         return _NOT_FOUND, 404
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _INVALID_REQUEST, 400
-    v_hex = data.get('v')
-    if isinstance(v_hex, str):
-        v_hex = v_hex.strip().lower()
-    if not _is_valid_key_material(v_hex):
-        return _INVALID_REQUEST, 400
 
     result = file_repo.attempt_dropzone_release(
         dropzone_id,
@@ -2561,22 +2571,14 @@ def report_dropzone_decryption(dropzone_id):
     /report_decryption: the receipt lived inside the ciphertext, so a
     valid report can't be forged from the zone id alone.
     """
+    report = _decryption_report()
+    if report is None:
+        return _INVALID_REQUEST, 400
+    success, receipt_hex = report
+
     sub = file_repo.get_dropzone_submission(dropzone_id)
     if not sub:
         return _NOT_FOUND, 404
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _INVALID_REQUEST, 400
-    receipt_hex = data.get('receipt')
-    if isinstance(receipt_hex, str):
-        receipt_hex = receipt_hex.strip().lower()
-    if (
-        'success' not in data
-        or not isinstance(data['success'], bool)
-        or not _is_valid_key_material(receipt_hex)
-    ):
-        return _INVALID_REQUEST, 400
 
     stored_hash = sub.get('receipt_hash')
     candidate_hash = hashlib.sha256(bytes.fromhex(receipt_hex)).hexdigest()
@@ -2584,7 +2586,7 @@ def report_dropzone_decryption(dropzone_id):
             stored_hash, candidate_hash):
         return _INVALID_RECEIPT, 403
 
-    file_repo.record_dropzone_decryption(dropzone_id, data['success'])
+    file_repo.record_dropzone_decryption(dropzone_id, success)
     return {'status': 'recorded'}
 
 

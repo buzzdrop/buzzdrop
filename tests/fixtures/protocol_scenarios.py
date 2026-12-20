@@ -271,7 +271,9 @@ SCENARIOS = [
     },
     {
         'name': 'release-missing-or-pending',
+        # A malformed body is a 400 before the id is looked up (#577).
         'steps': [release('missing-file', share=MISSING_ID),
+                  release('missing-file-bad-v', share=MISSING_ID, v='abc'),
                   begin('begin-unfinished'),
                   release('pending', share='begin-unfinished')],
     },
@@ -412,7 +414,9 @@ SCENARIOS = [
     },
     {
         'name': 'report-enforcement',
-        'steps': [report('missing-file', share=MISSING_ID), begin(), upload_file(),
+        'steps': [report('missing-file', share=MISSING_ID),
+                  report('missing-file-bad-body', share=MISSING_ID, success='yes'),
+                  begin(), upload_file(),
                   report('wrong-receipt', receipt=WRONG_RECEIPT),
                   report('no-success', success='yes')],
     },
@@ -543,6 +547,7 @@ SCENARIOS = [
     {
         'name': 'dropzone-release-enforcement',
         'steps': [dz_release('missing', zone=MISSING_ID),
+                  dz_release('missing-bad-v', zone=MISSING_ID, v='abc'),
                   dz_create(), dz_release('no-submission'),
                   {**dz_release('no-csrf'), 'headers': JSON_XHR},
                   {**dz_release('no-body'), 'json': None,
@@ -580,6 +585,7 @@ SCENARIOS = [
     {
         'name': 'dropzone-report-enforcement',
         'steps': [dz_report('missing', zone=MISSING_ID),
+                  dz_report('missing-bad-body', zone=MISSING_ID, success='yes'),
                   dz_create(), dz_report('no-submission'), dz_submit(),
                   dz_report('bad-success', success='yes'),
                   dz_report('bad-receipt-hex', receipt='not-hex'),

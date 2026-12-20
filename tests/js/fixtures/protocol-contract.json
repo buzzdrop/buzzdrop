@@ -1232,6 +1232,35 @@
           }
         },
         {
+          "name": "missing-file-bad-v",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/release/",
+              "00000000-0000-4000-8000-00000000dead"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "v": "abc"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
+            }
+          }
+        },
+        {
           "name": "begin-unfinished",
           "as": "testuser",
           "request": {
@@ -3558,6 +3587,34 @@
             "json": {
               "code": "not_found",
               "error": "Not found"
+            }
+          }
+        },
+        {
+          "name": "missing-file-bad-body",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/report_decryption/",
+              "00000000-0000-4000-8000-00000000dead"
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": "yes",
+              "receipt": "3333333333333333333333333333333333333333333333333333333333333333"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
             }
           }
         },
@@ -6457,6 +6514,36 @@
           }
         },
         {
+          "name": "missing-bad-v",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/dropzones/",
+              "00000000-0000-4000-8000-00000000dead",
+              "/release"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "v": "abc"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
+            }
+          }
+        },
+        {
           "name": "create",
           "as": "testuser",
           "request": {
@@ -7278,6 +7365,35 @@
             "json": {
               "code": "not_found",
               "error": "Not found"
+            }
+          }
+        },
+        {
+          "name": "missing-bad-body",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/dropzones/",
+              "00000000-0000-4000-8000-00000000dead",
+              "/report"
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": "yes",
+              "receipt": "3333333333333333333333333333333333333333333333333333333333333333"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
             }
           }
         },

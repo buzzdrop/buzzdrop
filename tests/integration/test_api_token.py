@@ -371,7 +371,7 @@ def test_upload_with_invalid_token(client):
         content_type='multipart/form-data',
     )
     assert resp.status_code == 401
-    assert resp.get_json()['error'] == 'Invalid or expired token'
+    assert resp.get_json() == {'error': 'Invalid or expired token', 'code': 'invalid_token'}
 
 
 def test_upload_with_removed_token_user_is_rejected(app, client, monkeypatch, clear_user_cache):
@@ -394,7 +394,7 @@ def test_upload_with_removed_token_user_is_rejected(app, client, monkeypatch, cl
     )
 
     assert resp.status_code == 401
-    assert resp.get_json()['error'] == 'Invalid or expired token'
+    assert resp.get_json() == {'error': 'Invalid or expired token', 'code': 'invalid_token'}
 
 
 def test_upload_with_session_still_works(user_client, db_instance, key_share):

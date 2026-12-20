@@ -821,6 +821,22 @@ def test_dropzone_routes_for_no_zone(client, method, endpoint):
     assert response.get_json() == NOT_FOUND
 
 
+# Every release and report route reads its body before it looks the id up,
+# so a malformed request is a 400 for an id that exists and one that
+# doesn't alike (#577).
+@pytest.mark.parametrize('endpoint, kwargs, body', [
+    ('release_key', {'file_id': 'any'}, {'v': 'not-hex'}),
+    ('report_decryption', {'file_id': 'any'}, {'success': 'yes', 'receipt': 'ab' * 32}),
+    ('release_dropzone', {'dropzone_id': 'any'}, {'v': 'not-hex'}),
+    ('report_dropzone_decryption', {'dropzone_id': 'any'}, {'success': True}),
+])
+def test_invalid_body_for_no_drop_or_zone(client, endpoint, kwargs, body):
+    login(client)
+    response = client.post(url_for(endpoint, **kwargs), json=body, headers=DZ_CSRF)
+    assert response.status_code == 400
+    assert response.get_json() == INVALID_REQUEST
+
+
 @pytest.mark.parametrize('result, status, body', [
     ({'status': 'not_released'}, 403, FORBIDDEN),
     ({'status': 'missing'}, 404, NOT_FOUND),

@@ -577,6 +577,33 @@ export function makeProtocolFake(opts = {}) {
         }
     }
 
+    // app.py's _release_proof and _decryption_report: every release and
+    // report route reads its body before it looks the id up (#577).
+
+    /**
+     * @param {Record<string, string>} headers
+     * @param {FakeRequest['body']} body
+     * @returns {string | null}
+     */
+    function releaseProof(headers, body) {
+        const v = canonicalHex(jsonObject(headers, body)?.v);
+        return isKeyMaterial(v) ? v : null;
+    }
+
+    /**
+     * @param {Record<string, string>} headers
+     * @param {FakeRequest['body']} body
+     * @returns {{ success: boolean, receipt: string } | null}
+     */
+    function decryptionReport(headers, body) {
+        const report = jsonObject(headers, body);
+        const receipt = canonicalHex(report?.receipt);
+        if (typeof report?.success !== 'boolean' || !isKeyMaterial(receipt)) {
+            return null;
+        }
+        return { success: report.success, receipt };
+    }
+
     /** @param {Record<string, string>} headers */
     function uploadBegin(headers) {
         const owner = requireUser('/upload/begin');
@@ -765,12 +792,8 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function release(fileId, headers, body) {
-        const data = jsonObject(headers, body);
-        if (!data) {
-            return json(400, INVALID_REQUEST);
-        }
-        const v = canonicalHex(data.v);
-        if (!isKeyMaterial(v)) {
+        const v = releaseProof(headers, body);
+        if (v === null) {
             return json(400, INVALID_REQUEST);
         }
 
@@ -817,17 +840,14 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function reportDecryption(fileId, headers, body) {
+        const report = decryptionReport(headers, body);
+        if (report === null) {
+            return json(400, INVALID_REQUEST);
+        }
+        const { success, receipt } = report;
         const file = state.files.get(fileId);
         if (!file) {
             return json(404, NOT_FOUND);
-        }
-        const report = jsonObject(headers, body);
-        if (!report) {
-            return json(400, INVALID_REQUEST);
-        }
-        const receipt = canonicalHex(report.receipt);
-        if (!('success' in report) || typeof report.success !== 'boolean' || !isKeyMaterial(receipt)) {
-            return json(400, INVALID_REQUEST);
         }
         const receiptBytes = Uint8Array.from(receipt.match(/../g) ?? [], (byte) => parseInt(byte, 16));
         const digest = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', receiptBytes)));
@@ -835,7 +855,7 @@ export function makeProtocolFake(opts = {}) {
             return json(403, INVALID_RECEIPT);
         }
         if (file.decryptionSuccess === null) {
-            file.decryptionSuccess = report.success;
+            file.decryptionSuccess = success;
         }
         return json(200, { status: 'recorded' });
     }
@@ -1149,17 +1169,13 @@ export function makeProtocolFake(opts = {}) {
         if (!hasCsrf(headers)) {
             return json(403, { error: 'CSRF validation failed', code: 'csrf_failed' });
         }
+        const v = releaseProof(headers, body);
+        if (v === null) {
+            return json(400, INVALID_REQUEST);
+        }
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
             return json(404, NOT_FOUND);
-        }
-        const data = jsonObject(headers, body);
-        if (!data) {
-            return json(400, INVALID_REQUEST);
-        }
-        const v = canonicalHex(data.v);
-        if (!isKeyMaterial(v)) {
-            return json(400, INVALID_REQUEST);
         }
 
         // attempt_dropzone_release, in the store's check order.
@@ -1256,24 +1272,21 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function dropzoneReport(dropzoneId, headers, body) {
+        const report = decryptionReport(headers, body);
+        if (report === null) {
+            return json(400, INVALID_REQUEST);
+        }
+        const { success, receipt } = report;
         const sub = state.submissions.get(dropzoneId);
         if (!sub) {
             return json(404, NOT_FOUND);
         }
-        const report = jsonObject(headers, body);
-        if (!report) {
-            return json(400, INVALID_REQUEST);
-        }
-        const receipt = canonicalHex(report.receipt);
-        if (!('success' in report) || typeof report.success !== 'boolean' || !isKeyMaterial(receipt)) {
-            return json(400, INVALID_REQUEST);
-        }
         if (sub.receiptHash === null
-                || await sha256Hex(/** @type {string} */ (receipt)) !== sub.receiptHash) {
+                || await sha256Hex(receipt) !== sub.receiptHash) {
             return json(403, INVALID_RECEIPT);
         }
         if (sub.decryptionSuccess === null) {
-            sub.decryptionSuccess = report.success;
+            sub.decryptionSuccess = success;
         }
         return json(200, { status: 'recorded' });
     }

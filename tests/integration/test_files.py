@@ -576,7 +576,8 @@ def test_report_decryption_requires_json_body(client, app, files_store, request_
 
 
 def test_report_decryption_file_not_found(client):
-    res = client.post(url_for('report_decryption', file_id='missing'), json={'success': False})
+    res = client.post(url_for('report_decryption', file_id='missing'),
+                      json={'success': False, 'receipt': 'ab' * 32})
     assert res.status_code == 404
 
 
