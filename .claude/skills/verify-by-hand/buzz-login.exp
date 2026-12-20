@@ -1,7 +1,9 @@
 #!/usr/bin/expect -f
 # The CLI's first run, typed on a real tty: it logs in to the App started by
-# serve-app.sh and writes <state-dir>/home/.buzz_token. It names a file that
-# does not exist, so setup runs and no drop is made.
+# serve-app.sh and writes <state-dir>/home/.buzz_token. It runs
+# `buzz dropzone list`, which needs a token, so setup runs first; the list
+# only reads, so no drop or dropzone is made. (Naming a missing file no
+# longer works: the CLI reports it before setup, #546.)
 #
 #   .claude/skills/verify-by-hand/buzz-login.exp <state-dir> <url> [user] [password] [label]
 #
@@ -21,7 +23,7 @@ if {$state eq "" || $url eq ""} { puts "usage: buzz-login.exp <state-dir> <url> 
 # missing, so a fresh state dir (no home/ yet) is fine here.
 file delete "$state/home/.buzz_token"
 log_user 1
-spawn "$dir/buzz.sh" $state --server $url "$state/no-such-file-setup-only"
+spawn "$dir/buzz.sh" $state dropzone list --server $url
 expect {
     "Username: " { send "$user\r"; exp_continue }
     "Password: " { send "$pass\r"; exp_continue }

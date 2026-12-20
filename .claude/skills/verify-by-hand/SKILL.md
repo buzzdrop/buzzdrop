@@ -16,7 +16,7 @@ Helpers in this folder (`$V` below is its absolute path):
 |---|---|
 | `serve-app.sh <state> <port> [ref]` | the App from a copy of the code, own DB, uploads and users, no mail |
 | `buzz.sh <state> [args…]` | the CLI from the same copy, with its own `HOME` (never the real `~/.buzz_token`) |
-| `buzz-login.exp <state> <url>` | the CLI's first-run login on a real tty, writes the sandbox token |
+| `buzz-login.exp <state> <url>` | the CLI's first-run login on a real tty, writes the sandbox token; runs `buzz dropzone list`, so it makes no drop |
 
 `serve-app.sh` serves the checkout it lives in, or `REPO=<path>` (another worktree). Without `ref` it copies the **working tree as it is**, uncommitted and untracked files included, minus what git ignores (`.env`, `buzzdrop.db`, `uploads/`, `node_modules/`). With `ref` it exports that commit by `git archive`. No checkout is ever switched, so it works from any worktree and never disturbs other work in progress.
 
@@ -58,8 +58,9 @@ Do each step exactly as written, as a reviewer who reads only the PR. Do not fix
   ```bash
   $V/buzz-login.exp $S/after http://127.0.0.1:5081      # first run: login, sandbox token
   $V/buzz.sh $S/after $S/files/report.pdf               # buzz report.pdf
-  $V/buzz.sh $S/after dropzone create "Tax papers"      # subcommands as typed
+  $V/buzz.sh $S/after dropzone create --memo "Tax papers" -p "maple orbit violin cactus ember lagoon"   # subcommands as typed
   ```
+  Pass `-p` where a step leaves a password to a prompt, unless the step is about the prompt itself: a password prompt needs a tty, which a plain command has none of.
   Run from `$S/after/app` when a step names a repo file (`python cli/buzz README.md …` → `cd $S/after/app && $V/buzz.sh $S/after README.md …`); the step's `pip install -r requirements-cli.txt` is done by `buzz.sh` when that file changed. Check stdout, stderr and the exit code (`echo $?`). Then follow what it printed: open the drop link in the browser and take the drop as the recipient. When the step is about interactive prompts (setup, a password prompt), run it where a person can watch and answer (a terminal tab), or with `expect`. The real `~/.buzz_token` is never read or written.
 - **API**: `curl` against the local server with a token from the CLI sandbox (`$S/after/home/.buzz_token`) or one made on the users page. Show the status and body.
 - **Server side** when a step names it: the server's log (the background task's output), the sandbox DB (`sqlite3 $S/after/buzzdrop.db`), `$S/after/uploads/`. Mail never leaves: a step that needs mail is **needs a person**.
