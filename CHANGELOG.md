@@ -21,6 +21,7 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 ### Fixed
 
+- **The New drop page refuses a file or note too large for the server before sending it** (#570). Until now it encrypted and uploaded the whole drop first, and only then said it was too large. It now says "That file is too large for this server." (or "That note…") at once, as the respond page does, counting the room the memo takes in the request.
 - **The Copy button next to a new drop's password is no longer cut off on a narrow phone** (#510). In Polish it ran past the edge of a 375 px screen; the buttons now wrap.
 - **Logging out while a page is still loading no longer leaves you logged in** (#520). A script or a background request that finished just after the logout could bring the session back, with no "Logged out successfully" message. A session now lasts `PERMANENT_SESSION_LIFETIME` (8 hours by default) from the last page you opened; background requests no longer extend it.
 - **A dropzone that can't be deleted now says why** (#522): the server can't be reached, the page is from an earlier session, or something else went wrong. Until now only an expired session had a message, and otherwise the row just stayed. A dropzone already deleted, for example in another tab, leaves the list.

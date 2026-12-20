@@ -76,7 +76,7 @@ export function initRespond(root, deps) {
         strings: pageStrings.section('composer'),
         allowedExtensions: config.allowedExtensions,
         maxFileSizeGivenName: (name) => maxFileBytes(config.maxBytes, name),
-        maxNoteBytes: maxNoteBytes(config.maxBytes),
+        maxNoteBytes: () => maxNoteBytes(config.maxBytes),
     });
 
     /** @param {string} message */
