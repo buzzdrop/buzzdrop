@@ -5,7 +5,7 @@ A standalone Python script. It needs `cryptography`, `requests` and `regex` (`re
 ```bash
 buzz file.pdf                  # generates 6-word passphrase
 buzz file.pdf -p 'my long passphrase'   # refused if the web app would refuse it
-buzz file.pdf --expiry 2025-12-31T23:59+01:00
+buzz file.pdf --expiry 2030-12-31T23:59+01:00
 ```
 
 On first run it logs in and requests its own token. It asks for the token's label, which names it on the users page (#368); Enter keeps `buzz CLI on <hostname>`, cut to the server's 64-character limit (`TOKEN_LABEL_MAX_LENGTH`, kept in step with `tokens.py`); a longer typed label stops setup before it logs in.

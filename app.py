@@ -41,7 +41,9 @@ from config import get_config, is_production, check_runtime_config
 from storage import get_storage_backend, print_backend_info, StorageError
 from auth.session import SessionInterface
 from auth import login_required, json_login_required, admin_required, api_auth_required, bearer_token, get_users, get_current_user, get_auth_backend, start_session, logout_user
-from timestamps import ExpiryOutOfRange, now_iso, parse_expiry, parse_timestamp, to_utc_iso, utcnow
+from timestamps import (
+    ExpiryOutOfRange, ExpiryPassed, now_iso, parse_timestamp, parse_upcoming_expiry, to_utc_iso, utcnow,
+)
 from utils import (
     format_file_timestamps,
     format_timestamp,
@@ -113,6 +115,24 @@ limiter = Limiter(
 EXPIRY_NOT_A_MOMENT = ('Expiry must be an ISO 8601 time with a time zone, '
                        'e.g. 2026-12-31T23:59+01:00')
 EXPIRY_OUT_OF_RANGE = 'Expiry must fall in years 1 to 9999 in UTC'
+# A drop or dropzone that expires before it is sent is born dead (#573).
+EXPIRY_PASSED = 'Expiry must be a moment that has not yet come'
+
+
+def _read_expiry(raw):
+    """An expiry field as /upload and /api/dropzones take it: the moment in
+    UTC ISO form and no refusal, or None and the JSON `error` to refuse it
+    with (code `invalid_expiry`)."""
+    if not isinstance(raw, str):
+        return None, EXPIRY_NOT_A_MOMENT
+    try:
+        return parse_upcoming_expiry(raw), None
+    except ExpiryOutOfRange:
+        return None, EXPIRY_OUT_OF_RANGE
+    except ExpiryPassed:
+        return None, EXPIRY_PASSED
+    except ValueError:
+        return None, EXPIRY_NOT_A_MOMENT
 
 # What /upload flashes for each refusal `code` when the request isn't the
 # page's XHR (#305). The JSON `error` stays English for API clients, while
@@ -1600,12 +1620,9 @@ def upload_file():
     expiry_raw = request.form.get('expiry')
     expiry_iso = None
     if expiry_raw:
-        try:
-            expiry_iso = parse_expiry(expiry_raw)
-        except ExpiryOutOfRange:
-            return _fail(EXPIRY_OUT_OF_RANGE, 'invalid_expiry')
-        except ValueError:
-            return _fail(EXPIRY_NOT_A_MOMENT, 'invalid_expiry')
+        expiry_iso, refusal = _read_expiry(expiry_raw)
+        if refusal:
+            return _fail(refusal, 'invalid_expiry')
 
     if upload_type == 'text' and note_text:
         # Handle text note upload
@@ -2292,14 +2309,9 @@ def create_dropzone():
     expiry_raw = data.get('expiry')
     expiry_iso = None
     if expiry_raw:
-        if not isinstance(expiry_raw, str):
-            return {'error': EXPIRY_NOT_A_MOMENT, 'code': 'invalid_expiry'}, 400
-        try:
-            expiry_iso = parse_expiry(expiry_raw)
-        except ExpiryOutOfRange:
-            return {'error': EXPIRY_OUT_OF_RANGE, 'code': 'invalid_expiry'}, 400
-        except ValueError:
-            return {'error': EXPIRY_NOT_A_MOMENT, 'code': 'invalid_expiry'}, 400
+        expiry_iso, refusal = _read_expiry(expiry_raw)
+        if refusal:
+            return {'error': refusal, 'code': 'invalid_expiry'}, 400
 
     notification_email = None
     if data.get('notify_on_submission') is True:

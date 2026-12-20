@@ -4,7 +4,7 @@
 // core, handle(), and each response must match the recorded one. When app.py
 // changes a response, `pnpm fixtures` re-records the contract and this test
 // stays red until the fake matches.
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
 import { deriveCollectTicket } from '../../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
@@ -151,6 +151,8 @@ function source(step) {
 }
 
 describe('protocol fake replays the recorded contract', () => {
+    afterEach(() => { vi.useRealTimers(); });
+
     for (const scenario of contract.scenarios) {
         it(scenario.name, async () => {
             const fake = makeProtocolFake({
@@ -174,7 +176,13 @@ describe('protocol fake replays the recorded contract', () => {
                 if (step.injected) {
                     fake.failNext(routeOf(path), step.response.status);
                 }
+                // The recorder stood the app's clock at sentAt for this one
+                // request; the fake reads Date.now().
+                if (step.sentAt) {
+                    vi.useFakeTimers({ toFake: ['Date'], now: new Date(step.sentAt) });
+                }
                 const response = await fake.handle(toFakeRequest(request));
+                vi.useRealTimers();
                 const recorded = toRecorded(path, response);
 
                 expect(recorded, `${scenario.name}/${step.name}`).toEqual(step.response);

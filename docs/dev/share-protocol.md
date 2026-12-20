@@ -34,7 +34,7 @@ The server renders the BKV3 envelope salt into the view page config, so nothing 
   - Requires the `file_id`, `key_verifier` and `receipt_hash` form fields.
   - For a file, the multipart `file` part's filename is a neutral `drop.<ext>` (#246): only the extension is read, for the `ALLOWED_EXTENSIONS` check — the real name is inside the ciphertext, and the row stores the label `File`. A client that still sends a real name gets the same treatment: extension checked, name discarded.
   - Refuses to finish another account's share (403).
-  - Refuses an `expiry` that isn't an ISO time with a zone, or falls outside years 1 to 9999 in UTC (400, `timestamps.parse_expiry`). The check runs before the bind, so the share can retry. The browser sends `Date.toISOString()`.
+  - Refuses an `expiry` that isn't an ISO time with a zone, falls outside years 1 to 9999 in UTC, or has already come, now included (400 `invalid_expiry`, `timestamps.parse_upcoming_expiry`, #573): such a drop would be gone before anyone could open it. The check runs before the bind, so the share can retry. The browser sends `Date.toISOString()`.
   - Refuses, with 400 `invalid_upload` and before the bind (so the share can retry): a note that isn't strict base64 (#549), a file or note that isn't a `BKV3` envelope with its whole salt (#577, no one could open it), and a request with no `file` part or an empty filename.
   - Binds V to the pending share atomically, stores the encrypted blob and returns the share link. On a storage or DB failure the pending share is burned.
   - Answers JSON to the page's XHR (`X-Requested-With`) and to a Bearer client; only a plain form post gets a flash and a redirect, its text chosen by `code` (`UPLOAD_REFUSAL_FLASHES`).

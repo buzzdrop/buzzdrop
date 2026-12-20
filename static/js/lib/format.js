@@ -54,15 +54,24 @@ export function parseTimestamp(iso) {
 }
 
 /**
- * A `datetime-local` field's wall-clock time, in the viewer's zone, as the
- * exact moment the server stores (#250).
- * @param {string} localValue - e.g. '2099-01-31T12:00'
- * @returns {string | null} null when the field is empty
- * @throws {RangeError} when it isn't a time, so that no drop or dropzone goes
- *   out without the expiry asked for
+ * The expiry a `datetime-local` field asks for: its wall-clock time, in the
+ * viewer's zone, as the exact moment the server stores (#250).
+ *
+ * Refused, so that no drop or dropzone goes out without the expiry asked
+ * for or born dead (#573): a half-filled field, whose value the browser
+ * empties and flags `badInput`; a value that isn't a time; and a moment
+ * that has come, which the server would refuse too.
+ * @param {{ value: string, validity: { badInput: boolean } }} field
+ * @param {number} now - epoch milliseconds
+ * @returns {{ ok: true, expiry: string | null } | { ok: false }} expiry is
+ *   null when the field is empty
  */
-export function localInstant(localValue) {
-    return localValue ? new Date(localValue).toISOString() : null;
+export function expiryOf(field, now) {
+    if (field.validity.badInput) return { ok: false };
+    if (!field.value) return { ok: true, expiry: null };
+    const moment = new Date(field.value).getTime();
+    if (Number.isNaN(moment) || moment <= now) return { ok: false };
+    return { ok: true, expiry: new Date(moment).toISOString() };
 }
 
 const SECOND = 1000;

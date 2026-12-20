@@ -13,7 +13,7 @@ import app as app_module
 from auth import get_users
 from conftest import (
     CSRF_TOKEN, ENVELOPE, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT,
-    dropzone_payload, envelope, multipart_request,
+    TICK, dropzone_payload, envelope, multipart_request,
 )
 from tokens import TOKEN_LABEL_MAX_LENGTH
 
@@ -143,10 +143,29 @@ def test_upload_with_an_expiry_out_of_range(client, key_release_upload, expiry):
                    'Expiry must fall in years 1 to 9999 in UTC')
 
 
-@pytest.mark.parametrize('expiry', MOMENTS_IN_RANGE)
-def test_upload_with_the_first_and_last_expiry_in_range(client, key_release_upload, expiry):
+def test_upload_with_the_last_expiry_in_range(client, key_release_upload):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': MOMENTS_IN_RANGE[-1]})
+    assert response.status_code == 200
+
+
+# The first moment UTC can name has long passed (#573).
+@pytest.mark.parametrize('expiry', [MOMENTS_IN_RANGE[0], '2000-01-01T00:00Z'])
+def test_upload_with_an_expiry_that_has_passed(client, key_release_upload, expiry):
     login(client)
     _id, _h, _r, response = key_release_upload(data={'expiry': expiry})
+    assert_refused(response, 400, 'invalid_expiry', app_module.EXPIRY_PASSED)
+
+
+def test_upload_with_an_expiry_of_now(client, key_release_upload, clock):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': clock.iso()})
+    assert_refused(response, 400, 'invalid_expiry', app_module.EXPIRY_PASSED)
+
+
+def test_upload_with_an_expiry_a_moment_ahead(client, key_release_upload, clock):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': clock.iso(TICK)})
     assert response.status_code == 200
 
 
@@ -341,6 +360,12 @@ def test_flash_for_another_accounts_share(client, key_share):
 def test_flash_for_a_zoneless_expiry(client, key_release_upload):
     login(client)
     _id, _h, _r, response = key_release_upload(data={'expiry': '2099-01-01T00:00'}, xhr=False)
+    assert_flashed(client, response, 'Choose a valid expiry time.')
+
+
+def test_flash_for_an_expiry_that_has_passed(client, key_release_upload, clock):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': clock.iso()}, xhr=False)
     assert_flashed(client, response, 'Choose a valid expiry time.')
 
 

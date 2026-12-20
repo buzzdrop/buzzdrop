@@ -35,7 +35,7 @@ import { initSendSettings } from './send-settings.js';
 
 /**
  * @param {Document} root
- * @param {Pick<import('./index-page.js').IndexDeps, 'fetch' | 'XMLHttpRequest' | 'navigate' | 'crypto'>} deps
+ * @param {Pick<import('./index-page.js').IndexDeps, 'fetch' | 'XMLHttpRequest' | 'navigate' | 'crypto' | 'now'>} deps
  * @param {{ pageStrings: import('../../lib/strings.js').Strings, csrfToken: string }} page
  */
 export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
@@ -61,7 +61,7 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
     // so each press of the button reads the settings once, and the room is
     // worked out from the very options that are then sent: a memo typed
     // while the file is read changes neither.
-    let sendOptions = settings.read();
+    let sendOptions = settings.read(deps.now()).options;
     const composer = initComposer(root, {
         strings,
         allowedExtensions,
@@ -146,12 +146,22 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         if (uploadInProgress) return;
         // A new attempt: the last one's failure no longer applies.
         error.textContent = '';
-        const options = settings.read();
+        const { ok: expiryOk, options } = settings.read(deps.now());
+        // Taken even when the expiry is refused below: the composer works out
+        // the room from the memo and email as they now stand, and a refused
+        // press sends nothing, so its empty expiry never goes out.
         sendOptions = options;
         const payload = composer.getPayload();
         if (!payload) return;
         const password = passwordGate.input.value;
         if (!passwordGate.accept(password)) return;
+        // A half-filled expiry, or one that has come, would go out as none
+        // or be born dead (#573): said before anything is sealed, after the
+        // composer and the password, as the New dropzone form does.
+        if (!expiryOk) {
+            error.textContent = refusals.text('invalid_expiry');
+            return;
+        }
 
         if (payload.kind === 'file') {
             const file = payload.file;

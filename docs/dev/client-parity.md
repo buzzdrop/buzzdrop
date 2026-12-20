@@ -49,8 +49,8 @@ When a change touches a rule below, update its row in the same PR.
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
 | Must name a moment | Sends `toISOString()` of the local time | Refuses a time without a zone (`invalid_expiry`) | Refuses one without a zone, before sending (_tried_) | Agree |
-| Half-filled field | A `datetime-local` that isn't complete has the value `""`. Nothing reads `validity.badInput`, so the drop or dropzone goes out with no expiry and no warning. Read in the code; not tried in a browser (the pane wouldn't take typing into the field) | – | – | **Bug** (likely) #573: check `badInput` and refuse |
-| In the past | Accepted | Accepted | Accepted (_tried_) | **Bug** #573. Decided: an expiry in the past is refused by all three (the server with `invalid_expiry`), since a drop or dropzone that expires before it is sent is born dead |
+| Half-filled field | A `datetime-local` that isn't complete has the value `""` and `validity.badInput`; both forms refuse it with the `invalid_expiry` text and send nothing (`lib/format.js` `expiryOf`) | – | – | Agree since #573: a field the browser can't read is refused, never sent as no expiry |
+| In the past | Refused, now included, with the `invalid_expiry` text; nothing is sent | Refuses a moment at or before now (`invalid_expiry`, `timestamps.parse_upcoming_expiry`), before the share is bound | Refuses one at or before now, before sending | Agree since #573: a drop or dropzone that expires before it is sent is born dead. The browser checks against its own clock, the server against its own, so a skewed clock may still be refused by the server |
 
 ### Notifications
 

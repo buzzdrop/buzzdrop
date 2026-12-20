@@ -606,6 +606,42 @@ describe('index page', () => {
         });
     });
 
+    describe('the expiry (#573)', () => {
+        // The page's clock stands at NOW in the driver: 06:00 in New York
+        // on 7 January 2025 (vitest.config.js pins the zone).
+        it('a moment that has come is refused before anything is sent', async () => {
+            const upload = openUploadPage({ account: 'no-shares' });
+            await upload.setSendOptions({ expiry: '2025-01-07T06:00' });
+            const requests = upload.requestsSent().length;
+
+            await upload.sendNote('the gate code', SIX_WORDS);
+
+            expect(upload.sendError()).toBe('Choose a valid expiry time.');
+            expect(upload.requestsSent()).toHaveLength(requests);
+        });
+
+        it('a moment a minute ahead goes out, and the server takes it', async () => {
+            const upload = openUploadPage({ account: 'no-shares' });
+            await upload.setSendOptions({ expiry: '2025-01-07T06:01' });
+
+            await upload.sendNote('the gate code', SIX_WORDS);
+
+            expect(upload.sendError()).toBe('');
+            expect(upload.navigatedTo()).toHaveLength(1);
+        });
+
+        it('a half-filled field is refused, not sent as no expiry', async () => {
+            const upload = openUploadPage({ account: 'no-shares' });
+            upload.leaveExpiryHalfFilled('send');
+            const requests = upload.requestsSent().length;
+
+            await upload.sendNote('the gate code', SIX_WORDS);
+
+            expect(upload.sendError()).toBe('Choose a valid expiry time.');
+            expect(upload.requestsSent()).toHaveLength(requests);
+        });
+    });
+
     describe('open notifications', () => {
         it('an account without an email cannot ask for them and is told why', () => {
             openUploadPage({ account: 'no-shares' });
@@ -916,6 +952,42 @@ describe('index page', () => {
             // zone), sent as the exact moment (#250).
             expect(upload.dropzoneOptionsSent())
                 .toEqual([{ expiry: '2099-01-31T17:00:00.000Z', memo: 'Signed contract', notify: true }]);
+        });
+
+        it('refuses an expiry that has come before anything is sent (#573)', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ expiry: '2025-01-07T06:00' });
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(false);
+            expect(upload.dropzoneCreates()).toBe(0);
+            expect(screen.getByText('Choose a valid expiry time.')).toHaveRole('alert');
+        });
+
+        it('creates the dropzone with an expiry a minute ahead (#573)', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ expiry: '2025-01-07T06:01' });
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(true);
+            expect(upload.dropzoneOptionsSent())
+                .toEqual([{ expiry: '2025-01-07T11:01:00.000Z', memo: null, notify: false }]);
+        });
+
+        it('refuses a half-filled expiry instead of sending none (#573)', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            upload.leaveExpiryHalfFilled('dropzone');
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(false);
+            expect(upload.dropzoneCreates()).toBe(0);
+            expect(screen.getByText('Choose a valid expiry time.')).toHaveRole('alert');
         });
 
         // The page rendered the box enabled, but the server can no longer

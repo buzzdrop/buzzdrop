@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    clockTime, DAYS_PER_MONTH, DAYS_PER_YEAR, MONTHS_PER_YEAR, formatNumber, formatPercent, fullTime, localInstant, parseTimestamp, relativeTime, showTime, timeZoneName,
+    clockTime, DAYS_PER_MONTH, DAYS_PER_YEAR, MONTHS_PER_YEAR, expiryOf, formatNumber, formatPercent, fullTime, parseTimestamp, relativeTime, showTime, timeZoneName,
 } from '../../static/js/lib/format.js';
 
 test('numbers follow the language', () => {
@@ -12,15 +12,40 @@ test('numbers follow the language', () => {
     assert.equal(formatNumber(1.5, 'pl'), '1,5');
 });
 
+/**
+ * A `datetime-local` field as the browser leaves it.
+ * @param {string} value
+ * @param {boolean} [badInput] - the field is half filled, so its value is ''
+ */
+const timeField = (value, badInput = false) => ({ value, validity: { badInput } });
+const LONG_AGO = 0;
+
 test('a wall-clock time becomes the exact moment it names in the viewer\'s zone', () => {
-    const instant = localInstant('2099-01-31T12:00');
-    assert.match(instant ?? '', /^2099-.*Z$/);
-    assert.equal(Date.parse(instant ?? ''), new Date(2099, 0, 31, 12).getTime());
+    const result = expiryOf(timeField('2099-01-31T12:00'), LONG_AGO);
+    assert.ok(result.ok);
+    assert.match(result.expiry ?? '', /^2099-.*Z$/);
+    assert.equal(Date.parse(result.expiry ?? ''), new Date(2099, 0, 31, 12).getTime());
 });
 
-test('an empty time field names no moment, and a broken one is refused', () => {
-    assert.equal(localInstant(''), null);
-    assert.throws(() => localInstant('soon'), RangeError);
+test('an empty time field asks for no expiry', () => {
+    assert.deepEqual(expiryOf(timeField(''), LONG_AGO), { ok: true, expiry: null });
+});
+
+test('a half-filled time field is refused, not read as no expiry (#573)', () => {
+    // The browser gives such a field the value '' and flags badInput.
+    assert.deepEqual(expiryOf(timeField('', true), LONG_AGO), { ok: false });
+});
+
+test('a value that is not a time is refused', () => {
+    assert.deepEqual(expiryOf(timeField('soon'), LONG_AGO), { ok: false });
+});
+
+test('a moment that has come is refused, and sent while it is still a millisecond ahead (#573)', () => {
+    const moment = new Date(2099, 0, 31, 12).getTime();
+    const field = timeField('2099-01-31T12:00');
+    assert.deepEqual(expiryOf(field, moment), { ok: false });
+    assert.deepEqual(expiryOf(field, moment + 1), { ok: false });
+    assert.deepEqual(expiryOf(field, moment - 1), { ok: true, expiry: new Date(moment).toISOString() });
 });
 
 test('percentages take a fraction and follow the language', () => {
