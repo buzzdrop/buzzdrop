@@ -82,6 +82,11 @@ In the conversation:
 4. **Suggested wording** for every ⚠️ step, ready to paste into the PR's How to verify.
 5. **Seen along the way**, if anything.
 
+**The PR's checkbox.** The template's How to verify section has a box, `Walked with /verify-by-hand …`, ticked only after a run (`CLAUDE.md` §Pull requests):
+- **Your own change, before its PR is opened**: once every step passed (fix a failed step and reword an unclear one first, then run again), write the PR body with the box ticked and the result after it: `- [x] Walked with /verify-by-hand on the running app built from this branch: 5 of 5 steps passed, before checked on main.` A step marked needs a person goes in that line too (`4 of 5 passed, step 3 needs real SMTP`).
+- **Your own PR, already open**, after a push that changes what a step checks: run again and update the box and its line with `gh pr edit`.
+- **Someone else's PR**: tick nothing; the report is for the user.
+
 Then, only on the user's yes: comment the report on the PR (`gh pr comment <n>`), or edit the PR's How to verify section with the suggested wording (`gh pr edit <n> --body-file …`). Never put drop links, drop passwords or tokens from the run into a comment, even though they are test values: write `<link>` instead.
 
 ## 5. Clean up
