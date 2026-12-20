@@ -70,14 +70,16 @@ test('a GCM tag is 16 bytes', () => {
     assert.equal(TAG_LENGTH, 16);
 });
 
-// Passwords run through PBKDF2 as their UTF-8 bytes, as the CLI does
-// (V3_FIXTURE's salt; each verifier from cli/buzz, in test_cli_crypto.py too).
-// Neither normalises: an accent written apart is another password.
+// Passwords run through PBKDF2 as the UTF-8 bytes of their NFC form, as the
+// CLI does (V3_FIXTURE's salt; each verifier from cli/buzz, in
+// test_cli_crypto.py too). An accent written apart (NFD) is the same
+// password as the precomposed letter (#574).
 const PASSWORD_VECTORS = [
     ['zażółć 🔑', '3957f5ccd31a06da53da29ef492ff507c65616fb4f7fb2057fa33dcdb199934d'],
-    ['z\u0307', '3d907c85cffa480cb6f635794baa00fdd77fe8e71b562ca9c2a5f9eabd37f073'],
+    ['\u017c', '98143e93f19d4cd022b74cf3cd157d6929a93e24dcc5d25e36471526cd31769e'],
+    ['z\u0307', '98143e93f19d4cd022b74cf3cd157d6929a93e24dcc5d25e36471526cd31769e'],
     ['', '106d00799b601d44911b42ba01de8d9459e4e5ee826e8b97e20043c02e4cc4c8'],
-    ['e\u0301', '21ad6127fd41869d4efde4a7928f676cc95354fbb00e78fe123fc0aead9c5990'],
+    ['e\u0301', 'c1460c2d11f69323612c9603757ac50a204f27f52ceefd7588c9a978953c6161'],
     ['\u00e9', 'c1460c2d11f69323612c9603757ac50a204f27f52ceefd7588c9a978953c6161'],
 ];
 
@@ -110,6 +112,16 @@ test('a sealed share opens with its password and the server share', async () => 
     assert.deepEqual(opened.data, data);
     assert.deepEqual(opened.receipt, sealed.receipt);
     assert.equal(opened.name, 'zażółć gęślą.txt');
+});
+
+test('a drop opens whether its password\'s accents are written apart or not (#574)', async () => {
+    // NFD when sealing, NFC when opening: both clients derive from NFC
+    const h = randomShare();
+    const sealed = await seal(encoder.encode('x'), 'Ze\u0301ro zaz\u0307o\u0301\u0142c\u0301 1234', h);
+
+    const attempt = await open(sealed.blob).unlock('Z\u00e9ro za\u017c\u00f3\u0142\u0107 1234');
+    assert.deepEqual(attempt.verifier, sealed.verifier);
+    assert.deepEqual((await attempt.finish(h)).data, encoder.encode('x'));
 });
 
 test('unlocking derives the master key once per attempt', async () => {

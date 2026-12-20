@@ -1037,7 +1037,7 @@ TOKEN_LABEL_MAX_LENGTH = 64
 # Crypto wire format (shared with static/js/lib/crypto.js).
 #
 #   MAGIC (4 bytes) + salt (16) + iv (12) + AES-GCM ciphertext
-#       master   = PBKDF2-SHA256(password, salt, 600k)   [32 bytes]
+#       master   = PBKDF2-SHA256(NFC(password), salt, 600k)   [32 bytes]
 #       Kp       = HKDF(master, salt, 'enc')
 #       V        = HKDF(master, salt, 'ver')
 #       file_key = HKDF(Kp || H, salt, 'file')  — needs the server share H
@@ -1761,7 +1761,11 @@ def _crypto_imports():
 
 
 def _derive_master(password: str, salt: bytes) -> bytes:
-    """Master key: PBKDF2-SHA256(password, salt, 600k) → 32 bytes."""
+    """Master key: PBKDF2-SHA256(NFC(password), salt, 600k) → 32 bytes.
+
+    NFC first, as the browser does (#574): an accent typed as one code point
+    or as a letter and a combining mark is the same password.
+    """
     _AESGCM, PBKDF2HMAC, _HKDF, hashes = _crypto_imports()
     kdf = PBKDF2HMAC(
         algorithm=hashes.SHA256(),
@@ -1769,7 +1773,7 @@ def _derive_master(password: str, salt: bytes) -> bytes:
         salt=salt,
         iterations=ITERATIONS,
     )
-    return kdf.derive(password.encode('utf-8'))
+    return kdf.derive(unicodedata.normalize('NFC', password).encode('utf-8'))
 
 
 def _hkdf(ikm: bytes, salt: bytes, info: bytes) -> bytes:

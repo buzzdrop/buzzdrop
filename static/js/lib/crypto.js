@@ -8,7 +8,7 @@
  *
  * Wire format (outer envelope, unencrypted):
  *   'BKV3' (4 bytes) || salt (16) || iv (12) || AES-GCM ciphertext
- *   master   = PBKDF2-SHA256(password, salt, 600k)   [32 bytes]
+ *   master   = PBKDF2-SHA256(NFC(password), salt, 600k)   [32 bytes]
  *   Kp       = HKDF(master, salt, 'enc')
  *   V        = HKDF(master, salt, 'ver')
  *   file_key = HKDF(Kp || H, salt, 'file')

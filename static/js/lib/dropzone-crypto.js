@@ -4,7 +4,7 @@
  *
  * The requester's browser draws a random dropzone secret `s` (32B) and a
  * salt, derives the BKV3 ladder from the dropzone password —
- *   master = PBKDF2-SHA256(password, salt, 600k)
+ *   master = PBKDF2-SHA256(NFC(password), salt, 600k)
  *   Kw     = HKDF(master, salt, 'dz-wrap')
  *   V      = HKDF(master, salt, 'ver')
  * — wraps s: wS = AES-GCM(Kw, s), and derives the submit verifier
