@@ -156,8 +156,8 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
 }
 
 /**
- * The words for a refused drop. The server has one code for a request over
- * its cap, a note's too, so a note over it is called a note.
+ * The reason a refused drop is worded by. The server has one code for a
+ * request over its cap, a note's too, so a note over it gets the note's.
  * @param {RefusalReason} reason
  * @param {Payload} payload
  * @returns {RefusalReason | 'note_too_large'}

@@ -163,14 +163,17 @@ export const DROP_FORM_BYTES = 2048;
 const encoder = new TextEncoder();
 
 /**
- * The bytes the options take beyond DROP_FORM_BYTES: the memo and the email,
- * in UTF-8, with every line break sent as CRLF, as a multipart form sends it.
+ * The room a request of `maxRequestBytes` leaves for the sealed drop and its
+ * file part's name: what DROP_FORM_BYTES and the options don't take. The
+ * memo and the email are counted in UTF-8, with every line break sent as
+ * CRLF, as a multipart form sends it.
+ * @param {number} maxRequestBytes - the server's cap on the whole request
  * @param {ShareOptions} options
  * @returns {number}
  */
-function optionBytes(options) {
+function dropRoom(maxRequestBytes, options) {
     const sent = (/** @type {string} */ text) => encoder.encode(text.replace(/\r\n|\r|\n/g, '\r\n')).length;
-    return sent(options.privateNote) + sent(options.notificationEmail);
+    return maxRequestBytes - DROP_FORM_BYTES - sent(options.privateNote) - sent(options.notificationEmail);
 }
 
 /**
@@ -182,7 +185,7 @@ function optionBytes(options) {
  * @returns {number}
  */
 export function maxDropNoteBytes(maxRequestBytes, options) {
-    const sealed = bytesInBase64Chars(maxRequestBytes - DROP_FORM_BYTES - optionBytes(options));
+    const sealed = bytesInBase64Chars(dropRoom(maxRequestBytes, options));
     return Math.max(0, sealed - MIN_BLOB_LENGTH);
 }
 
@@ -197,8 +200,8 @@ export function maxDropNoteBytes(maxRequestBytes, options) {
  * @returns {number}
  */
 export function maxDropFileBytes(maxRequestBytes, name, options) {
-    return maxRequestBytes - DROP_FORM_BYTES - optionBytes(options) - MIN_BLOB_LENGTH
-        - encodeName(name).length - encoder.encode(sealedFileName(name)).length;
+    return dropRoom(maxRequestBytes, options) - MIN_BLOB_LENGTH - encodeName(name).length
+        - encoder.encode(sealedFileName(name)).length;
 }
 
 /**

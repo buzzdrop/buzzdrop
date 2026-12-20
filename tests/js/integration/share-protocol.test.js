@@ -64,13 +64,17 @@ async function longestBody(form) {
 
 /**
  * The bytes the memo and the email take in `form`'s multipart body: their
- * parts' contents, as the browser sends them.
+ * parts' contents, as the browser sends them. Throws when either part is
+ * missing, so a renamed field is named rather than counted as empty.
  * @param {FormData} form
  */
 async function optionBodyBytes(form) {
     const body = new TextDecoder('latin1').decode(await new Response(form).arrayBuffer());
-    const content = (/** @type {string} */ name) =>
-        new RegExp(String.raw`name="${name}"\r\n\r\n([\s\S]*?)\r\n--`).exec(body)?.[1].length ?? 0;
+    const content = (/** @type {string} */ name) => {
+        const part = new RegExp(String.raw`name="${name}"\r\n\r\n([\s\S]*?)\r\n--`).exec(body);
+        if (!part) throw new Error(`no ${name} part in the request`);
+        return part[1].length;
+    };
     return content('private_note') + content('notification_email');
 }
 

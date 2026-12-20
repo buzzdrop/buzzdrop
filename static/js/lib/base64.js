@@ -1,6 +1,4 @@
-// How much binary fits in base64 text of a given length. A note is sent as
-// base64, so a page works out the longest note a request holds from the
-// characters left for it.
+// How much binary fits in base64 text of a given length.
 
 // Base64 writes every group of 3 bytes as 4 characters.
 export const BASE64_GROUP_BYTES = 3;
