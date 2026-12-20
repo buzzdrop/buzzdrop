@@ -539,10 +539,9 @@ def test_a_password_derives_the_verifier_the_browser_derives(password, verifier)
 
 
 @requires_cryptography
-def test_a_password_is_normalized_to_nfc_before_pbkdf2():
-    """An accent written apart (NFD) is the same password (#574), for drops
-    and dropzones alike: both derive through _derive_master."""
-    buzz, salt = import_buzz(), bytes(16)
-    assert buzz._derive_master('e\u0301', salt) == buzz._derive_master('\u00e9', salt)
-    # NFC, not NFKC: a compatibility form stays another password
+def test_a_password_is_normalized_to_nfc_not_nfkc():
+    """A compatibility form stays another password (#574). NFD against NFC
+    is pinned by PASSWORD_VECTORS."""
+    buzz = import_buzz()
+    salt = bytes(buzz._SALT_LEN)
     assert buzz._derive_master('\ufb01', salt) != buzz._derive_master('fi', salt)
