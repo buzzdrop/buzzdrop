@@ -7,7 +7,7 @@ round-trip encrypt→decrypt produces the original data for the key-release
 (BKV3) payload format:
 
     'BKV3' (4B) + salt (16B) + iv (12B) + AES-GCM ciphertext
-    master   = PBKDF2-SHA256(password, salt, 600k)
+    master   = PBKDF2-SHA256(NFC(password), salt, 600k)
     Kp       = HKDF(master, salt, 'enc'); V = HKDF(master, salt, 'ver')
     file_key = HKDF(Kp ‖ H, salt, 'file')
 
