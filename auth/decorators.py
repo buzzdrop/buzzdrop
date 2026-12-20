@@ -98,7 +98,7 @@ def api_auth_required(f):
             from tokens import validate_api_token
             username = validate_api_token(raw_token)
             if not username:
-                return {'error': 'Invalid or expired token'}, 401
+                return {'error': 'Invalid or expired token', 'code': 'invalid_token'}, 401
             g.username = username
             return f(*args, **kwargs)
 

@@ -67,8 +67,8 @@ function failureOutcome(err) {
     if (e && e.status === 403) return { kind: 'retry', remaining: null };
     if (code === 'no_submission') return { kind: 'noSubmission' };
     if (code === 'rate_limited') return { kind: 'throttled' };
-    // The rate limit answers 429 too, but only it carries a code; a bare
-    // 429 is this zone's own wrong-password lockout.
+    // The rate limit's 429 is `rate_limited`, taken above; any other 429
+    // (`locked`, #577) is this zone's own wrong-password lockout.
     if (e && e.status === 429) return { kind: 'gone', reason: 'locked' };
     if (code === 'expired') return { kind: 'gone', reason: 'missing' };
     if (code === 'collected' || (e && e.status === 410)) return { kind: 'gone', reason: 'collected' };

@@ -23,20 +23,16 @@ from app import (
 )
 from auth import get_users
 from conftest import (
-    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT, TICK,
-    multipart_request, receipt_pair,
+    CSRF_TOKEN, DROPZONE_SALT, DROPZONE_SV, DROPZONE_V, DROPZONE_WS,
+    MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT, TICK,
+    dropzone_payload, multipart_request, receipt_pair,
 )
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
 
-# The server never checks dropzone crypto — salt/v/sv/ws/wk are fixed hex
-# dummies in the shapes the routes validate (32-hex salt, 64-hex
-# material, 120-hex wrapped keys — iv(12)‖AES-GCM(32B) = 60 bytes).
-_SALT = 'aa' * 16
-_WS = 'bb' * 60
-_V = 'cc' * 32
-_SV = 'dd' * 32
+# The zone's salt/ws/v/sv are conftest's DROPZONE_* dummies; the
+# responder's wrapped key is one more, in the same shape as ws.
 _WK = 'ee' * 60
 _WRONG_V = '22' * 32
 _WRONG_SV = '33' * 32
@@ -48,7 +44,7 @@ BLOB = b'BKD1' + b'\x10' * 12 + b'\x99' * 48
 CSRF_HEADERS = {'X-CSRF-Token': CSRF_TOKEN, 'X-Requested-With': 'XMLHttpRequest'}
 
 
-def _collect_ticket(ws_hex=_WS):
+def _collect_ticket(ws_hex=DROPZONE_WS):
     """The X-Collect-Ticket a collector derives from the released wS —
     HKDF-SHA256, zero salt, 'buzzdrop-collect-ticket'."""
     import hmac as _h
@@ -85,22 +81,16 @@ def _api_token(app, username='testuser'):
         return generate_api_token(username)
 
 
-def _create_payload(**overrides):
-    payload = {'salt': _SALT, 'ws': _WS, 'v': _V, 'sv': _SV}
-    payload.update(overrides)
-    return payload
-
-
 def _create_zone(client, **overrides):
     """POST /api/dropzones as the logged-in test user; returns the id."""
     response = client.post(
-        url_for('create_dropzone'), json=_create_payload(**overrides),
+        url_for('create_dropzone'), json=dropzone_payload(**overrides),
         headers=CSRF_HEADERS)
     assert response.status_code == 200, response.get_json()
     return response.get_json()['dropzone_id']
 
 
-def _submit(client, dropzone_id, sv=_SV, blob=BLOB, sub_type='file',
+def _submit(client, dropzone_id, sv=DROPZONE_SV, blob=BLOB, sub_type='file',
             receipt_hash=RECEIPT_HASH):
     """The responder's one shot — a multipart POST, no auth."""
     form = {
@@ -126,7 +116,7 @@ def _submitted_zone(client):
     return dropzone_id
 
 
-def _release(client, dropzone_id, v=_V, headers=None):
+def _release(client, dropzone_id, v=DROPZONE_V, headers=None):
     return client.post(
         url_for('release_dropzone', dropzone_id=dropzone_id),
         json={'v': v}, headers=headers or CSRF_HEADERS)
@@ -216,17 +206,17 @@ def test_create_dropzone(client, files_store):
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=_create_payload(expiry='2099-01-01T00:00:00.000Z',
+        json=dropzone_payload(expiry='2099-01-01T00:00:00.000Z',
                              memo='for the contractor'),
         headers=CSRF_HEADERS)
     assert response.status_code == 200
     dropzone_id = response.get_json()['dropzone_id']
 
     zone = files_store.get_dropzone(dropzone_id)
-    assert zone['salt'] == _SALT
-    assert zone['ws'] == _WS
-    assert zone['v'] == _V
-    assert zone['sv'] == _SV
+    assert zone['salt'] == DROPZONE_SALT
+    assert zone['ws'] == DROPZONE_WS
+    assert zone['v'] == DROPZONE_V
+    assert zone['sv'] == DROPZONE_SV
     assert zone['created_by'] == 'testuser'
     assert zone['memo'] == 'for the contractor'
     assert zone['expiry_at'] is not None
@@ -235,7 +225,7 @@ def test_create_dropzone(client, files_store):
 
 def test_create_dropzone_requires_auth(client):
     response = client.post(
-        url_for('create_dropzone'), json=_create_payload())
+        url_for('create_dropzone'), json=dropzone_payload())
     assert response.status_code == 401
     assert response.get_json()['code'] == 'login_required'
 
@@ -244,7 +234,7 @@ def test_create_dropzone_requires_csrf_on_session(client):
     login_user(client)
     _clear_csrf(client)
     response = client.post(
-        url_for('create_dropzone'), json=_create_payload())
+        url_for('create_dropzone'), json=dropzone_payload())
     assert response.status_code == 403
     assert response.get_json()['code'] == 'csrf_failed'
 
@@ -252,7 +242,7 @@ def test_create_dropzone_requires_csrf_on_session(client):
 def test_create_dropzone_bearer_exempt_from_csrf(client, app):
     token = _api_token(app)
     response = client.post(
-        url_for('create_dropzone'), json=_create_payload(),
+        url_for('create_dropzone'), json=dropzone_payload(),
         headers={'Authorization': f'Bearer {token}'})
     assert response.status_code == 200
     dropzone_id = response.get_json()['dropzone_id']
@@ -279,7 +269,7 @@ def test_create_dropzone_bearer_exempt_from_csrf(client, app):
 def test_create_dropzone_rejects_bad_key_material(client, files_store, field, value):
     login_user(client)
     response = client.post(
-        url_for('create_dropzone'), json=_create_payload(**{field: value}),
+        url_for('create_dropzone'), json=dropzone_payload(**{field: value}),
         headers=CSRF_HEADERS)
     assert response.status_code == 400
     assert response.get_json()['code'] == 'invalid_dropzone'
@@ -312,7 +302,7 @@ def test_create_dropzone_cuts_a_memo_between_a_letter_and_its_accent(client, fil
 @pytest.mark.parametrize('memo', ['\ud800', '\udfff', 'memo \udc00', '\ude00\ud83d'])
 def test_create_dropzone_refuses_a_memo_with_a_lone_surrogate(client, files_store, memo):
     login_user(client)
-    response = client.post(url_for('create_dropzone'), json=_create_payload(memo=memo),
+    response = client.post(url_for('create_dropzone'), json=dropzone_payload(memo=memo),
                            headers=CSRF_HEADERS)
     assert response.status_code == 400
     assert response.get_json() == {'error': 'Invalid dropzone', 'code': 'invalid_dropzone'}
@@ -361,7 +351,7 @@ def test_create_dropzone_rejects_zoneless_expiry(client):
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=_create_payload(expiry='2099-01-01T00:00'),
+        json=dropzone_payload(expiry='2099-01-01T00:00'),
         headers=CSRF_HEADERS)
     assert response.status_code == 400
     assert response.get_json()['code'] == 'invalid_expiry'
@@ -372,7 +362,7 @@ def test_create_dropzone_rejects_an_expiry_out_of_range(client, expiry):
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=_create_payload(expiry=expiry),
+        json=dropzone_payload(expiry=expiry),
         headers=CSRF_HEADERS)
     assert response.status_code == 400
     assert response.get_json() == {
@@ -383,7 +373,7 @@ def test_create_dropzone_accepts_the_last_expiry_in_range(client):
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=_create_payload(expiry=MOMENTS_IN_RANGE[-1]),
+        json=dropzone_payload(expiry=MOMENTS_IN_RANGE[-1]),
         headers=CSRF_HEADERS)
     assert response.status_code == 200
 
@@ -392,7 +382,7 @@ def test_create_dropzone_accepts_an_expiry_a_moment_ahead(client, clock):
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=_create_payload(expiry=clock.iso(TICK)),
+        json=dropzone_payload(expiry=clock.iso(TICK)),
         headers=CSRF_HEADERS)
     assert response.status_code == 200
 
@@ -403,7 +393,7 @@ def test_create_dropzone_rejects_an_expiry_that_has_come(client, clock, ago):
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=_create_payload(expiry=clock.iso(-ago)),
+        json=dropzone_payload(expiry=clock.iso(-ago)),
         headers=CSRF_HEADERS)
     assert response.status_code == 400
     assert response.get_json() == {'error': EXPIRY_PASSED, 'code': 'invalid_expiry'}
@@ -413,31 +403,12 @@ def test_create_dropzone_rejects_the_first_moment_in_range_as_passed(client):
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=_create_payload(expiry=MOMENTS_IN_RANGE[0]),
+        json=dropzone_payload(expiry=MOMENTS_IN_RANGE[0]),
         headers=CSRF_HEADERS)
     assert response.get_json() == {'error': EXPIRY_PASSED, 'code': 'invalid_expiry'}
 
 
-def test_create_dropzone_notify_needs_an_account_email(client):
-    """testuser has no configured email — notifications can't be enabled."""
-    login_user(client)
-    response = client.post(
-        url_for('create_dropzone'),
-        json=_create_payload(notify_on_submission=True),
-        headers=CSRF_HEADERS)
-    assert response.status_code == 400
-    assert response.get_json()['code'] == 'account_email_missing'
-
-
-def test_create_dropzone_notify_only_to_the_account_email(client, sent_messages):
-    login_user(client)
-    response = client.post(
-        url_for('create_dropzone'),
-        json=_create_payload(notify_on_submission=True,
-                             notification_email='someone-else@example.com'),
-        headers=CSRF_HEADERS)
-    assert response.status_code == 400
-    assert response.get_json()['code'] == 'notification_email_mismatch'
+# A refused submission notification, its `code` and `error`: test_error_codes.py.
 
 
 # ---------------------------------------------------------------------------
@@ -491,7 +462,7 @@ def test_get_dropzone_hands_the_owner_salt_and_wk(client, files_store):
     assert response.status_code == 200
     body = response.get_json()
     assert body['id'] == dropzone_id
-    assert body['salt'] == _SALT
+    assert body['salt'] == DROPZONE_SALT
     assert body['link_consumed_at'] is not None
     sub = body['submission']
     assert sub['type'] == 'file'
@@ -528,7 +499,7 @@ def test_collect_page_renders_for_the_owner(client):
     assert f'/dropzones/{dropzone_id}/release' in html
     assert f'/dropzones/{dropzone_id}/submission' in html
     # the zone's salt feeds the page's password KDF, like view's envelope salt
-    assert _SALT in html
+    assert DROPZONE_SALT in html
 
 
 @pytest.mark.parametrize('value, expected', [
@@ -724,7 +695,7 @@ def test_submit_rejects_bad_fields(client, form_overrides):
     dropzone_id = _create_zone(client)
 
     form = {
-        'sv': _SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH, 'type': 'file',
+        'sv': DROPZONE_SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH, 'type': 'file',
         'file': (io.BytesIO(BLOB), 'submission'),
     }
     form.update(form_overrides)
@@ -767,7 +738,7 @@ def _long_note_body():
     """A long note, in multipart form as the browser sends it."""
     blob = BLOB.ljust(OVER_FLASKS_FIELD_LIMIT // 4 * 3, b'\x99')
     return multipart_request({
-        'sv': _SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH, 'type': 'text',
+        'sv': DROPZONE_SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH, 'type': 'text',
         'note_text': base64.b64encode(blob).decode()})
 
 
@@ -801,7 +772,7 @@ def test_submit_note_without_text_is_invalid(client):
     dropzone_id = _create_zone(client)
     response = client.post(
         url_for('submit_dropzone', dropzone_id=dropzone_id),
-        data={'sv': _SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH,
+        data={'sv': DROPZONE_SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH,
               'type': 'text'},
         content_type='multipart/form-data')
     assert response.status_code == 400
@@ -813,7 +784,7 @@ def test_submit_without_file_is_invalid(client):
     dropzone_id = _create_zone(client)
     response = client.post(
         url_for('submit_dropzone', dropzone_id=dropzone_id),
-        data={'sv': _SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH,
+        data={'sv': DROPZONE_SV, 'wk': _WK, 'receipt_hash': RECEIPT_HASH,
               'type': 'file'},
         content_type='multipart/form-data')
     assert response.status_code == 400
@@ -860,7 +831,7 @@ def test_release_wrong_v_then_right(client, files_store):
 
     release = _release(client, dropzone_id)
     assert release.status_code == 200
-    assert release.get_json()['ws'] == _WS
+    assert release.get_json()['ws'] == DROPZONE_WS
 
     zone = files_store.get_dropzone(dropzone_id)
     assert zone['released_at'] is not None
@@ -897,7 +868,7 @@ def test_release_lockout(client, dropzone_settings, files_store):
     assert _release(client, dropzone_id).status_code == 429
     zone = files_store.get_dropzone(dropzone_id)
     assert zone['attempts'] == 2
-    assert zone['ws'] == _WS  # availability lost, not the secret
+    assert zone['ws'] == DROPZONE_WS  # availability lost, not the secret
 
 
 def test_release_takes_the_right_verifier_on_the_last_attempt(client, dropzone_settings):
@@ -956,7 +927,7 @@ def test_release_expired_zone_with_submission_still_releases(client, files_store
 
     response = _release(client, dropzone_id)
     assert response.status_code == 200
-    assert response.get_json()['ws'] == _WS
+    assert response.get_json()['ws'] == DROPZONE_WS
     assert os.path.exists(path)
 
 
@@ -1001,7 +972,7 @@ def test_release_requires_csrf_on_session(client):
     _clear_csrf(client)
     response = client.post(
         url_for('release_dropzone', dropzone_id=dropzone_id),
-        json={'v': _V})
+        json={'v': DROPZONE_V})
     assert response.status_code == 403
     assert response.get_json()['code'] == 'csrf_failed'
 
@@ -1013,10 +984,10 @@ def test_release_bearer_exempt_from_csrf(client, app):
     token = _api_token(app)
     response = client.post(
         url_for('release_dropzone', dropzone_id=dropzone_id),
-        json={'v': _V},
+        json={'v': DROPZONE_V},
         headers={'Authorization': f'Bearer {token}'})
     assert response.status_code == 200
-    assert response.get_json()['ws'] == _WS
+    assert response.get_json()['ws'] == DROPZONE_WS
 
 
 # ---------------------------------------------------------------------------
@@ -1274,7 +1245,7 @@ def test_dropzone_round_trip(client, files_store):
 
     release = _release(client, dropzone_id)
     assert release.status_code == 200
-    assert release.get_json()['ws'] == _WS
+    assert release.get_json()['ws'] == DROPZONE_WS
 
     download = client.get(
         url_for('collect_dropzone_submission', dropzone_id=dropzone_id),

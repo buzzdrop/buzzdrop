@@ -6,14 +6,16 @@ import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
 import { initComposer } from '../../features/composer/index.js';
 import { initPasswordGate } from '../../features/password-gate/index.js';
 import { createProgressBar } from '../../features/progress-bar/index.js';
-import { createShare } from '../../features/share-protocol/index.js';
+import { createShare, maxDropFileBytes, maxDropNoteBytes } from '../../features/share-protocol/index.js';
 import { buildOneClickLink } from '../../lib/one-click-link.js';
 import { required } from '../../lib/required.js';
 import { initSendSettings } from './send-settings.js';
 
 /**
  * @typedef {import('../../features/share-protocol/index.js').Payload} Payload
+ * @typedef {import('../../features/share-protocol/index.js').ShareOptions} ShareOptions
  * @typedef {import('../../features/share-protocol/index.js').CreateResult} CreateResult
+ * @typedef {import('../../features/share-protocol/index.js').RefusalReason} RefusalReason
  */
 
 /**
@@ -23,10 +25,12 @@ import { initSendSettings } from './send-settings.js';
  */
 
 /**
- * The upload endpoints (`upload-endpoints-json`).
+ * The upload endpoints (`upload-endpoints-json`), and the server's cap on a
+ * whole request (MAX_CONTENT_LENGTH).
  * @typedef {object} UploadEndpoints
  * @property {string} uploadBeginUrl
  * @property {string} uploadUrl
+ * @property {number} maxBytes
  */
 
 /**
@@ -40,7 +44,7 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
     /** @type {AllowedExtensions} */
     const allowedExtensions = JSON.parse(required(root, '#allowed-extensions-json', 'script').text);
     /** @type {UploadEndpoints} */
-    const { uploadBeginUrl, uploadUrl } = JSON.parse(required(root, '#upload-endpoints-json', 'script').text);
+    const { uploadBeginUrl, uploadUrl, maxBytes } = JSON.parse(required(root, '#upload-endpoints-json', 'script').text);
     const strings = pageStrings.section('composer');
     const refusals = strings.section('refusals');
     const sendBtn = required(root, '#share-action-btn', 'button');
@@ -52,9 +56,20 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
     const progress = createProgressBar(required(root, '#share-progress', 'div'));
     const settings = initSendSettings(root, strings);
 
+    // What would not fit under the server's cap is refused before anything
+    // is sealed or sent. The memo and the email take room in the request too,
+    // so each press of the button reads the settings once, and the room is
+    // worked out from the very options that are then sent: a memo typed
+    // while the file is read changes neither. An expiry that can't go out
+    // keeps the last options that could: the press refuses it anyway.
+    /** @type {ShareOptions} */
+    let sendOptions = settings.read(deps.now())
+        ?? { expiry: '', privateNote: '', notifyOnOpen: false, notificationEmail: '' };
     const composer = initComposer(root, {
         strings,
         allowedExtensions,
+        maxFileSizeGivenName: (name) => maxDropFileBytes(maxBytes, name, sendOptions),
+        maxNoteBytes: () => maxDropNoteBytes(maxBytes, sendOptions),
         onModeChange: (mode) => {
             // The button holds an icon too, so only its label is rewritten.
             const label = strings.text(mode === 'file' ? 'sendFile' : 'sendNote');
@@ -89,7 +104,7 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
      * for the refusal's reason, and the button comes back.
      * @param {Payload} payload
      * @param {string} password - carried to the success page in the URL fragment
-     * @param {import('../../features/share-protocol/index.js').ShareOptions} options
+     * @param {ShareOptions} options - what the room was worked out for
      */
     async function send(payload, password, options) {
         uploadInProgress = true;
@@ -120,7 +135,8 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
             deps.navigate(buildOneClickLink(`/success/${result.fileId}`, password));
             return;
         }
-        error.textContent = result.kind === 'refused' ? refusals.text(result.reason) : strings.text('unreachable');
+        error.textContent = result.kind === 'refused'
+            ? refusals.text(refusalReason(result.reason, payload)) : strings.text('unreachable');
         uploadInProgress = false;
         sendBtn.disabled = false;
         sendBtn.hidden = false;
@@ -133,13 +149,15 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         if (uploadInProgress) return;
         // A new attempt: the last one's failure no longer applies.
         error.textContent = '';
+        const options = settings.read(deps.now());
+        if (options) sendOptions = options;
         const payload = composer.getPayload();
         if (!payload) return;
         const password = passwordGate.input.value;
         if (!passwordGate.accept(password)) return;
         // A half-filled expiry, or one that has come, would go out as none
-        // or be born dead (#573): said before anything is sealed.
-        const options = settings.read(deps.now());
+        // or be born dead (#573): said before anything is sealed, after the
+        // composer and the password, as the New dropzone form does.
         if (!options) {
             error.textContent = refusals.text('invalid_expiry');
             return;
@@ -152,4 +170,15 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
             await send({ kind: 'text', bytes: new TextEncoder().encode(payload.text) }, password, options);
         }
     });
+}
+
+/**
+ * The reason a refused drop is worded by. The server has one code for a
+ * request over its cap, a note's too, so a note over it gets the note's.
+ * @param {RefusalReason} reason
+ * @param {Payload} payload
+ * @returns {RefusalReason | 'note_too_large'}
+ */
+function refusalReason(reason, payload) {
+    return reason === 'file_too_large' && payload.kind === 'text' ? 'note_too_large' : reason;
 }

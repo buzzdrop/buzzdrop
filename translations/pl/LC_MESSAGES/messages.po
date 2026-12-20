@@ -224,14 +224,6 @@ msgid "API token revoked"
 msgstr "Unieważniono token API"
 
 #: app.py
-msgid "No file part"
-msgstr "W formularzu nie ma pliku"
-
-#: app.py
-msgid "No selected file"
-msgstr "Nie wybrano pliku"
-
-#: app.py
 msgid "There's no such drop"
 msgstr "Nie ma takiej przesyłki"
 
@@ -259,7 +251,7 @@ msgstr "Sprawdź swoją listę skrytek."
 msgid "Dropzone"
 msgstr "Skrytka"
 
-#: app.py templates/_collect_strings.html templates/_dropzones_strings.html
+#: app.py templates/_collect_strings.html
 msgid "This submission was already collected."
 msgstr "To zgłoszenie już odebrano."
 
@@ -267,7 +259,7 @@ msgstr "To zgłoszenie już odebrano."
 msgid "Each submission can be collected once."
 msgstr "Każde zgłoszenie można odebrać tylko raz."
 
-#: app.py templates/_dropzones_strings.html
+#: app.py
 msgid "This dropzone has expired."
 msgstr "Ta skrytka wygasła."
 
@@ -438,13 +430,11 @@ msgstr "Odszyfrowano notatkę."
 msgid "Download complete."
 msgstr "Pobieranie zakończone."
 
-#: templates/_collect_strings.html templates/_dropzones_strings.html
-#: templates/_view_strings.html
+#: templates/_collect_strings.html templates/_view_strings.html
 msgid "Incorrect password."
 msgstr "Nieprawidłowe hasło."
 
-#: templates/_collect_strings.html templates/_dropzones_strings.html
-#: templates/_view_strings.html
+#: templates/_collect_strings.html templates/_view_strings.html
 #, python-format
 msgid "Incorrect password. %(count)s attempt remaining."
 msgid_plural "Incorrect password. %(count)s attempts remaining."
@@ -452,7 +442,7 @@ msgstr[0] "Nieprawidłowe hasło. Została %(count)s próba."
 msgstr[1] "Nieprawidłowe hasło. Zostały %(count)s próby."
 msgstr[2] "Nieprawidłowe hasło. Zostało %(count)s prób."
 
-#: templates/_collect_strings.html templates/_dropzones_strings.html
+#: templates/_collect_strings.html
 msgid "Nothing has been submitted to this dropzone yet."
 msgstr "Do tej skrytki nic jeszcze nie złożono."
 
@@ -540,9 +530,13 @@ msgstr "Napisz notatkę, którą chcesz wysłać."
 msgid "Network error while sending the drop. Please try again."
 msgstr "Błąd sieci podczas wysyłania przesyłki. Spróbuj ponownie."
 
-#: templates/_composer_strings.html
-msgid "The drop is too large to send."
-msgstr "Przesyłka jest za duża, żeby ją wysłać."
+#: templates/_composer_strings.html templates/_respond_strings.html
+msgid "That file is too large for this server."
+msgstr "Ten plik jest za duży dla tego serwera."
+
+#: templates/_composer_strings.html templates/_respond_strings.html
+msgid "That note is too large for this server."
+msgstr "Ta notatka jest za duża dla tego serwera."
 
 #: templates/_composer_strings.html templates/_users_strings.html
 msgid "Your session has expired. Reload the page and try again."
@@ -566,14 +560,6 @@ msgstr "Anuluj"
 msgid "This link already carries the key — continue and the drop goes BZZT."
 msgstr "Ten link zawiera już hasło – przejdź dalej, a przesyłka zniknie na zawsze."
 
-#: templates/_dropzones_strings.html templates/index.html
-msgid "Create dropzone"
-msgstr "Utwórz skrytkę"
-
-#: templates/_dropzones_strings.html
-msgid "Creating…"
-msgstr "Tworzenie…"
-
 #: templates/_dropzones_strings.html
 msgid ""
 "Dropzone created — copy the request link now; it is never shown again. "
@@ -581,18 +567,6 @@ msgid ""
 msgstr ""
 "Skrytka utworzona — skopiuj teraz link do niej, bo już się nie wyświetli."
 " Link sam niesie sekret, więc serwer nie potrafi go odtworzyć."
-
-#: templates/_dropzones_strings.html templates/index.html
-msgid "Copy request link"
-msgstr "Skopiuj link do skrytki"
-
-#: templates/_dropzones_strings.html
-msgid "Collecting…"
-msgstr "Odbieranie…"
-
-#: templates/_dropzones_strings.html
-msgid "Enter the dropzone password"
-msgstr "Wpisz hasło do skrytki"
 
 #: templates/_dropzones_strings.html
 msgid "Awaiting submission"
@@ -652,8 +626,24 @@ msgid "Your session has expired. Log in again to manage your dropzones."
 msgstr "Sesja wygasła. Zaloguj się ponownie, aby zarządzać skrytkami."
 
 #: templates/_dropzones_strings.html
-msgid "Could not download the submission."
-msgstr "Nie udało się pobrać zgłoszenia."
+msgid "This server can't send notifications — create the dropzone without one."
+msgstr "Ten serwer nie wysyła powiadomień – utwórz skrytkę bez powiadomienia."
+
+#: templates/_dropzones_strings.html templates/index.html
+msgid "Notifications need an email on your account — ask your admin."
+msgstr ""
+"Powiadomienia wymagają adresu e-mail na koncie – poproś o niego "
+"administratora."
+
+#: templates/_dropzones_strings.html
+msgid "The email on your account isn't valid — ask your admin."
+msgstr ""
+"Adres e-mail na koncie jest nieprawidłowy – poproś administratora o "
+"poprawienie go."
+
+#: templates/_dropzones_strings.html
+msgid "Notifications can only go to the email on your account."
+msgstr "Powiadomienia trafiają tylko na adres e-mail konta."
 
 #: templates/_flash_toasts.html
 msgid "Notifications"
@@ -770,14 +760,6 @@ msgstr "Wybierz plik do złożenia."
 #: templates/_respond_strings.html
 msgid "Write the note to submit."
 msgstr "Napisz notatkę do złożenia."
-
-#: templates/_respond_strings.html
-msgid "That file is too large for this server."
-msgstr "Ten plik jest za duży dla tego serwera."
-
-#: templates/_respond_strings.html
-msgid "That note is too large for this server."
-msgstr "Ta notatka jest za duża dla tego serwera."
 
 #: templates/_respond_strings.html
 msgid "Submit"
@@ -1218,12 +1200,6 @@ msgid "Open notifications are sent only to this account email."
 msgstr "Powiadomienia o otwarciu trafiają tylko na ten adres e-mail konta."
 
 #: templates/index.html
-msgid "Notifications need an email on your account — ask your admin."
-msgstr ""
-"Powiadomienia wymagają adresu e-mail na koncie – poproś o niego "
-"administratora."
-
-#: templates/index.html
 msgid ""
 "Stored as ciphertext only, destroyed the moment the recipient downloads "
 "it."
@@ -1365,8 +1341,16 @@ msgid "Memo"
 msgstr "Dopisek"
 
 #: templates/index.html
+msgid "Create dropzone"
+msgstr "Utwórz skrytkę"
+
+#: templates/index.html
 msgid "Email me when a submission lands"
 msgstr "Powiadom mnie e-mailem o nowym zgłoszeniu"
+
+#: templates/index.html
+msgid "Copy request link"
+msgstr "Skopiuj link do skrytki"
 
 #: templates/index.html
 msgid "Request link clipboard"

@@ -7,6 +7,7 @@ import io
 from urllib.parse import urlparse
 from app import DROPZONE_MEMO_MAX_LENGTH
 from tokens import TOKEN_LABEL_MAX_LENGTH
+from conftest import envelope
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
 
@@ -28,7 +29,7 @@ def upload_file_for_user(client, app, files_store, filename, content, username_f
     files_store.create_key_share(
         file_id, secrets.token_hex(32), created_by=username_for_db_record)
     file_data = {
-        'file': (io.BytesIO(content.encode()), filename),
+        'file': (io.BytesIO(envelope(content.encode())), filename),
         'file_id': file_id,
         'key_verifier': 'cc' * 32,
         'receipt_hash': hashlib.sha256(receipt).hexdigest(),
@@ -317,7 +318,7 @@ def test_index_logged_in_user_sees_own_private_note(client, app, files_store):
     response = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b"Hello world"), "noted_document.txt"),
+            'file': (io.BytesIO(envelope(b"Hello world")), "noted_document.txt"),
             'private_note': 'haslo do wordpressa',
             'file_id': file_id,
             'key_verifier': 'cc' * 32,

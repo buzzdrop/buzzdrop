@@ -4,7 +4,7 @@ The user-facing account of what happens when you share a file or a note with Buz
 
 The design behind it, and the reasoning for each choice, is in [`true-one-time.md`](true-one-time.md) (§3 for what no design can fix, §6.3–6.7 for the key-release protocol). This doc doesn't argue the design; it describes it.
 
-<!-- how-it-works-fingerprint: sha256:37a32057cb773cc919b58ac320c5f07ef7caa6ddb29301ca6e7dfe9a74601b78 -->
+<!-- how-it-works-fingerprint: sha256:5d62af9f5722f2dca02ba2ce274f6ae705081ff87a523f3fbbb4618465736ee9 -->
 
 > **Keeping this true.** The fingerprint above is a hash of the code that defines the flow: the recorded protocol contract, the browser crypto (drops and dropzone submissions), the `buzz` CLI's crypto, upload and passphrase code, the web app's passphrase length, the database schema, the key-release and dropzone defaults, and the server code that releases, serves, expires and deletes a drop or a dropzone submission (the `app.py` routes and `db/sqlite_backend.py` transactions behind each step). `tests/unit/test_how_it_works_fingerprint.py` recomputes it and fails when that code changes. When it fails, re-read this doc against the change, fix what is now wrong (and, if a claim the Website's explainer makes has changed, open an issue in `buzzdrop/website`), and only then paste the new fingerprint from the test's message. The `CLAUDE.md` note "Explainer — keep in step" says the same for reviewers.
 
@@ -67,7 +67,7 @@ The recipient's side (steps 5–7) always runs in a browser, whichever sender wa
 
 - **Who acts:** the sender's browser or terminal, then the server.
 - **What crosses the wire:** `POST /upload` with the ciphertext, the `file_id`, `V` and `SHA-256(receipt)`, authenticated the same way as step 1. Only the account that ran step 1 may finish it.
-- **What the server sees:** the ciphertext and its approximate size, `V`, the receipt's hash, the expiry you chose, an optional private note to yourself, and for a file its declared extension. It stores the ciphertext (on disk or in S3) and binds `V` to `H`. It refuses an expiry that has already come, before binding anything, since such a drop would be gone before anyone could open it; the browser and `buzz` refuse it before sending.
+- **What the server sees:** the ciphertext and its approximate size, `V`, the receipt's hash, the expiry you chose, an optional private note to yourself, and for a file its declared extension. It refuses a ciphertext that doesn't start as a `BKV3` envelope, which no one could open, then stores it (on disk or in S3) and binds `V` to `H`. It refuses an expiry that has already come, before binding anything, since such a drop would be gone before anyone could open it; the browser and `buzz` refuse it before sending.
 - **Never sees:** the password, `Kp` and the content.
 - **Why:** `V` lets the server check the password later without ever learning it. `V` can't be turned back into `Kp`.
 - **Content switch:** a file goes up as a multipart `file` under a neutral `drop.<ext>` filename — the extension feeds the `ALLOWED_EXTENSIONS` check, the real name is inside the ciphertext. A text note goes up as base64 in a `note_text` field, labelled "Secret Note".

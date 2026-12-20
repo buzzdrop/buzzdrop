@@ -1,14 +1,16 @@
 # cli/buzz
 
-A standalone Python script. It needs `cryptography` and `requests` (`requirements-cli.txt`) and reads `~/.buzz_token` as JSON `{"token": "...", "server": "https://..."}`.
+A standalone Python script. It needs `cryptography`, `requests` and `regex` (`requirements-cli.txt`) and reads `~/.buzz_token` as JSON `{"token": "...", "server": "https://..."}`.
 
 ```bash
 buzz file.pdf                  # generates 6-word passphrase
-buzz file.pdf -p mypassword
+buzz file.pdf -p 'my long passphrase'   # refused if the web app would refuse it
 buzz file.pdf --expiry 2030-12-31T23:59+01:00
 ```
 
 On first run it logs in and requests its own token. It asks for the token's label, which names it on the users page (#368); Enter keeps `buzz CLI on <hostname>`, cut to the server's 64-character limit (`TOKEN_LABEL_MAX_LENGTH`, kept in step with `tokens.py`); a longer typed label stops setup before it logs in.
+
+A drop's `-p` and a new dropzone's password pass the browser's strength gate before anything is sent: `assess_password` is `assessPassword` (`static/js/lib/passphrase.js`) in Python, and `tests/parity/cases.json` holds both to the same verdicts (#546). A change to one changes the other in the same PR. `regex` gives it the browser's graphemes (`Intl.Segmenter`, with `_graphemes` correcting its virama rule) and accents (`\p{Diacritic}`); where they still differ is `docs/dev/client-parity.md`.
 
 Where the CLI and the browser differ (a check, a limit, a text), and whether that is intended, is `docs/dev/client-parity.md`. A change that makes them differ, or makes them agree, updates its row.
 

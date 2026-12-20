@@ -6,6 +6,7 @@ from flask import url_for
 from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH
 
 from unittest import mock
+from conftest import envelope
 
 def login_user(client, username, password):
     """Helper function to log in a user."""
@@ -27,7 +28,7 @@ def upload_note(client, files_store, data=None, headers=None, xhr=True):
     receipt = secrets.token_bytes(32)
     files_store.create_key_share(file_id, secrets.token_hex(32), created_by='testuser')
     form = {
-        'note_text': base64.b64encode(b"Test note").decode('utf-8'),
+        'note_text': base64.b64encode(envelope(b"Test note")).decode('utf-8'),
         'type': 'text',
         'file_id': file_id,
         'key_verifier': 'cc' * 32,
@@ -49,7 +50,7 @@ def upload_note(client, files_store, data=None, headers=None, xhr=True):
 def test_upload_text_note_requires_login(client):
     """Test that uploading a text note requires authentication."""
     # Mock encrypted text data (base64 encoded)
-    mock_encrypted = base64.b64encode(b"mock encrypted data").decode('utf-8')
+    mock_encrypted = base64.b64encode(envelope(b"mock encrypted data")).decode('utf-8')
     data = {
         'note_text': mock_encrypted,
         'type': 'text'
@@ -63,7 +64,7 @@ def test_upload_text_note_success(client, app, files_store):
     login_user(client, 'testuser', 'password')
 
     # Simulate encrypted text (base64 encoded)
-    test_text = b"This is a secret text note"
+    test_text = envelope(b"This is a secret text note")
     mock_encrypted = base64.b64encode(test_text).decode('utf-8')
 
     response = upload_note(client, files_store, data={'note_text': mock_encrypted})
@@ -87,7 +88,7 @@ def test_upload_text_note_with_expiry(client, app, files_store):
     """Test text note upload with expiry date."""
     login_user(client, 'testuser', 'password')
 
-    mock_encrypted = base64.b64encode(b"Expiring note").decode('utf-8')
+    mock_encrypted = base64.b64encode(envelope(b"Expiring note")).decode('utf-8')
     expiry_date = '2099-12-31T23:59+01:00'
 
     response = upload_note(
@@ -122,16 +123,21 @@ def test_upload_text_note_stores_private_note(client, files_store):
 
 @pytest.mark.parametrize('short_by', [0, 1])
 def test_upload_keeps_the_salt_of_a_whole_envelope_prefix(client, files_store, short_by):
-    """A blob a byte short of its salt is no envelope."""
+    """A blob a byte short of its salt is no envelope, and is refused."""
     login_user(client, 'testuser', 'password')
     salt = b'\xab' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC) - short_by)
 
     response = upload_note(client, files_store,
                            data={'note_text': base64.b64encode(_ENVELOPE_MAGIC + salt).decode()})
 
+    # Nobody could open it, so it is refused (#577).
+    if short_by:
+        assert response.status_code == 400
+        assert response.get_json()['code'] == 'invalid_upload'
+        return
     assert response.status_code == 200
     share = files_store.get_key_share(response.get_json()['file_id'])
-    assert share['salt'] == (None if short_by else salt.hex())
+    assert share['salt'] == salt.hex()
 
 
 def test_view_text_note_shows_correct_template(client, app, files_store):
@@ -191,7 +197,7 @@ def test_text_note_type_field_in_database(client, app, files_store):
     file_response = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b"test content"), "test.txt"),
+            'file': (io.BytesIO(envelope(b"test content")), "test.txt"),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -212,7 +218,7 @@ def test_text_note_success_page(client, app, files_store):
     """Test that success page shows correct message for text notes."""
     login_user(client, 'testuser', 'password')
 
-    mock_encrypted = base64.b64encode(b"Test note").decode('utf-8')
+    mock_encrypted = base64.b64encode(envelope(b"Test note")).decode('utf-8')
 
     # Post without AJAX to get HTML response
     response = upload_note(client, files_store, xhr=False)

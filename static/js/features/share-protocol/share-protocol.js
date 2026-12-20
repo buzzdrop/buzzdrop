@@ -9,7 +9,9 @@
 // download ticket /download requires from H (HKDF), fetches the ciphertext
 // with it — only after the password held — then reports the receipt.
 
-import { downloadTicket, SHARE_LENGTH } from '../../lib/crypto.js';
+import { bytesInBase64Chars } from '../../lib/base64.js';
+import { encodeName } from '../../lib/bkp.js';
+import { downloadTicket, MIN_BLOB_LENGTH, SHARE_LENGTH } from '../../lib/crypto.js';
 import { fileExtension } from '../../lib/file-extensions.js';
 import { bytesToHex, hexToBytes } from '../../lib/hex.js';
 
@@ -150,6 +152,70 @@ function refused(code, otherwise) {
  *   `rate_limited` on the rate limit's 429
  */
 
+// Room in a drop's request for all but the sealed drop, its file part's
+// name and the memo and email: the other fields (file_id, key_verifier,
+// receipt_hash, type, expiry, notify_on_open) and the multipart headers and
+// boundaries of every part, up to 70 characters each. The widest form fits
+// with room to spare under the longest boundary, which
+// tests/js/integration/share-protocol.test.js measures.
+export const DROP_FORM_BYTES = 2048;
+
+const encoder = new TextEncoder();
+
+/**
+ * The room a request of `maxRequestBytes` leaves for the sealed drop and its
+ * file part's name: what DROP_FORM_BYTES and the options don't take. The
+ * memo and the email are counted in UTF-8, with every line break sent as
+ * CRLF, as a multipart form sends it.
+ * @param {number} maxRequestBytes - the server's cap on the whole request
+ * @param {ShareOptions} options
+ * @returns {number}
+ */
+function dropRoom(maxRequestBytes, options) {
+    const sent = (/** @type {string} */ text) => encoder.encode(text.replace(/\r\n|\r|\n/g, '\r\n')).length;
+    return maxRequestBytes - DROP_FORM_BYTES - sent(options.privateNote) - sent(options.notificationEmail);
+}
+
+/**
+ * The longest note, in bytes, that fits in a request of `maxRequestBytes`
+ * sent with `options`: sealing adds an envelope, and the note is sent as
+ * base64.
+ * @param {number} maxRequestBytes - the server's cap on the whole request
+ * @param {ShareOptions} options
+ * @returns {number}
+ */
+export function maxDropNoteBytes(maxRequestBytes, options) {
+    const sealed = bytesInBase64Chars(dropRoom(maxRequestBytes, options));
+    return Math.max(0, sealed - MIN_BLOB_LENGTH);
+}
+
+/**
+ * The longest file called `name`, in bytes, that fits in a request of
+ * `maxRequestBytes` sent with `options`: sealing adds an envelope and the
+ * name, and the file part is named after its extension. Below zero when not
+ * even an empty file fits.
+ * @param {number} maxRequestBytes - the server's cap on the whole request
+ * @param {string} name
+ * @param {ShareOptions} options
+ * @returns {number}
+ */
+export function maxDropFileBytes(maxRequestBytes, name, options) {
+    return dropRoom(maxRequestBytes, options) - MIN_BLOB_LENGTH - encodeName(name).length
+        - encoder.encode(sealedFileName(name)).length;
+}
+
+/**
+ * The name the sealed file is sent under. The real name never leaves this
+ * page: it is sealed inside the blob, so the multipart filename is a neutral
+ * "drop.<ext>" — the extension alone, which the server's ALLOWED_EXTENSIONS
+ * gate still checks (#246).
+ * @param {string} name
+ * @returns {string}
+ */
+function sealedFileName(name) {
+    return `drop.${fileExtension(name)}`;
+}
+
 /**
  * Seal `payload` under `password` and upload it through the two-phase
  * handshake. Rejects only when sealing itself fails.
@@ -192,11 +258,7 @@ export async function createShare(payload, password, options, deps) {
         payload.bytes, password, h, payload.kind === 'file' ? payload.name : '');
     const form = new FormData();
     if (payload.kind === 'file') {
-        // The name never leaves this page: it is sealed inside the blob,
-        // so the multipart filename is a neutral "drop.<ext>" — the
-        // extension alone, which the server's ALLOWED_EXTENSIONS gate
-        // still checks (#246).
-        form.append('file', new File([blob], `drop.${fileExtension(payload.name)}`));
+        form.append('file', new File([blob], sealedFileName(payload.name)));
     } else {
         form.append('note_text', toBase64(blob));
         form.append('type', 'text');
@@ -296,8 +358,8 @@ async function release(verifier, deps) {
     if (response.status === 410) {
         return { kind: 'gone', reason: body.code === 'expired' ? 'missing' : 'claimed' };
     }
-    // The rate limit answers 429 too, but only it carries a code; a bare 429
-    // is this attempt's own lockout.
+    // The rate limit answers 429 `rate_limited`, which passes; any other 429
+    // (`locked`, #577) is this attempt's own lockout.
     if (response.status === 429) {
         return body.code === 'rate_limited' ? { kind: 'throttled' } : { kind: 'gone', reason: 'locked' };
     }

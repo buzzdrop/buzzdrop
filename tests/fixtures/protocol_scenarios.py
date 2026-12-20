@@ -37,6 +37,7 @@ The server never checks crypto, so verifiers and receipt hashes are fixed
 import base64
 import hashlib
 
+from app import _ENVELOPE_PREFIX_LENGTH
 from fixture_env import CSRF_TOKEN
 
 V = '11' * 32
@@ -275,7 +276,9 @@ SCENARIOS = [
     },
     {
         'name': 'release-missing-or-pending',
+        # A malformed body is a 400 before the id is looked up (#577).
         'steps': [release('missing-file', share=MISSING_ID),
+                  release('missing-file-bad-v', share=MISSING_ID, v='abc'),
                   begin('begin-unfinished'),
                   release('pending', share='begin-unfinished')],
     },
@@ -303,7 +306,31 @@ SCENARIOS = [
                   upload_note('no-padding', note_text='QUI'),
                   upload_note('not-the-alphabet', note_text='!!'),
                   upload_note('not-ascii', note_text='żż'),
-                  upload_note('padded', note_text='QUI=')],
+                  upload_note('padded')],
+    },
+    {
+        # A blob that isn't a BKV3 envelope with its whole salt could never
+        # be opened, so it is refused before the bind (#577).
+        'name': 'upload-not-an-envelope',
+        'steps': [begin(),
+                  {**upload_file('plain-file'),
+                   'files': {'file': {'filename': 'drop.pdf', 'content': 'plain text'}}},
+                  {**upload_file('salt-short-by-a-byte'), 'files': {'file': {
+                      'filename': 'drop.pdf',
+                      'content': FILE_CONTENT[:_ENVELOPE_PREFIX_LENGTH - 1]}}},
+                  upload_note('plain-note', note_text=base64.b64encode(b'plain text').decode()),
+                  {**upload_file('just-the-salt'), 'files': {'file': {
+                      'filename': 'drop.pdf',
+                      'content': FILE_CONTENT[:_ENVELOPE_PREFIX_LENGTH]}}}],
+    },
+    {
+        # The page's XHR is answered JSON even with no file (#577).
+        'name': 'upload-no-file',
+        'steps': [begin(),
+                  {**upload_file('no-file-part'), 'files': {}},
+                  {**upload_file('no-file-name'),
+                   'files': {'file': {'filename': '', 'content': FILE_CONTENT}}},
+                  upload_file()],
     },
     {
         # A wall-clock expiry with no zone is refused before the share is
@@ -406,7 +433,9 @@ SCENARIOS = [
     },
     {
         'name': 'report-enforcement',
-        'steps': [report('missing-file', share=MISSING_ID), begin(), upload_file(),
+        'steps': [report('missing-file', share=MISSING_ID),
+                  report('missing-file-bad-body', share=MISSING_ID, success='yes'),
+                  begin(), upload_file(),
                   report('wrong-receipt', receipt=WRONG_RECEIPT),
                   report('no-success', success='yes')],
     },
@@ -501,6 +530,9 @@ SCENARIOS = [
                   dz_create('memo-astral-letter', memo='😀'),
                   {**dz_create('no-csrf'), 'headers': JSON},
                   dz_create('notify-no-email', notify_on_submission=True),
+                  {**dz_create('notify-other-email', notify_on_submission=True,
+                               notification_email='other@example.test'),
+                   'as': 'notifyuser'},
                   {**dz_create('notify-ok', notify_on_submission=True,
                                notification_email='notify@example.test'),
                    'as': 'notifyuser'},
@@ -508,6 +540,11 @@ SCENARIOS = [
                             memo='for the contractor'),
                   dz_get('get-with-expiry', zone='with-expiry'),
                   dz_list('list-with-expiry')],
+    },
+    {
+        'name': 'dropzone-notify-unconfigured',
+        'config': {'SMTP_HOST': None},
+        'steps': [{**dz_create(notify_on_submission=True), 'as': 'notifyuser'}],
     },
     {
         'name': 'dropzone-submit-enforcement',
@@ -519,6 +556,9 @@ SCENARIOS = [
                   dz_submit('bad-magic', blob=DZ_BAD_BLOB),
                   dz_submit('no-file', blob=None),
                   dz_submit('no-note', sub_type='text', blob=None),
+                  # Decoded strictly, as /upload decodes a note (#577).
+                  dz_submit('note-not-base64', sub_type='text', blob=None,
+                            note_text=base64.b64encode(DZ_NOTE.encode()).decode() + '!!!'),
                   dz_submit()],
     },
     {
@@ -534,6 +574,7 @@ SCENARIOS = [
     {
         'name': 'dropzone-release-enforcement',
         'steps': [dz_release('missing', zone=MISSING_ID),
+                  dz_release('missing-bad-v', zone=MISSING_ID, v='abc'),
                   dz_create(), dz_release('no-submission'),
                   {**dz_release('no-csrf'), 'headers': JSON_XHR},
                   {**dz_release('no-body'), 'json': None,
@@ -571,6 +612,7 @@ SCENARIOS = [
     {
         'name': 'dropzone-report-enforcement',
         'steps': [dz_report('missing', zone=MISSING_ID),
+                  dz_report('missing-bad-body', zone=MISSING_ID, success='yes'),
                   dz_create(), dz_report('no-submission'), dz_submit(),
                   dz_report('bad-success', success='yes'),
                   dz_report('bad-receipt-hex', receipt='not-hex'),

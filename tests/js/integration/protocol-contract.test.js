@@ -11,6 +11,7 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
 import {
     EMITS, isJsonContentType, loadContract, makeProtocolFake, routeOf,
 } from '../support/protocol-fake.js';
+import { envelope } from '../support/envelope.js';
 
 /**
  * @typedef {import('../support/protocol-fake.js').RecordedRequest} RecordedRequest
@@ -318,7 +319,7 @@ describe('decryption result', () => {
         form.append('file_id', fileId);
         form.append('key_verifier', V);
         form.append('receipt_hash', Buffer.from(digest).toString('hex'));
-        form.append('file', new File(['ciphertext'], 'report.pdf'));
+        form.append('file', new File([envelope(new TextEncoder().encode('dummy ciphertext'))], 'report.pdf'));
         const upload = await fake.handle({ method: 'POST', url: '/upload', headers, body: form });
         expect(upload.status).toBe(200);
         return fileId;
@@ -377,7 +378,7 @@ describe('released key', () => {
         form.append('file_id', begin.file_id);
         form.append('key_verifier', '11'.repeat(32));
         form.append('receipt_hash', '33'.repeat(32));
-        form.append('file', new File(['ciphertext'], 'report.pdf'));
+        form.append('file', new File([envelope(new TextEncoder().encode('dummy ciphertext'))], 'report.pdf'));
         await fake.handle({ method: 'POST', url: '/upload', headers, body: form });
 
         const release = await fake.handle({
