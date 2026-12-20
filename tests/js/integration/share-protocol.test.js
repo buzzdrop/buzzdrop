@@ -2,7 +2,9 @@
 // pages can't show through their screens (docs/frontend-test-strategy.md §7,
 // JS integration).
 import { describe, expect, it, vi } from 'vitest';
-import { BASE64_CHUNK_BYTES, claimShare, createShare } from '../../../static/js/features/share-protocol/index.js';
+import { BASE64_CHUNK_BYTES, claimShare, createShare, DROP_FORM_BYTES, maxDropFileBytes, maxDropNoteBytes } from '../../../static/js/features/share-protocol/index.js';
+import { BASE64_GROUP_BYTES, BASE64_GROUP_CHARS } from '../../../static/js/lib/base64.js';
+import { MAX_NAME_BYTES } from '../../../static/js/lib/bkp.js';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
 import { makeProtocolFake } from '../support/protocol-fake.js';
 
@@ -42,6 +44,66 @@ const claimDeps = (fake, fileId) => ({
         report: `/report_decryption/${fileId}`,
     },
 });
+
+// A multipart boundary is at most 70 characters (RFC 2046); which one a
+// request gets is up to the browser.
+const LONGEST_BOUNDARY = 70;
+
+/**
+ * The size of `form` as a multipart body, under the longest boundary.
+ * @param {FormData} form
+ */
+async function longestBody(form) {
+    const response = new Response(form);
+    const boundary = /boundary=(.+)$/.exec(String(response.headers.get('Content-Type')))?.[1] ?? '';
+    // One character per byte: a file's ciphertext isn't text.
+    const body = new TextDecoder('latin1').decode(await response.arrayBuffer());
+    expect(boundary && body.includes(boundary)).toBeTruthy();
+    return body.replaceAll(boundary, '-'.repeat(LONGEST_BOUNDARY)).length;
+}
+
+/**
+ * The bytes the memo and the email take in `form`'s multipart body: their
+ * parts' contents, as the browser sends them. Throws when either part is
+ * missing, so a renamed field is named rather than counted as empty.
+ * @param {FormData} form
+ */
+async function optionBodyBytes(form) {
+    const body = new TextDecoder('latin1').decode(await new Response(form).arrayBuffer());
+    const content = (/** @type {string} */ name) => {
+        const part = new RegExp(String.raw`name="${name}"\r\n\r\n([\s\S]*?)\r\n--`).exec(body);
+        if (!part) throw new Error(`no ${name} part in the request`);
+        return part[1].length;
+    };
+    return content('private_note') + content('notification_email');
+}
+
+/**
+ * Every option at its widest: an expiry, notifications, and a memo and an
+ * email with letters of more than one byte. The memo's line breaks go out as
+ * CRLF, a byte more each.
+ */
+const WIDEST_OPTIONS = {
+    expiry: '2099-12-31T23:59:59.999Z',
+    privateNote: 'zażółć\ngęślą\njaźń 🐝',
+    notifyOnOpen: true,
+    notificationEmail: 'żółw@example.test',
+};
+
+/**
+ * Create a drop and give back the form it was uploaded with.
+ * @param {import('../../../static/js/features/share-protocol/index.js').Payload} payload
+ * @param {import('../../../static/js/features/share-protocol/index.js').ShareOptions} options
+ */
+async function uploadedForm(payload, options) {
+    const fake = makeProtocolFake({ csrfToken: CSRF_TOKEN });
+    await createShare(payload, PASSWORD, options, createDeps(fake));
+    const upload = fake.log.find((request) => new URL(request.url, 'http://localhost').pathname === '/upload');
+    return /** @type {FormData} */ (upload?.body);
+}
+
+/** @param {FormData} form */
+const sealedFile = (form) => /** @type {File} */ (form.get('file'));
 
 describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
     it('a successful open runs PBKDF2 once', async () => {
@@ -245,5 +307,101 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
         const result = await createShare({ kind: 'text', bytes: new Uint8Array([1]) }, PASSWORD, NO_OPTIONS, deps);
 
         expect(result).toEqual({ kind: 'refused', reason: 'csrf_failed' });
+    });
+
+    describe('the largest drop a request holds', () => {
+        // Base64 grows in steps of three bytes, so the caps cover each remainder.
+        it.each([4096, 4097, 4098, 4099])('the longest note for a %i-byte request fits in it, with every option, and one byte more does not', async (maxBytes) => {
+            const longest = maxDropNoteBytes(maxBytes, WIDEST_OPTIONS);
+            const note = (/** @type {number} */ length) => uploadedForm({ kind: 'text', bytes: new Uint8Array(length) }, WIDEST_OPTIONS);
+
+            const fits = await note(longest);
+            expect(await longestBody(fits)).toBeLessThanOrEqual(maxBytes);
+            // The room the memo and the email leave the note, as they are sent.
+            const room = maxBytes - DROP_FORM_BYTES - await optionBodyBytes(fits);
+            expect(String(fits.get('note_text')).length).toBeLessThanOrEqual(room);
+            expect(String((await note(longest + 1)).get('note_text')).length).toBeGreaterThan(room);
+            // The memo and the email take their own room, not DROP_FORM_BYTES'.
+            expect(maxDropNoteBytes(maxBytes, WIDEST_OPTIONS)).toBeLessThan(maxDropNoteBytes(maxBytes, NO_OPTIONS));
+        });
+
+        // Without a memo or an email, the sealed note or file fills all the
+        // room DROP_FORM_BYTES leaves, and one byte more is over it.
+        it.each([4096, 4097, 4098, 4099])('the longest note for a %i-byte request fills its room, and one byte more is over it', async (maxBytes) => {
+            const room = maxBytes - DROP_FORM_BYTES;
+            const noteChars = async (/** @type {number} */ length) => String(
+                (await uploadedForm({ kind: 'text', bytes: new Uint8Array(length) }, NO_OPTIONS)).get('note_text')).length;
+            const longest = maxDropNoteBytes(maxBytes, NO_OPTIONS);
+
+            expect(await noteChars(longest)).toBeLessThanOrEqual(room);
+            expect(room - await noteChars(longest)).toBeLessThan(BASE64_GROUP_CHARS);
+            expect(await noteChars(longest + 1)).toBeGreaterThan(room);
+        });
+
+        it('the longest file fills its room to the byte, and one byte more is over it', async () => {
+            const maxBytes = 8192;
+            const sent = async (/** @type {number} */ length) => {
+                const file = sealedFile(await uploadedForm({ kind: 'file', name: 'plan.txt', bytes: new Uint8Array(length) }, NO_OPTIONS));
+                return file.size + file.name.length;
+            };
+            const longest = maxDropFileBytes(maxBytes, 'plan.txt', NO_OPTIONS);
+
+            expect(await sent(longest)).toBe(maxBytes - DROP_FORM_BYTES);
+            expect(await sent(longest + 1)).toBe(maxBytes - DROP_FORM_BYTES + 1);
+        });
+
+        it('the shortest note that fills its base64 needs room for its envelope', async () => {
+            const length = BASE64_GROUP_BYTES - (shareCrypto.MIN_BLOB_LENGTH % BASE64_GROUP_BYTES);
+            const form = await uploadedForm({ kind: 'text', bytes: new Uint8Array(length) }, NO_OPTIONS);
+            const smallest = DROP_FORM_BYTES + String(form.get('note_text')).length;
+
+            expect(maxDropNoteBytes(smallest, NO_OPTIONS)).toBe(length);
+            expect(maxDropNoteBytes(smallest - 1, NO_OPTIONS)).toBe(Math.max(0, length - BASE64_GROUP_BYTES));
+            // Never negative, however small the cap.
+            expect(maxDropNoteBytes(0, NO_OPTIONS)).toBe(0);
+        });
+
+        // The name travels inside the ciphertext, in UTF-8 and cut at
+        // MAX_NAME_BYTES; its extension goes out as the part's file name too.
+        it.each([
+            ['a short name', 'plan.txt'],
+            ['a name of two-byte letters', 'żółć.żółć'],
+            ['a name with no dot, all extension', 'readme'],
+            ['the longest name sent whole', `${'n'.repeat(MAX_NAME_BYTES - '.txt'.length)}.txt`],
+            ['a name one byte too long to be sent whole', `${'n'.repeat(MAX_NAME_BYTES - '.txt'.length + 1)}.txt`],
+            ['a name cut in the middle of a two-byte letter', `${'ż'.repeat(Math.ceil(MAX_NAME_BYTES / 2))}.txt`],
+        ])('the longest file under %s fits in the request, with every option', async (_, name) => {
+            // Room for the longest name, the form, the options and the envelope, and some data.
+            const maxBytes = MAX_NAME_BYTES + 4096;
+            const longest = maxDropFileBytes(maxBytes, name, WIDEST_OPTIONS);
+            const file = (/** @type {number} */ length) => uploadedForm({ kind: 'file', name, bytes: new Uint8Array(length) }, WIDEST_OPTIONS);
+
+            expect(await longestBody(await file(longest))).toBeLessThanOrEqual(maxBytes);
+        });
+
+        it('an empty file needs room for its envelope, its name and its extension', async () => {
+            const form = await uploadedForm({ kind: 'file', name: 'plan.txt', bytes: new Uint8Array(0) }, NO_OPTIONS);
+            const smallest = DROP_FORM_BYTES + sealedFile(form).size + sealedFile(form).name.length;
+
+            expect(maxDropFileBytes(smallest, 'plan.txt', NO_OPTIONS)).toBe(0);
+            // Below zero, so that even an empty file is over it.
+            expect(maxDropFileBytes(smallest - 1, 'plan.txt', NO_OPTIONS)).toBe(-1);
+        });
+
+        // Counted to the byte: a longer memo or email leaves the longest
+        // file's request exactly as long as before.
+        it.each([
+            ['memo', { privateNote: 'a' }, { privateNote: 'żółw 🐝\nand a second line\r\nand a third\r' }],
+            ['email', { notificationEmail: 'a@b.test' }, { notificationEmail: 'żółw.and.a.longer.name@example.test' }],
+        ])('the %s takes its own room, to the byte', async (_, short, long) => {
+            const maxBytes = 8192;
+            const longestBodyWith = async (/** @type {Partial<typeof NO_OPTIONS>} */ options) => {
+                const all = { ...NO_OPTIONS, ...options };
+                return longestBody(await uploadedForm(
+                    { kind: 'file', name: 'plan.txt', bytes: new Uint8Array(maxDropFileBytes(maxBytes, 'plan.txt', all)) }, all));
+            };
+
+            expect(await longestBodyWith(long)).toBe(await longestBodyWith(short));
+        });
     });
 });

@@ -7,6 +7,7 @@ from flask_limiter.util import get_qualified_name
 
 from app import limiter
 from config import ProductionConfig
+from conftest import envelope
 
 
 def login_user(client, username, password):
@@ -113,7 +114,7 @@ def test_upload_rate_limit_returns_json(client, app, files_store, key_share, res
         return client.post(
             url_for('upload_file'),
             data={
-                'file': (io.BytesIO(b'x'), name),
+                'file': (io.BytesIO(envelope(b'x')), name),
                 'file_id': file_id,
                 'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -140,7 +141,7 @@ def test_public_file_rate_limit_is_shared_across_view_and_download(client, app, 
     upload = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b'downloadable content'), 'shared.txt'),
+            'file': (io.BytesIO(envelope(b'downloadable content')), 'shared.txt'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -166,10 +167,10 @@ def test_public_file_rate_limit_is_shared_across_view_and_download(client, app, 
 
 @pytest.mark.parametrize('setting, endpoint, arg, answer', [
     ('KEY_RELEASE_RATE_LIMIT', 'release_key', 'file_id', 400),
-    ('REPORT_DECRYPTION_RATE_LIMIT', 'report_decryption', 'file_id', 404),
+    ('REPORT_DECRYPTION_RATE_LIMIT', 'report_decryption', 'file_id', 400),
     ('DROPZONE_SUBMIT_RATE_LIMIT', 'submit_dropzone', 'dropzone_id', 400),
-    ('DROPZONE_RELEASE_RATE_LIMIT', 'release_dropzone', 'dropzone_id', 404),
-    ('REPORT_DECRYPTION_RATE_LIMIT', 'report_dropzone_decryption', 'dropzone_id', 404),
+    ('DROPZONE_RELEASE_RATE_LIMIT', 'release_dropzone', 'dropzone_id', 400),
+    ('REPORT_DECRYPTION_RATE_LIMIT', 'report_dropzone_decryption', 'dropzone_id', 400),
 ])
 def test_per_id_rate_limit_refuses_the_first_request_over_it(client, app, monkeypatch, setting, endpoint, arg, answer):
     """The limit's last request gets the route's own answer, the next a 429,
@@ -202,18 +203,19 @@ def test_report_decryption_rate_limit_is_per_file_id(client, app, restore_rate_l
     so it gets the same per-file_id rate limiting as /release."""
     app.config['REPORT_DECRYPTION_RATE_LIMIT'] = '1 per minute'
 
+    report = {'success': False, 'receipt': 'ab' * 32}
     url = url_for('report_decryption', file_id='missing-id')
-    first = client.post(url, json={'success': False})
+    first = client.post(url, json=report)
     assert first.status_code == 404
 
-    second = client.post(url, json={'success': False})
+    second = client.post(url, json=report)
     assert second.status_code == 429
     assert b'Too many requests. Please try again later.' in second.data
 
     # A different file_id gets its own bucket.
     other = client.post(
         url_for('report_decryption', file_id='other-id'),
-        json={'success': False})
+        json=report)
     assert other.status_code == 404
 
 

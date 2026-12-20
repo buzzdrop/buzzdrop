@@ -425,6 +425,23 @@ def multipart_request(data):
         builder.close()
 
 
+# AES-GCM's 96-bit IV, as lib/crypto.js writes it. The server never reads it.
+ENVELOPE_IV_LENGTH = 12
+
+
+def envelope(ciphertext=b'\x33' * 32):
+    """A BKV3 envelope as the clients write one: magic, salt, iv, then
+    ``ciphertext``. /upload stores nothing else (#577). The server reads
+    only the magic and the salt and never decrypts, so the IV and the
+    ciphertext are example bytes."""
+    from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH
+    salt = b'\x11' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC))
+    return _ENVELOPE_MAGIC + salt + b'\x22' * ENVELOPE_IV_LENGTH + ciphertext
+
+
+ENVELOPE = envelope()
+
+
 @pytest.fixture
 def key_release_upload(client, key_share):
     """
@@ -435,7 +452,7 @@ def key_release_upload(client, key_share):
     notes. ``verifier`` defaults to a fixed valid hex string — the real
     V is only meaningful to crypto tests, not to route tests.
     """
-    def _upload(data=None, filename='test.txt', content=b'content',
+    def _upload(data=None, filename='test.txt', content=ENVELOPE,
                 headers=None, verifier='cc' * 32, xhr=True):
         file_id, h_hex = key_share()
         receipt_hex, receipt_hash = receipt_pair()

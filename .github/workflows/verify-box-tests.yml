@@ -1,0 +1,32 @@
+name: Verify-box tests
+
+# The tests of the verify-by-hand box check (.github/scripts/), run only
+# when the check, its tests, its workflow or the template it reads
+# change. CI tooling stays out of the app's pytest suite, whose Docker
+# test image holds only the allowlisted app folders.
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - .github/scripts/**
+      - .github/workflows/verify-box.yml
+      - .github/workflows/verify-box-tests.yml
+      - .github/pull_request_template.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-box-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify-box-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          sparse-checkout: .github
+      - name: Test the verify-by-hand box check
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v

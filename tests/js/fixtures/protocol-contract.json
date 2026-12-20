@@ -188,6 +188,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -218,7 +219,8 @@
               "Cache-Control": "no-store"
             },
             "json": {
-              "error": "Key already released"
+              "code": "released",
+              "error": "Already released"
             }
           }
         }
@@ -646,6 +648,7 @@
             },
             "json": {
               "attempts_remaining": 2,
+              "code": "incorrect_password",
               "error": "Incorrect password"
             }
           }
@@ -677,6 +680,7 @@
             },
             "json": {
               "attempts_remaining": 1,
+              "code": "incorrect_password",
               "error": "Incorrect password"
             }
           }
@@ -814,6 +818,7 @@
             },
             "json": {
               "attempts_remaining": 1,
+              "code": "incorrect_password",
               "error": "Incorrect password"
             }
           }
@@ -844,6 +849,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "locked",
               "error": "Too many attempts"
             }
           }
@@ -874,6 +880,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "locked",
               "error": "Too many attempts"
             }
           }
@@ -980,6 +987,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "locked",
               "error": "Too many attempts"
             }
           }
@@ -1010,6 +1018,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -1148,6 +1157,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -1173,6 +1183,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -1215,7 +1226,37 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
+            }
+          }
+        },
+        {
+          "name": "missing-file-bad-v",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/release/",
+              "00000000-0000-4000-8000-00000000dead"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "v": "abc"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
             }
           }
         },
@@ -1269,6 +1310,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -1375,6 +1417,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "invalid_request",
               "error": "Invalid request"
             }
           }
@@ -1402,6 +1445,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "invalid_request",
               "error": "Invalid request"
             }
           }
@@ -1761,7 +1805,7 @@
               "X-CSRF-Token": "fixture-csrf-token"
             },
             "form": {
-              "note_text": "QUI=",
+              "note_text": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQ=",
               "type": "text",
               "file_id": {
                 "$ref": "begin.file_id"
@@ -1779,6 +1823,334 @@
               "file_id": "<uuid>",
               "share_link": "http://localhost/view/<uuid>",
               "type": "text"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "upload-not-an-envelope",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "begin",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "h": "<hex64>"
+            }
+          }
+        },
+        {
+          "name": "plain-file",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "plain text"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Not a BKV3 envelope"
+            }
+          }
+        },
+        {
+          "name": "salt-short-by-a-byte",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy cipherte"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Not a BKV3 envelope"
+            }
+          }
+        },
+        {
+          "name": "plain-note",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "note_text": "cGxhaW4gdGV4dA==",
+              "type": "text",
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Not a BKV3 envelope"
+            }
+          }
+        },
+        {
+          "name": "just-the-salt",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertex"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "share_link": "http://localhost/view/<uuid>",
+              "type": "file"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "upload-no-file",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "begin",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "h": "<hex64>"
+            }
+          }
+        },
+        {
+          "name": "no-file-part",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            },
+            "files": {}
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "No file part"
+            }
+          }
+        },
+        {
+          "name": "no-file-name",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            },
+            "files": {
+              "file": {
+                "filename": "",
+                "content": "BKV3 dummy ciphertext"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "No selected file"
+            }
+          }
+        },
+        {
+          "name": "upload",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "share_link": "http://localhost/view/<uuid>",
+              "type": "file"
             }
           }
         }
@@ -2687,6 +3059,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -2711,6 +3084,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -2760,6 +3134,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -2861,6 +3236,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -2917,6 +3293,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -2971,6 +3348,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -3134,6 +3512,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -3164,6 +3543,7 @@
               "Cache-Control": "no-store"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -3205,7 +3585,36 @@
               "Content-Type": "application/json"
             },
             "json": {
-              "error": "File not found"
+              "code": "not_found",
+              "error": "Not found"
+            }
+          }
+        },
+        {
+          "name": "missing-file-bad-body",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/report_decryption/",
+              "00000000-0000-4000-8000-00000000dead"
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": "yes",
+              "receipt": "3333333333333333333333333333333333333333333333333333333333333333"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
             }
           }
         },
@@ -3296,6 +3705,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "invalid_receipt",
               "error": "Invalid receipt"
             }
           }
@@ -3325,6 +3735,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "invalid_request",
               "error": "Invalid request"
             }
           }
@@ -3759,6 +4170,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -3894,6 +4306,7 @@
             },
             "json": {
               "attempts_remaining": 2,
+              "code": "incorrect_password",
               "error": "Incorrect password"
             }
           }
@@ -4394,6 +4807,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "forbidden",
               "error": "Forbidden"
             }
           }
@@ -4426,6 +4840,7 @@
             },
             "json": {
               "attempts_remaining": 2,
+              "code": "incorrect_password",
               "error": "Incorrect password"
             }
           }
@@ -4488,6 +4903,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "released",
               "error": "Already released"
             }
           }
@@ -4749,6 +5165,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -5907,6 +6324,40 @@
           }
         },
         {
+          "name": "note-not-base64",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/dropzone/",
+              {
+                "$ref": "create.dropzone_id"
+              },
+              "/submit"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest"
+            },
+            "form": {
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "wk": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "type": "text",
+              "note_text": "QktEMSBkdW1teSBub3RlIGNpcGhlcnRleHQ=!!!"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_submission",
+              "error": "Invalid submission"
+            }
+          }
+        },
+        {
           "name": "submit",
           "as": null,
           "request": {
@@ -6135,7 +6586,38 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
+            }
+          }
+        },
+        {
+          "name": "missing-bad-v",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/dropzones/",
+              "00000000-0000-4000-8000-00000000dead",
+              "/release"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "v": "abc"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
             }
           }
         },
@@ -6255,6 +6737,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "invalid_request",
               "error": "Invalid request"
             }
           }
@@ -6286,6 +6769,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "invalid_request",
               "error": "Invalid request"
             }
           }
@@ -6356,6 +6840,7 @@
             },
             "json": {
               "attempts_remaining": 2,
+              "code": "incorrect_password",
               "error": "Incorrect password"
             }
           }
@@ -6500,6 +6985,7 @@
             },
             "json": {
               "attempts_remaining": 1,
+              "code": "incorrect_password",
               "error": "Incorrect password"
             }
           }
@@ -6531,6 +7017,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "locked",
               "error": "Too many attempts"
             }
           }
@@ -6562,6 +7049,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "locked",
               "error": "Too many attempts"
             }
           }
@@ -6674,6 +7162,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "locked",
               "error": "Too many attempts"
             }
           }
@@ -6705,6 +7194,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "locked",
               "error": "Too many attempts"
             }
           }
@@ -6908,6 +7398,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "released",
               "error": "Already released"
             }
           }
@@ -6950,7 +7441,37 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
+            }
+          }
+        },
+        {
+          "name": "missing-bad-body",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/dropzones/",
+              "00000000-0000-4000-8000-00000000dead",
+              "/report"
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": "yes",
+              "receipt": "3333333333333333333333333333333333333333333333333333333333333333"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
             }
           }
         },
@@ -7009,6 +7530,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -7077,6 +7599,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "invalid_request",
               "error": "Invalid request"
             }
           }
@@ -7107,6 +7630,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "invalid_request",
               "error": "Invalid request"
             }
           }
@@ -7137,6 +7661,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "invalid_receipt",
               "error": "Invalid receipt"
             }
           }
@@ -7235,6 +7760,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -7266,6 +7792,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -7292,6 +7819,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -7318,6 +7846,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -7411,6 +7940,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -7522,6 +8052,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -7552,6 +8083,7 @@
               "Content-Type": "application/json"
             },
             "json": {
+              "code": "not_found",
               "error": "Not found"
             }
           }
@@ -7947,6 +8479,7 @@
             },
             "json": {
               "attempts_remaining": 2,
+              "code": "incorrect_password",
               "error": "Incorrect password"
             }
           }

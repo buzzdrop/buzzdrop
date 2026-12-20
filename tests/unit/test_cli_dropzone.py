@@ -302,8 +302,12 @@ def test_a_submission_whose_answer_never_comes_says_it_is_lost_if_the_server_got
 # The server sends a submission notification only to the account's own
 # email, so the CLI offers no option to choose another address.
 
+# Strong enough to pass the CLI's password check (#546).
+ZONE_PASSWORD = 'violet harbor ember quartz lantern'
+
+
 def _bodies_sent_by_create(monkeypatch, *argv):
-    """Run `buzz dropzone create -p pw <argv>`; return the JSON bodies it sent."""
+    """Run `buzz dropzone create -p ZONE_PASSWORD <argv>`; return the JSON bodies it sent."""
     sent = []
 
     def request(_method, _server, _token, _path, json_body=None, **_kwargs):
@@ -312,7 +316,7 @@ def _bodies_sent_by_create(monkeypatch, *argv):
 
     monkeypatch.setattr(buzz, 'read_token_file', lambda **_k: ('token', 'https://buzz.example'))
     monkeypatch.setattr(buzz, '_dropzone_request', request)
-    buzz.dropzone_main(['create', '-p', 'pw', *argv])
+    buzz.dropzone_main(['create', '-p', ZONE_PASSWORD, *argv])
     return sent
 
 

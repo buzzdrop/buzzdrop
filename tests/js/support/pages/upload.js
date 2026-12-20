@@ -75,6 +75,9 @@ const LIST_WORDS = {
     },
 };
 
+/** The size cap the fixtures' upload endpoints carry (MAX_CONTENT_LENGTH), as the JSON says it. */
+const FIXTURE_MAX_BYTES_JSON = '"maxBytes": 104857600';
+
 /** When the page is looked at: the day after the fixture's newest upload. */
 const NOW = '2025-01-07T12:00:00+01:00';
 
@@ -182,6 +185,7 @@ const DELETE_SITUATIONS = {
  *   derives for a new dropzone is something the server won't store
  * @property {'awaiting' | 'ready'} [dropzone] - the with-shares account's
  *   dropzone; ready: a submission has landed in it
+ * @property {number} [maxBytes] - the server's size cap, when it matters
  */
 
 /**
@@ -240,6 +244,7 @@ export function openUploadPage({
     session = 'current',
     dropzoneSecrets = 'ok',
     dropzone = 'awaiting',
+    maxBytes,
 } = {}) {
     const { fixture, user: owner } = ACCOUNTS[account];
     const server = backend ?? makeProtocolFake({
@@ -254,9 +259,11 @@ export function openUploadPage({
             const paged = sharesPerPage
                 ? replaceInFixture(html, 'id="shared-files-list" role="rowgroup" data-page-size="25"',
                     `id="shared-files-list" role="rowgroup" data-page-size="${sharesPerPage}"`) : html;
-            return dropzone === 'ready'
+            const withDropzone = dropzone === 'ready'
                 ? replaceInFixture(paged, '"link_consumed_at": null', `"link_consumed_at": "${DROPZONE.createdAt}"`)
                 : paged;
+            return maxBytes === undefined ? withDropzone
+                : replaceInFixture(withDropzone, FIXTURE_MAX_BYTES_JSON, `"maxBytes": ${maxBytes}`);
         },
     });
     const { window, screen, user } = page;
@@ -439,10 +446,17 @@ export function openUploadPage({
          * the success page, or says why not inline (the server refused the
          * drop or could not be reached, a missing file, note or password, or
          * a weak password). Pressing it clears the last send's failure.
-         * @param {{ server?: UploadServer }} [options]
+         * `whileReadingFile` is what the user does while the page reads the
+         * chosen file, after the press and before anything is sealed.
+         * @param {{ server?: UploadServer, whileReadingFile?: () => Promise<void> }} [options]
          */
-        async send({ server: situation = 'ok' } = {}) {
+        async send({ server: situation = 'ok', whileReadingFile } = {}) {
             UPLOAD_SITUATIONS[situation]?.(server);
+            const chosen = /** @type {HTMLInputElement} */ (fileField()).files?.[0];
+            if (whileReadingFile && chosen) {
+                const read = chosen.arrayBuffer.bind(chosen);
+                chosen.arrayBuffer = async () => { await whileReadingFile(); return read(); };
+            }
             const outcomes = navigations.length;
             await user.click(screen.getByRole('button', { name: words.send }));
             await waitUntil(() => expect(navigations.length > outcomes
@@ -452,7 +466,7 @@ export function openUploadPage({
          * Choose a file, enter the password and send it.
          * @param {string | UploadFile} file
          * @param {string} [password]
-         * @param {{ server?: UploadServer }} [options]
+         * @param {{ server?: UploadServer, whileReadingFile?: () => Promise<void> }} [options]
          */
         async sendFile(file, password = PASSWORDS.strong, options) {
             await driver.switchToFile();

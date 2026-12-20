@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
+import { isEnvelope } from './envelope.js';
 import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
 
 /**
@@ -160,6 +161,14 @@ const PROGRESS_STEPS = [0.5, 1];
 function isStrictBase64(text) {
     return text.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(text);
 }
+
+// The fixed bodies several share routes refuse with (app.py, #577).
+const FORBIDDEN = { error: 'Forbidden', code: 'forbidden' };
+const NOT_FOUND = { error: 'Not found', code: 'not_found' };
+const INVALID_REQUEST = { error: 'Invalid request', code: 'invalid_request' };
+const INVALID_RECEIPT = { error: 'Invalid receipt', code: 'invalid_receipt' };
+const RELEASED = { error: 'Already released', code: 'released' };
+const LOCKED = { error: 'Too many attempts', code: 'locked' };
 
 /**
  * Every response the fake can answer with, as `[route, status, source]`:
@@ -593,6 +602,33 @@ export function makeProtocolFake(opts = {}) {
         }
     }
 
+    // app.py's _release_proof and _decryption_report: every release and
+    // report route reads its body before it looks the id up (#577).
+
+    /**
+     * @param {Record<string, string>} headers
+     * @param {FakeRequest['body']} body
+     * @returns {string | null}
+     */
+    function releaseProof(headers, body) {
+        const v = canonicalHex(jsonObject(headers, body)?.v);
+        return isKeyMaterial(v) ? v : null;
+    }
+
+    /**
+     * @param {Record<string, string>} headers
+     * @param {FakeRequest['body']} body
+     * @returns {{ success: boolean, receipt: string } | null}
+     */
+    function decryptionReport(headers, body) {
+        const report = jsonObject(headers, body);
+        const receipt = canonicalHex(report?.receipt);
+        if (typeof report?.success !== 'boolean' || !isKeyMaterial(receipt)) {
+            return null;
+        }
+        return { success: report.success, receipt };
+    }
+
     /** @param {Record<string, string>} headers */
     function uploadBegin(headers) {
         const owner = requireUser('/upload/begin');
@@ -658,12 +694,18 @@ export function makeProtocolFake(opts = {}) {
         } else {
             const file = body.get('file');
             if (!(file instanceof Blob)) {
-                throw new Error('protocol fake: /upload without a file or a note');
+                return json(400, { error: 'No file part', code: 'invalid_upload' });
+            }
+            if (file instanceof File && file.name === '') {
+                return json(400, { error: 'No selected file', code: 'invalid_upload' });
             }
             blob = new Uint8Array(await file.arrayBuffer());
             // app.py stores the neutral label, whatever the multipart
             // filename claims — the real name is inside the blob (#246).
             name = 'File';
+        }
+        if (!isEnvelope(blob)) {
+            return json(400, { error: 'Not a BKV3 envelope', code: 'invalid_upload' });
         }
 
         key.v = keyVerifier;
@@ -722,10 +764,10 @@ export function makeProtocolFake(opts = {}) {
             ? await sha256Hex(ticket) : null;
         if (!file || !key || key.ticketHash === null
                 || presented !== key.ticketHash) {
-            return json(403, { error: 'Forbidden' });
+            return json(403, FORBIDDEN);
         }
         if (file.downloaded) {
-            return json(410, { error: 'This file has already been downloaded' });
+            return json(410, { error: 'This file has already been downloaded', code: 'downloaded' });
         }
         if (isExpired(file)) {
             expire(fileId, file);
@@ -763,7 +805,7 @@ export function makeProtocolFake(opts = {}) {
         if (file && file.decryptionSuccess === null) {
             file.decryptionSuccess = false;
         }
-        return json(429, { error: 'Too many attempts' });
+        return json(429, LOCKED);
     }
 
     /**
@@ -775,25 +817,21 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function release(fileId, headers, body) {
-        const data = jsonObject(headers, body);
-        if (!data) {
-            return json(400, { error: 'Invalid request' });
-        }
-        const v = canonicalHex(data.v);
-        if (!isKeyMaterial(v)) {
-            return json(400, { error: 'Invalid request' });
+        const v = releaseProof(headers, body);
+        if (v === null) {
+            return json(400, INVALID_REQUEST);
         }
 
         const file = state.files.get(fileId);
         const key = state.keys.get(fileId);
         if (!file) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         if (key && key.releasedAt !== null) {
-            return json(410, { error: 'Key already released' });
+            return json(410, RELEASED);
         }
         if (!key || key.v === null) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         if (key.attempts >= maxAttempts) {
             return lockOut(fileId);
@@ -816,6 +854,7 @@ export function makeProtocolFake(opts = {}) {
         }
         return json(403, {
             error: 'Incorrect password',
+            code: 'incorrect_password',
             attempts_remaining: maxAttempts - key.attempts,
         });
     }
@@ -826,25 +865,22 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function reportDecryption(fileId, headers, body) {
+        const report = decryptionReport(headers, body);
+        if (report === null) {
+            return json(400, INVALID_REQUEST);
+        }
+        const { success, receipt } = report;
         const file = state.files.get(fileId);
         if (!file) {
-            return json(404, { error: 'File not found' });
-        }
-        const report = jsonObject(headers, body);
-        if (!report) {
-            return json(400, { error: 'Invalid request' });
-        }
-        const receipt = canonicalHex(report.receipt);
-        if (!('success' in report) || typeof report.success !== 'boolean' || !isKeyMaterial(receipt)) {
-            return json(400, { error: 'Invalid request' });
+            return json(404, NOT_FOUND);
         }
         const receiptBytes = Uint8Array.from(receipt.match(/../g) ?? [], (byte) => parseInt(byte, 16));
         const digest = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', receiptBytes)));
         if (digest !== file.receiptHash) {
-            return json(403, { error: 'Invalid receipt' });
+            return json(403, INVALID_RECEIPT);
         }
         if (file.decryptionSuccess === null) {
-            file.decryptionSuccess = report.success;
+            file.decryptionSuccess = success;
         }
         return json(200, { status: 'recorded' });
     }
@@ -1031,7 +1067,7 @@ export function makeProtocolFake(opts = {}) {
         const owner = requireUser('/api/dropzones/<id>');
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         expireDropzone(zone);
         const sub = state.submissions.get(dropzoneId);
@@ -1081,12 +1117,9 @@ export function makeProtocolFake(opts = {}) {
         let blob;
         if (subType === 'text') {
             const noteText = field('note_text');
-            if (!noteText) return invalid();
-            try {
-                blob = Uint8Array.from(atob(noteText), (c) => c.charCodeAt(0));
-            } catch {
-                return invalid();
-            }
+            // Strictly, as app.py decodes it (#577).
+            if (!noteText || !isStrictBase64(noteText)) return invalid();
+            blob = Uint8Array.from(atob(noteText), (c) => c.charCodeAt(0));
         } else {
             const file = body instanceof FormData ? body.get('file') : null;
             if (!(file instanceof Blob)) {
@@ -1138,23 +1171,19 @@ export function makeProtocolFake(opts = {}) {
         if (!hasCsrf(headers)) {
             return json(403, { error: 'CSRF validation failed', code: 'csrf_failed' });
         }
+        const v = releaseProof(headers, body);
+        if (v === null) {
+            return json(400, INVALID_REQUEST);
+        }
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
-            return json(404, { error: 'Not found' });
-        }
-        const data = jsonObject(headers, body);
-        if (!data) {
-            return json(400, { error: 'Invalid request' });
-        }
-        const v = canonicalHex(data.v);
-        if (!isKeyMaterial(v)) {
-            return json(400, { error: 'Invalid request' });
+            return json(404, NOT_FOUND);
         }
 
         // attempt_dropzone_release, in the store's check order.
         const sub = state.submissions.get(dropzoneId);
         if (zone.releasedAt !== null) {
-            return json(410, { error: 'Already released' });
+            return json(410, RELEASED);
         }
         if (dropzoneExpired(zone) && !sub) {
             wipeDropzoneSecrets(zone, true);
@@ -1162,7 +1191,7 @@ export function makeProtocolFake(opts = {}) {
         }
         if (zone.attempts >= dropzoneMaxAttempts) {
             if (dropzoneBurnOnLockout) wipeDropzoneSecrets(zone);
-            return json(429, { error: 'Too many attempts' });
+            return json(429, LOCKED);
         }
         if (zone.linkConsumedAt === null || !sub) {
             return json(409, { error: 'No submission yet', code: 'no_submission' });
@@ -1179,10 +1208,11 @@ export function makeProtocolFake(opts = {}) {
         zone.attempts += 1;
         if (zone.attempts >= dropzoneMaxAttempts) {
             if (dropzoneBurnOnLockout) wipeDropzoneSecrets(zone);
-            return json(429, { error: 'Too many attempts' });
+            return json(429, LOCKED);
         }
         return json(403, {
             error: 'Incorrect password',
+            code: 'incorrect_password',
             attempts_remaining: dropzoneMaxAttempts - zone.attempts,
         });
     }
@@ -1198,7 +1228,7 @@ export function makeProtocolFake(opts = {}) {
         const owner = requireUser('/dropzones/<id>/submission');
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         // collect_dropzone_submission, in the store's check order.
         const sub = state.submissions.get(dropzoneId);
@@ -1211,10 +1241,10 @@ export function makeProtocolFake(opts = {}) {
             return json(410, { error: 'Dropzone has expired', code: 'expired' });
         }
         if (zone.releasedAt === null) {
-            return json(403, { error: 'Forbidden' });
+            return json(403, FORBIDDEN);
         }
         if (!sub) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         const ticket = headers['x-collect-ticket'];
         const validTicket = typeof ticket === 'string' && /^[0-9a-f]{64}$/.test(ticket);
@@ -1244,24 +1274,21 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function dropzoneReport(dropzoneId, headers, body) {
+        const report = decryptionReport(headers, body);
+        if (report === null) {
+            return json(400, INVALID_REQUEST);
+        }
+        const { success, receipt } = report;
         const sub = state.submissions.get(dropzoneId);
         if (!sub) {
-            return json(404, { error: 'Not found' });
-        }
-        const report = jsonObject(headers, body);
-        if (!report) {
-            return json(400, { error: 'Invalid request' });
-        }
-        const receipt = canonicalHex(report.receipt);
-        if (!('success' in report) || typeof report.success !== 'boolean' || !isKeyMaterial(receipt)) {
-            return json(400, { error: 'Invalid request' });
+            return json(404, NOT_FOUND);
         }
         if (sub.receiptHash === null
-                || await sha256Hex(/** @type {string} */ (receipt)) !== sub.receiptHash) {
-            return json(403, { error: 'Invalid receipt' });
+                || await sha256Hex(receipt) !== sub.receiptHash) {
+            return json(403, INVALID_RECEIPT);
         }
         if (sub.decryptionSuccess === null) {
-            sub.decryptionSuccess = report.success;
+            sub.decryptionSuccess = success;
         }
         return json(200, { status: 'recorded' });
     }
@@ -1278,7 +1305,7 @@ export function makeProtocolFake(opts = {}) {
         }
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         state.dropzones.delete(dropzoneId);
         state.submissions.delete(dropzoneId);

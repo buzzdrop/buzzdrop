@@ -218,14 +218,6 @@ msgid "API token revoked"
 msgstr ""
 
 #: app.py
-msgid "No file part"
-msgstr ""
-
-#: app.py
-msgid "No selected file"
-msgstr ""
-
-#: app.py
 msgid "There's no such drop"
 msgstr ""
 
@@ -521,8 +513,12 @@ msgstr ""
 msgid "Network error while sending the drop. Please try again."
 msgstr ""
 
-#: templates/_composer_strings.html
-msgid "The drop is too large to send."
+#: templates/_composer_strings.html templates/_respond_strings.html
+msgid "That file is too large for this server."
+msgstr ""
+
+#: templates/_composer_strings.html templates/_respond_strings.html
+msgid "That note is too large for this server."
 msgstr ""
 
 #: templates/_composer_strings.html templates/_users_strings.html
@@ -733,14 +729,6 @@ msgstr ""
 
 #: templates/_respond_strings.html
 msgid "Write the note to submit."
-msgstr ""
-
-#: templates/_respond_strings.html
-msgid "That file is too large for this server."
-msgstr ""
-
-#: templates/_respond_strings.html
-msgid "That note is too large for this server."
 msgstr ""
 
 #: templates/_respond_strings.html
