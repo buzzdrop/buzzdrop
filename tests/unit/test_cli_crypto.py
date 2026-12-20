@@ -519,11 +519,14 @@ def test_generate_passphrase_is_random():
 # Each verifier derived by cli/buzz under V3_FIXTURE's salt. The browser
 # checks the same vectors from its side (PASSWORD_VECTORS in
 # tests/js/crypto.test.js, from #557): the two derive alike from any password.
+# Both normalize to NFC first (#574), so an accent written apart (NFD)
+# derives what the precomposed letter derives.
 PASSWORD_VECTORS = [
     ('zażółć 🔑', '3957f5ccd31a06da53da29ef492ff507c65616fb4f7fb2057fa33dcdb199934d'),
-    ('z\u0307', '3d907c85cffa480cb6f635794baa00fdd77fe8e71b562ca9c2a5f9eabd37f073'),
+    ('\u017c', '98143e93f19d4cd022b74cf3cd157d6929a93e24dcc5d25e36471526cd31769e'),
+    ('z\u0307', '98143e93f19d4cd022b74cf3cd157d6929a93e24dcc5d25e36471526cd31769e'),
     ('', '106d00799b601d44911b42ba01de8d9459e4e5ee826e8b97e20043c02e4cc4c8'),
-    ('e\u0301', '21ad6127fd41869d4efde4a7928f676cc95354fbb00e78fe123fc0aead9c5990'),
+    ('e\u0301', 'c1460c2d11f69323612c9603757ac50a204f27f52ceefd7588c9a978953c6161'),
     ('\u00e9', 'c1460c2d11f69323612c9603757ac50a204f27f52ceefd7588c9a978953c6161'),
 ]
 
@@ -533,3 +536,13 @@ PASSWORD_VECTORS = [
 def test_a_password_derives_the_verifier_the_browser_derives(password, verifier):
     _kp, v = import_buzz().derive_key_release_keys(password, V3_FIXTURE[4:20])
     assert v.hex() == verifier
+
+
+@requires_cryptography
+def test_a_password_is_normalized_to_nfc_before_pbkdf2():
+    """An accent written apart (NFD) is the same password (#574), for drops
+    and dropzones alike: both derive through _derive_master."""
+    buzz, salt = import_buzz(), bytes(16)
+    assert buzz._derive_master('e\u0301', salt) == buzz._derive_master('\u00e9', salt)
+    # NFC, not NFKC: a compatibility form stays another password
+    assert buzz._derive_master('\ufb01', salt) != buzz._derive_master('fi', salt)
