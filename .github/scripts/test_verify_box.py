@@ -1,7 +1,7 @@
 """Tests of verify_box.py, the CI job `verify-box`'s check of a PR body.
 
-CI tooling, not app code: it lives beside the script and runs in the
-verify-box workflow, not in the app's pytest suite, whose Docker test
+CI tooling, not app code: it lives beside the script and runs in
+verify-box-tests.yml, not in the app's pytest suite, whose Docker test
 image holds only the allowlisted app folders (.dockerignore). Stdlib
 only, so the runner needs nothing installed:
 

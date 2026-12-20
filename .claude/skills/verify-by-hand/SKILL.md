@@ -8,6 +8,8 @@ argument-hint: "[PR number | branch | worktree path]  (default: the change in th
 
 A PR that changes what a user sees has a `## How to verify` section: numbered steps a reviewer follows by hand (`CLAUDE.md` §Pull requests). This skill is that reviewer. It runs the product as a person would meet it: the App in a browser, the `buzz` CLI in a terminal, the API with curl, all built from the code under review. It never runs `pytest`, `pnpm test` or Playwright suites in place of a step: those are CI's job, and a step is checked only by doing it.
 
+**Requires** on the machine: the checkout's `.venv` (`CLAUDE.md` §Commands), `git`, `curl` and `gh`; `expect` for `buzz-login.exp`; `sqlite3` and `lsof` for the checks below; Docker only for steps that say `docker-compose up`. macOS ships all but `gh` and Docker; on Debian or Ubuntu, `apt install expect sqlite3 lsof`.
+
 Helpers in this folder (`$V` below is its absolute path):
 
 | Script | Does |

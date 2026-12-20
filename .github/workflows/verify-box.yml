@@ -18,19 +18,8 @@ concurrency:
   group: verify-box-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# The check's own tests run in verify-box-tests.yml, only when it changes.
 jobs:
-  # The check's own tests: CI tooling stays out of the app's pytest suite,
-  # whose Docker test image holds only the allowlisted app folders.
-  verify-box-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
-        with:
-          sparse-checkout: .github
-      - name: Test the verify-by-hand box check
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
-
   verify-box:
     if: ${{ !github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'dependencies') }}
     runs-on: ubuntu-latest

@@ -16,16 +16,22 @@ shift
 venv="$(cat "$state/venv-path")"
 mkdir -p "$state/home"
 
-# The CLI's own dependencies changed in this copy: install them next to it.
-if ! cmp -s "$state/app/requirements-cli.txt" "$(dirname "$venv")/requirements-cli.txt" \
-   && ! cmp -s "$state/app/requirements-cli.txt" "$state/cli-venv.requirements-cli.txt" 2>/dev/null; then
-    echo "requirements-cli.txt differs: installing into $state/cli-venv" >&2
-    "$venv/bin/python" -m venv --clear "$state/cli-venv"
-    "$state/cli-venv/bin/pip" install -q -r "$state/app/requirements-cli.txt" >&2
-    cp "$state/app/requirements-cli.txt" "$state/cli-venv.requirements-cli.txt"
-fi
+# The CLI's own dependencies: the app's venv while the copy's
+# requirements-cli.txt matches that venv's checkout. When it differs, a
+# venv next to the copy, built once per set of requirements (the marker
+# file) and chosen on every run only while they still differ, so a copy
+# whose requirements went back to the checkout's uses the app's venv again
+# (the same rule serve-app.sh applies to requirements.txt).
 python="$venv/bin/python"
-[[ -f "$state/cli-venv.requirements-cli.txt" ]] && python="$state/cli-venv/bin/python"
+if ! cmp -s "$state/app/requirements-cli.txt" "$(dirname "$venv")/requirements-cli.txt"; then
+    if ! cmp -s "$state/app/requirements-cli.txt" "$state/cli-venv.requirements-cli.txt" 2>/dev/null; then
+        echo "requirements-cli.txt differs: installing into $state/cli-venv" >&2
+        "$venv/bin/python" -m venv --clear "$state/cli-venv"
+        "$state/cli-venv/bin/pip" install -q -r "$state/app/requirements-cli.txt" >&2
+        cp "$state/app/requirements-cli.txt" "$state/cli-venv.requirements-cli.txt"
+    fi
+    python="$state/cli-venv/bin/python"
+fi
 
 export HOME="$state/home"
 exec "$python" "$state/app/cli/buzz" "$@"

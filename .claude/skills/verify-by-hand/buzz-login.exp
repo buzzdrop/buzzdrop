@@ -17,6 +17,8 @@ set pass [expr {[llength $argv] > 3 ? [lindex $argv 3] : "demo-login-password"}]
 set label [expr {[llength $argv] > 4 ? [lindex $argv 4] : ""}]
 if {$state eq "" || $url eq ""} { puts "usage: buzz-login.exp <state-dir> <url> \[user\] \[password\] \[label\]"; exit 2 }
 
+# Tcl's `file delete` does nothing, without an error, when the path is
+# missing, so a fresh state dir (no home/ yet) is fine here.
 file delete "$state/home/.buzz_token"
 log_user 1
 spawn "$dir/buzz.sh" $state --server $url "$state/no-such-file-setup-only"
