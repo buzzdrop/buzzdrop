@@ -10,7 +10,7 @@ import io # For creating dummy file content for uploads
 from datetime import datetime, timedelta
 from timestamps import parse_timestamp
 from auth import get_users
-from conftest import TICK, multipart_request
+from conftest import TICK, envelope, multipart_request
 import i18n
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -31,7 +31,7 @@ def upload_file_for_user(client, app, files_store, filename, content, username_f
     files_store.create_key_share(
         file_id, secrets.token_hex(32), created_by=username_for_db_record)
     file_data = {
-        'file': (io.BytesIO(content.encode()), filename),
+        'file': (io.BytesIO(envelope(content.encode())), filename),
         'file_id': file_id,
         'key_verifier': 'cc' * 32,
         'receipt_hash': hashlib.sha256(receipt).hexdigest(),
@@ -47,14 +47,14 @@ def upload_file_for_user(client, app, files_store, filename, content, username_f
     return (file_info['id'], receipt.hex()) if file_info else (None, None)
 
 def test_upload_file_requires_login(client):
-    response = client.post(url_for('upload_file'), data={'file': (io.BytesIO(b"test content"), "test.txt")})
+    response = client.post(url_for('upload_file'), data={'file': (io.BytesIO(envelope(b"test content")), "test.txt")})
     assert response.status_code == 401
     assert response.get_json()['code'] == 'login_required'
 
 def test_upload_file_success(client, app, files_store, key_release_upload):
     login_user(client, 'testuser', 'password')
 
-    file_content = b"This is a test file."
+    file_content = envelope(b"This is a test file.")
     file_name = "upload_test.txt"
     data = {'file': (io.BytesIO(file_content), file_name)}
 
@@ -86,7 +86,7 @@ def test_upload_file_stores_private_note(client, files_store, key_release_upload
 
     file_id, _h, receipt, response = key_release_upload(
         data={
-            'file': (io.BytesIO(b"test content"), "private_note.txt"),
+            'file': (io.BytesIO(envelope(b"test content")), "private_note.txt"),
             'private_note': 'Internal handoff note'
         },
         xhr=False,
@@ -108,7 +108,7 @@ def test_upload_file_no_file_part(client, key_share):
               'receipt_hash': 'aa' * 32, 'csrf_token': 'test-csrf-token'},
         follow_redirects=True,
     )
-    assert b'No file part' in response.data
+    assert b'The server would not accept the drop' in response.data
     assert url_for('new_drop') in response.request.path # Lands on the new-drop view
 
 def test_upload_file_no_selected_file(client, key_share):
@@ -125,7 +125,7 @@ def test_upload_file_no_selected_file(client, key_share):
         },
         follow_redirects=True,
     ) # Empty filename
-    assert b'No selected file' in response.data
+    assert b'The server would not accept the drop' in response.data
     assert url_for('new_drop') in response.request.path
 
 def test_upload_file_disallowed_extension(client, app, key_share):
@@ -145,7 +145,7 @@ def test_upload_file_disallowed_extension(client, app, key_share):
 def test_upload_file_too_large(client, app, monkeypatch):
     """One byte over the limit, measured on the whole request body."""
     login_user(client, 'testuser', 'password')
-    body = multipart_request({'file': (io.BytesIO(b'content'), 'large_file.txt'),
+    body = multipart_request({'file': (io.BytesIO(envelope(b'content')), 'large_file.txt'),
                               'csrf_token': 'test-csrf-token'})
     monkeypatch.setitem(app.config, 'MAX_CONTENT_LENGTH', len(body['data']) - 1)
 
@@ -156,7 +156,7 @@ def test_upload_file_too_large(client, app, monkeypatch):
 def test_download_file_success(client, app, files_store, key_release_upload, claim_ticket):
     login_user(client, 'testuser', 'password')
 
-    file_content = b"Downloadable content."
+    file_content = envelope(b"Downloadable content.")
     file_name = "download_me.txt"
     file_id, _h, _rcpt, _resp = key_release_upload(
         data={'file': (io.BytesIO(file_content), file_name)})
@@ -190,13 +190,13 @@ def test_download_file_not_found(client):
     # whether the drop ever existed (#240), no redirect, no flash.
     response = client.get(url_for('download_file', file_id='nonexistentid'))
     assert response.status_code == 403
-    assert response.get_json() == {'error': 'Forbidden'}
+    assert response.get_json() == {'error': 'Forbidden', 'code': 'forbidden'}
     assert 'Location' not in response.headers
 
 def test_download_file_already_downloaded(client, app, files_store, key_release_upload, claim_ticket):
     login_user(client, 'testuser', 'password')
 
-    file_content = b"Already downloaded."
+    file_content = envelope(b"Already downloaded.")
     file_name = "download_once.txt"
     file_id, _h, _rcpt, _resp = key_release_upload(
         data={'file': (io.BytesIO(file_content), file_name)})
@@ -213,11 +213,11 @@ def test_download_file_already_downloaded(client, app, files_store, key_release_
     again = client.get(url_for('download_file', file_id=file_id),
                        headers=ticket_headers(ticket))
     assert again.status_code == 403
-    assert again.get_json() == {'error': 'Forbidden'}
+    assert again.get_json() == {'error': 'Forbidden', 'code': 'forbidden'}
 
 @pytest.mark.parametrize('status, http, body', [
-    ('forbidden', 403, {'error': 'Forbidden'}),
-    ('already_downloaded', 410, {'error': 'This file has already been downloaded'}),
+    ('forbidden', 403, {'error': 'Forbidden', 'code': 'forbidden'}),
+    ('already_downloaded', 410, {'error': 'This file has already been downloaded', 'code': 'downloaded'}),
     ('expired', 410, {'error': 'File has expired', 'code': 'expired'}),
 ])
 def test_download_maps_the_claim_status_to_plain_json(
@@ -248,7 +248,7 @@ def test_download_with_another_ticket_is_the_same_403(
                           headers={'X-Download-Ticket': 'ab' * 32})
 
     assert response.status_code == 403
-    assert response.get_json() == {'error': 'Forbidden'}
+    assert response.get_json() == {'error': 'Forbidden', 'code': 'forbidden'}
 
 
 def test_download_when_the_download_window_has_passed(
@@ -270,7 +270,7 @@ def test_view_file_success(client, app, files_store, key_release_upload):
 
     file_name = "view_me.txt"
     file_id, _h, _rcpt, _resp = key_release_upload(
-        data={'file': (io.BytesIO(b"view content"), file_name)})
+        data={'file': (io.BytesIO(envelope(b"view content")), file_name)})
 
     response = client.get(url_for('view_file', file_id=file_id))
     assert response.status_code == 200
@@ -284,7 +284,7 @@ def test_public_views_do_not_show_private_note(client, files_store, csrf_form_da
 
     file_id, _h, receipt, response = key_release_upload(
         data={
-            'file': (io.BytesIO(b"view content"), "private_view.txt"),
+            'file': (io.BytesIO(envelope(b"view content")), "private_view.txt"),
             'private_note': 'Only uploader should see this'
         },
     )
@@ -397,7 +397,7 @@ def test_view_file_expired(client, app, files_store, key_release_upload, clock):
     login_user(client, 'testuser', 'password')
 
     file_data = {
-        'file': (io.BytesIO(b'expired'), 'exp.txt'),
+        'file': (io.BytesIO(envelope(b'expired')), 'exp.txt'),
         'expiry': clock.iso(TICK),
     }
     file_id, _h, _rcpt, _resp = key_release_upload(data=file_data)
@@ -419,7 +419,7 @@ def test_view_file_hides_filename_from_recipient(client, app, files_store, key_r
     login_user(client, 'testuser', 'password')
 
     file_id, _h, _rcpt, response = key_release_upload(
-        data={'file': (io.BytesIO(b'content'), 'medical-records.txt')})
+        data={'file': (io.BytesIO(envelope(b'content')), 'medical-records.txt')})
     assert response.status_code == 200
 
     view = client.get(url_for('view_file', file_id=file_id))
@@ -467,7 +467,7 @@ def test_upload_file_uses_verified_account_notification_email(client, app, files
 
     file_id, _h, receipt, response = key_release_upload(
         data={
-            'file': (io.BytesIO(b"test content"), "notify_me.txt"),
+            'file': (io.BytesIO(envelope(b"test content")), "notify_me.txt"),
             'notify_on_open': 'true',
         },
     )
@@ -493,7 +493,7 @@ def test_report_decryption_sends_notification_once(client, app, files_store, mon
 
     file_id, _h, receipt, response = key_release_upload(
         data={
-            'file': (io.BytesIO(b"content"), "notify_once.txt"),
+            'file': (io.BytesIO(envelope(b"content")), "notify_once.txt"),
             'notify_on_open': 'true',
         },
     )
@@ -576,7 +576,8 @@ def test_report_decryption_requires_json_body(client, app, files_store, request_
 
 
 def test_report_decryption_file_not_found(client):
-    res = client.post(url_for('report_decryption', file_id='missing'), json={'success': False})
+    res = client.post(url_for('report_decryption', file_id='missing'),
+                      json={'success': False, 'receipt': 'ab' * 32})
     assert res.status_code == 404
 
 

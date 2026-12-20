@@ -83,7 +83,7 @@ import { hkdf, pbkdf2Master } from './kdf.js';
 const encoder = new TextEncoder();
 
 // Outer envelope magic ('BKV3') — the only supported version.
-const ENVELOPE_MAGIC = encoder.encode('BKV3');
+export const ENVELOPE_MAGIC = encoder.encode('BKV3');
 // HKDF domain separation labels (docs/true-one-time.md §6.2).
 const HKDF_INFO_ENC = encoder.encode('enc');
 const HKDF_INFO_VER = encoder.encode('ver');

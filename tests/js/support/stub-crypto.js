@@ -5,6 +5,7 @@
 // hash of the password, so a wrong password is wrong to the server too, and
 // the receipt in a share hashes to the receipt_hash it was uploaded with.
 import { bytesToHex } from '../../../static/js/lib/hex.js';
+import { ENVELOPE_HEADER_LENGTH, envelope, isEnvelope } from './envelope.js';
 
 /** @typedef {import('../../../static/js/lib/crypto.js').Bytes} Bytes */
 
@@ -143,8 +144,9 @@ export function makeStubCrypto({ unsupportedFormat = false, corrupted = false } 
                         // A salt-only share gets its payload from the blob
                         // finish() receives; a downloaded one carries it.
                         const raw = blob ?? data ?? new Uint8Array(2);
-                        const bytes = new TextDecoder().decode(raw.slice(0, MAGIC.length)) === 'STUB'
-                            ? raw.slice(MAGIC.length) : raw;
+                        const body = isEnvelope(raw) ? raw.slice(ENVELOPE_HEADER_LENGTH) : raw;
+                        const bytes = new TextDecoder().decode(body.slice(0, MAGIC.length)) === 'STUB'
+                            ? body.slice(MAGIC.length) : body;
                         const { data: opened, name } = unpack(bytes);
                         return { data: opened, receipt: RECEIPT, name };
                     },
@@ -154,15 +156,19 @@ export function makeStubCrypto({ unsupportedFormat = false, corrupted = false } 
     }
     return {
         async seal(data, password, h, name = '') {
-            return { blob: pack(data, name), verifier: await sha256(password), receipt: RECEIPT };
+            // A BKV3 envelope, as the server requires of every upload (#577).
+            return { blob: envelope(pack(data, name)), verifier: await sha256(password), receipt: RECEIPT };
         },
         async receiptHash(receipt) {
             return bytesToHex(await sha256(receipt));
         },
         open(blob) {
-            const magic = new TextDecoder().decode(blob.slice(0, MAGIC.length));
-            if (unsupportedFormat || magic !== 'STUB') throw new Error('Unsupported share format');
-            return stubShare(blob.slice(MAGIC.length));
+            const body = blob.slice(ENVELOPE_HEADER_LENGTH);
+            const magic = new TextDecoder().decode(body.slice(0, MAGIC.length));
+            if (unsupportedFormat || !isEnvelope(blob) || magic !== 'STUB') {
+                throw new Error('Unsupported share format');
+            }
+            return stubShare(body.slice(MAGIC.length));
         },
         // The salt-only share the view page builds: the ciphertext arrives
         // at finish() time, after the release won.

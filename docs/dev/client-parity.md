@@ -89,10 +89,10 @@ When a change touches a rule below, update its row in the same PR.
 
 | What | Where | Verdict |
 |---|---|---|
-| Note text that isn't valid base64 | `/upload` refuses it since #549 (`b64decode(validate=True)`). `/dropzone/<id>/submit` still decodes laxly: `…!!!` is accepted and stored (_tried_) | **Bug** #577: decode strictly in both |
-| Envelope magic | `/dropzone/<id>/submit` refuses a blob that isn't `BKD1`. `/upload` stores one that isn't `BKV3` (_tried_), which no one can open | **Bug** (low) #577 |
-| No file | `/upload` with no file part redirects (302) to the index page, even for a client that asked for JSON (_tried_) | **Bug** #577 |
-| Refusals without a `code` | `/release` (400, 403, 404, 410 "already released", 429 lock), `/download` (403, 405, 410 "already downloaded"), `/report_decryption`, and the dropzone routes' 400, 403, 404, 410 "already released", 429 lock. Clients go by the status alone. | **Bug** (low) #577. The uniform answers (#240: `/download`'s 403, `/release`'s 404) must stay uniform, but one fixed `code` each reveals nothing |
+| Note text that isn't valid base64 | Both decode strictly (`b64decode(validate=True)`) and refuse it: `/upload` 400 `invalid_upload`, `/dropzone/<id>/submit` 400 `invalid_submission` | Fixed by #577 |
+| Envelope magic | `/dropzone/<id>/submit` refuses a blob that isn't `BKD1`, `/upload` one that isn't `BKV3` with its whole salt (400 `invalid_upload`) | Fixed by #577 |
+| No file | `/upload` answers 400 `invalid_upload` to the page's XHR and to a Bearer client; only a plain form post is redirected with a flash | Fixed by #577 |
+| Refusals without a `code` | Each refusal of `/release`, `/download`, `/report_decryption` and the dropzone routes now carries a `code` (`docs/dev/share-protocol.md`). The uniform answers (#240: `/download`'s 403 `forbidden`, `/release`'s 404 `not_found`) keep one fixed body each. Both clients still read the status; the lock's 429 `locked` and the rate limit's `rate_limited` are told apart as before | Fixed by #577 |
 | Failure reports | The browser's drop flow (`report(deps, null)`) and the CLI's dropzone collect send `{"success": false, "receipt": null}` when decryption fails. The server requires a valid receipt, so it always answers 400 (_tried_) and `decryption_success` is never `false`. The browser's dropzone flow sends no failure report | **Bug** #578: decide whether a failure is recorded. If not, stop sending it from both clients |
 
 ## Wording

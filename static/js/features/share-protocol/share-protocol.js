@@ -358,8 +358,8 @@ async function release(verifier, deps) {
     if (response.status === 410) {
         return { kind: 'gone', reason: body.code === 'expired' ? 'missing' : 'claimed' };
     }
-    // The rate limit answers 429 too, but only it carries a code; a bare 429
-    // is this attempt's own lockout.
+    // The rate limit answers 429 `rate_limited`, which passes; any other 429
+    // (`locked`, #577) is this attempt's own lockout.
     if (response.status === 429) {
         return body.code === 'rate_limited' ? { kind: 'throttled' } : { kind: 'gone', reason: 'locked' };
     }

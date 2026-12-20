@@ -9,6 +9,7 @@ Tests verify that:
 import re
 import pytest
 from io import BytesIO
+from conftest import envelope
 
 
 def test_index_page_has_sri_for_its_entry(client):
@@ -46,7 +47,7 @@ def test_view_page_has_sri_for_its_entry(client, db_instance, files_store, csrf_
     # Upload a test file via the two-phase key-release flow
     file_id, _h = key_share()
     client.post('/upload', data={
-        'file': (BytesIO(b'test content'), 'test.txt'),
+        'file': (BytesIO(envelope(b'test content')), 'test.txt'),
         'expiry': '',
         'file_id': file_id,
         'key_verifier': 'cc' * 32,
@@ -86,7 +87,7 @@ def test_success_page_has_sri_for_its_entry(client, db_instance, files_store, ke
     # Upload a test file via the two-phase key-release flow to get to success page
     file_id, _h = key_share()
     client.post('/upload', data={
-        'file': (BytesIO(b'test content'), 'success_test.txt'),
+        'file': (BytesIO(envelope(b'test content')), 'success_test.txt'),
         'expiry': '',
         'file_id': file_id,
         'key_verifier': 'cc' * 32,

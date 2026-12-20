@@ -5,7 +5,7 @@ import sys
 from datetime import timedelta
 import pytest
 
-from conftest import MAX_SQLITE_INTEGER
+from conftest import MAX_SQLITE_INTEGER, envelope
 from tokens import MAX_TOKEN_EXPIRY_DAYS, TOKEN_LABEL_MAX_LENGTH
 
 
@@ -329,7 +329,7 @@ def _make_fake_upload():
     iv = os.urandom(12)
     # Fake ciphertext: 8 bytes header + 1 byte data + 16 byte GCM tag
     fake_ciphertext = b'\x00' * 25
-    return io.BytesIO(salt + iv + fake_ciphertext)
+    return io.BytesIO(b'BKV3' + salt + iv + fake_ciphertext)
 
 
 def test_upload_with_valid_token(app, client, db_instance, key_share):
@@ -363,7 +363,7 @@ def test_upload_with_invalid_token(client):
     import io
     resp = client.post(
         '/upload',
-        data={'file': (io.BytesIO(b'\x00' * 44), 'test.pdf')},
+        data={'file': (io.BytesIO(envelope(b'\x00' * 44)), 'test.pdf')},
         headers={
             'Authorization': 'Bearer ' + '0' * 64,
             'X-Requested-With': 'XMLHttpRequest',
@@ -371,7 +371,7 @@ def test_upload_with_invalid_token(client):
         content_type='multipart/form-data',
     )
     assert resp.status_code == 401
-    assert resp.get_json()['error'] == 'Invalid or expired token'
+    assert resp.get_json() == {'error': 'Invalid or expired token', 'code': 'invalid_token'}
 
 
 def test_upload_with_removed_token_user_is_rejected(app, client, monkeypatch, clear_user_cache):
@@ -394,7 +394,7 @@ def test_upload_with_removed_token_user_is_rejected(app, client, monkeypatch, cl
     )
 
     assert resp.status_code == 401
-    assert resp.get_json()['error'] == 'Invalid or expired token'
+    assert resp.get_json() == {'error': 'Invalid or expired token', 'code': 'invalid_token'}
 
 
 def test_upload_with_session_still_works(user_client, db_instance, key_share):
@@ -404,7 +404,7 @@ def test_upload_with_session_still_works(user_client, db_instance, key_share):
     resp = user_client.post(
         '/upload',
         data={
-            'file': (io.BytesIO(os.urandom(44)), 'test.pdf'),
+            'file': (io.BytesIO(envelope(os.urandom(44))), 'test.pdf'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -447,7 +447,7 @@ def test_upload_token_sets_uploaded_by(app, client, db_instance, key_share):
     resp = client.post(
         '/upload',
         data={
-            'file': (io.BytesIO(os.urandom(44)), 'myfile.txt'),
+            'file': (io.BytesIO(envelope(os.urandom(44))), 'myfile.txt'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
