@@ -4,13 +4,14 @@
 // core, handle(), and each response must match the recorded one. When app.py
 // changes a response, `pnpm fixtures` re-records the contract and this test
 // stays red until the fake matches.
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
 import { deriveCollectTicket } from '../../../static/js/lib/dropzone-crypto.js';
 import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
 import {
     EMITS, isJsonContentType, loadContract, makeProtocolFake, routeOf,
 } from '../support/protocol-fake.js';
+import { envelope } from '../support/envelope.js';
 
 /**
  * @typedef {import('../support/protocol-fake.js').RecordedRequest} RecordedRequest
@@ -150,6 +151,8 @@ function source(step) {
 }
 
 describe('protocol fake replays the recorded contract', () => {
+    afterEach(() => { vi.useRealTimers(); });
+
     for (const scenario of contract.scenarios) {
         it(scenario.name, async () => {
             const fake = makeProtocolFake({
@@ -173,7 +176,13 @@ describe('protocol fake replays the recorded contract', () => {
                 if (step.injected) {
                     fake.failNext(routeOf(path), step.response.status);
                 }
+                // The recorder stood the app's clock at sentAt for this one
+                // request; the fake reads Date.now().
+                if (step.sentAt) {
+                    vi.useFakeTimers({ toFake: ['Date'], now: new Date(step.sentAt) });
+                }
                 const response = await fake.handle(toFakeRequest(request));
+                vi.useRealTimers();
                 const recorded = toRecorded(path, response);
 
                 expect(recorded, `${scenario.name}/${step.name}`).toEqual(step.response);
@@ -315,7 +324,7 @@ describe('decryption result', () => {
         form.append('file_id', fileId);
         form.append('key_verifier', V);
         form.append('receipt_hash', Buffer.from(digest).toString('hex'));
-        form.append('file', new File(['ciphertext'], 'report.pdf'));
+        form.append('file', new File([envelope(new TextEncoder().encode('dummy ciphertext'))], 'report.pdf'));
         const upload = await fake.handle({ method: 'POST', url: '/upload', headers, body: form });
         expect(upload.status).toBe(200);
         return fileId;
@@ -377,7 +386,7 @@ describe('released key', () => {
         form.append('file_id', begin.file_id);
         form.append('key_verifier', '11'.repeat(32));
         form.append('receipt_hash', '33'.repeat(32));
-        form.append('file', new File(['ciphertext'], 'report.pdf'));
+        form.append('file', new File([envelope(new TextEncoder().encode('dummy ciphertext'))], 'report.pdf'));
         await fake.handle({ method: 'POST', url: '/upload', headers, body: form });
 
         const release = await fake.handle({

@@ -3,6 +3,7 @@
 The browser maps ``code`` to its own message and never displays ``error``,
 which stays English for the CLI and other API clients.
 """
+import base64
 import io
 
 import pytest
@@ -11,8 +12,8 @@ from flask import url_for
 import app as app_module
 from auth import get_users
 from conftest import (
-    CSRF_TOKEN, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT,
-    multipart_request,
+    CSRF_TOKEN, ENVELOPE, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT,
+    TICK, dropzone_payload, envelope, multipart_request,
 )
 from tokens import TOKEN_LABEL_MAX_LENGTH
 
@@ -62,7 +63,9 @@ def test_upload_with_a_note_that_is_not_base64(client, files_store, key_release_
     assert files_store.get_by_id(file_id) is None
 
 
-@pytest.mark.parametrize('note_text', ['QUJD', 'QUI=', 'QQ=='])
+# An envelope with no padding, one '=' and two.
+@pytest.mark.parametrize('note_text', [
+    base64.b64encode(envelope(b'\x33' * length)).decode() for length in (31, 32, 33)])
 def test_upload_with_a_note_that_is_base64(client, files_store, key_release_upload, note_text):
     login(client)
     file_id, _h, _r, response = key_release_upload(data={'note_text': note_text, 'type': 'text'})
@@ -75,7 +78,7 @@ def post_upload(client, file_id, xhr=True):
     return client.post(
         '/upload', content_type='multipart/form-data',
         headers={'X-Requested-With': 'XMLHttpRequest'} if xhr else {},
-        data={'file': (io.BytesIO(b'x'), 'a.txt'), 'file_id': file_id,
+        data={'file': (io.BytesIO(ENVELOPE), 'a.txt'), 'file_id': file_id,
               'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
               'protocol': app_module.SHARE_PROTOCOL_VERSION, 'csrf_token': CSRF_TOKEN})
 
@@ -140,10 +143,29 @@ def test_upload_with_an_expiry_out_of_range(client, key_release_upload, expiry):
                    'Expiry must fall in years 1 to 9999 in UTC')
 
 
-@pytest.mark.parametrize('expiry', MOMENTS_IN_RANGE)
-def test_upload_with_the_first_and_last_expiry_in_range(client, key_release_upload, expiry):
+def test_upload_with_the_last_expiry_in_range(client, key_release_upload):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': MOMENTS_IN_RANGE[-1]})
+    assert response.status_code == 200
+
+
+# The first moment UTC can name has long passed (#573).
+@pytest.mark.parametrize('expiry', [MOMENTS_IN_RANGE[0], '2000-01-01T00:00Z'])
+def test_upload_with_an_expiry_that_has_passed(client, key_release_upload, expiry):
     login(client)
     _id, _h, _r, response = key_release_upload(data={'expiry': expiry})
+    assert_refused(response, 400, 'invalid_expiry', app_module.EXPIRY_PASSED)
+
+
+def test_upload_with_an_expiry_of_now(client, key_release_upload, clock):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': clock.iso()})
+    assert_refused(response, 400, 'invalid_expiry', app_module.EXPIRY_PASSED)
+
+
+def test_upload_with_an_expiry_a_moment_ahead(client, key_release_upload, clock):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': clock.iso(TICK)})
     assert response.status_code == 200
 
 
@@ -164,9 +186,29 @@ def test_upload_that_fails_to_store(client, key_release_upload, monkeypatch):
     assert_refused(response, 500, 'upload_failed', 'Upload failed')
 
 
+def test_upload_whose_file_cannot_be_read(client, files_store, key_release_upload, monkeypatch):
+    """A read fault is not a verdict on the content: it is refused as
+    unreadable, not as "Not a BKV3 envelope", and nothing is bound."""
+    import werkzeug.formparser
+    from werkzeug.datastructures import FileStorage
+
+    class UnreadableStream(io.BytesIO):
+        def read(self, *_args):
+            raise OSError('connection reset')
+
+    class UnreadableUpload(FileStorage):
+        def __init__(self, _stream, *args, **kwargs):
+            super().__init__(UnreadableStream(), *args, **kwargs)
+    monkeypatch.setattr(werkzeug.formparser, 'FileStorage', UnreadableUpload)
+    login(client)
+    file_id, _h, _r, response = key_release_upload()
+    assert_refused(response, 400, 'invalid_upload', 'Could not read the file')
+    assert files_store.get_key_share(file_id)['v'] is None
+
+
 def upload_body(file_id):
     return multipart_request({
-        'file': (io.BytesIO(b'x'), 'a.txt'), 'file_id': file_id,
+        'file': (io.BytesIO(ENVELOPE), 'a.txt'), 'file_id': file_id,
         'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
         'protocol': app_module.SHARE_PROTOCOL_VERSION, 'csrf_token': CSRF_TOKEN})
 
@@ -188,10 +230,19 @@ def test_upload_too_large(client, app, key_share, restore_config):
     assert_refused(response, 413, 'file_too_large', 'File too large')
 
 
+def long_note_text(length):
+    """A note's base64 field ``length`` characters long: an envelope
+    whose ciphertext runs on as zero bytes. The head is a whole number of
+    base64 groups, so the 'A's after it decode cleanly."""
+    head = base64.b64encode(envelope(b'\x33' * 31)).decode()
+    assert len(head) % 4 == 0 and length % 4 == 0
+    return head + 'A' * (length - len(head))
+
+
 def note_upload_body(file_id):
     """A long note, in multipart form as the browser sends it."""
     return multipart_request({
-        'note_text': 'A' * OVER_FLASKS_FIELD_LIMIT, 'type': 'text', 'file_id': file_id,
+        'note_text': long_note_text(OVER_FLASKS_FIELD_LIMIT), 'type': 'text', 'file_id': file_id,
         'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
         'protocol': app_module.SHARE_PROTOCOL_VERSION, 'csrf_token': CSRF_TOKEN})
 
@@ -222,34 +273,44 @@ def test_upload_too_large_from_an_api_client(app, client, restore_config):
     assert_refused(response, 413, 'file_too_large', 'File too large')
 
 
-@pytest.mark.parametrize('smtp_host, account, code, error', [
+# The `error` names no kind of notification: the same refusals answer an
+# open notification on /upload and a submission notification on
+# /api/dropzones (#575).
+REFUSED_NOTIFICATIONS = [
     (None, 'testuser:password:false', 'notifications_unconfigured',
-     'Open notifications are not configured on this server'),
+     'Notifications are not configured on this server'),
     ('smtp.example.com', 'testuser:password:false', 'account_email_missing',
-     'Configure an account email before enabling open notifications'),
+     'Configure an account email before enabling notifications'),
     ('smtp.example.com', 'testuser:password:false:@example.com', 'account_email_invalid',
      'Your configured account email is invalid'),
-])
-def test_upload_with_a_refused_open_notification(
-        client, app, key_release_upload, monkeypatch, restore_config,
-        smtp_host, account, code, error):
+]
+NOTIFICATION_EMAIL_MISMATCH = 'Notifications can only be sent to your configured account email'
+
+
+def sign_in_for_notifications(client, app, monkeypatch, account, smtp_host='smtp.example.com'):
+    """Log in as testuser, defined by `account` (FLASK_USER_1, which may
+    carry an email), on a server whose SMTP is `smtp_host` (None: no SMTP).
+    Needs the restore_config fixture."""
     monkeypatch.setenv('FLASK_USER_1', account)
     get_users.cache_clear()
     login(client)
     app.config.update({'SMTP_HOST': smtp_host, 'SMTP_FROM_EMAIL': 'buzzdrop@example.com'})
+
+
+@pytest.mark.parametrize('smtp_host, account, code, error', REFUSED_NOTIFICATIONS)
+def test_upload_with_a_refused_open_notification(
+        client, app, key_release_upload, monkeypatch, restore_config,
+        smtp_host, account, code, error):
+    sign_in_for_notifications(client, app, monkeypatch, account, smtp_host)
     _id, _h, _r, response = key_release_upload(data={'notify_on_open': 'true'})
     assert_refused(response, 400, code, error)
 
 
 def test_upload_notifying_another_address(client, app, key_release_upload, monkeypatch, restore_config):
-    monkeypatch.setenv('FLASK_USER_1', 'testuser:password:false:testuser@example.com')
-    get_users.cache_clear()
-    login(client)
-    app.config.update({'SMTP_HOST': 'smtp.example.com', 'SMTP_FROM_EMAIL': 'buzzdrop@example.com'})
+    sign_in_for_notifications(client, app, monkeypatch, 'testuser:password:false:testuser@example.com')
     _id, _h, _r, response = key_release_upload(
         data={'notify_on_open': 'true', 'notification_email': 'other@example.com'})
-    assert_refused(response, 400, 'notification_email_mismatch',
-                   'Open notifications can only be sent to your configured account email')
+    assert_refused(response, 400, 'notification_email_mismatch', NOTIFICATION_EMAIL_MISMATCH)
 
 
 def test_upload_rate_limited(client, app, key_release_upload, restore_config):
@@ -302,6 +363,12 @@ def test_flash_for_a_zoneless_expiry(client, key_release_upload):
     assert_flashed(client, response, 'Choose a valid expiry time.')
 
 
+def test_flash_for_an_expiry_that_has_passed(client, key_release_upload, clock):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'expiry': clock.iso()}, xhr=False)
+    assert_flashed(client, response, 'Choose a valid expiry time.')
+
+
 def test_flash_for_a_disallowed_type(client, key_release_upload):
     login(client)
     _id, _h, _r, response = key_release_upload(filename='test.exe', xhr=False)
@@ -318,7 +385,8 @@ def broken_storage(monkeypatch):
 @pytest.mark.parametrize('content', [None, 'note'])
 def test_flash_for_a_drop_that_fails_to_store(client, key_release_upload, broken_storage, content):
     login(client)
-    data = {'type': 'text', 'note_text': 'QkQ='} if content == 'note' else None
+    data = ({'type': 'text', 'note_text': base64.b64encode(ENVELOPE).decode()}
+            if content == 'note' else None)
     _id, _h, _r, response = key_release_upload(data=data, xhr=False)
     assert_flashed(client, response, 'Could not send the drop. Please try again.')
 
@@ -337,10 +405,7 @@ def test_flash_for_a_drop_that_fails_to_store(client, key_release_upload, broken
 def test_flash_for_a_refused_open_notification(
         client, app, key_release_upload, monkeypatch, restore_config,
         smtp_host, account, data, message):
-    monkeypatch.setenv('FLASK_USER_1', account)
-    get_users.cache_clear()
-    login(client)
-    app.config.update({'SMTP_HOST': smtp_host, 'SMTP_FROM_EMAIL': 'buzzdrop@example.com'})
+    sign_in_for_notifications(client, app, monkeypatch, account, smtp_host)
     _id, _h, _r, response = key_release_upload(data={'notify_on_open': 'true', **data}, xhr=False)
     assert_flashed(client, response, message)
 
@@ -534,3 +599,327 @@ def test_token_with_an_overlong_label(client):
                            json={'label': 'x' * (TOKEN_LABEL_MAX_LENGTH + 1), 'csrf_token': CSRF_TOKEN})
     assert_refused(response, 400, 'invalid_label',
                    f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters')
+
+
+# --- /api/dropzones: refused submission notifications (#575) ---------------
+
+
+@pytest.mark.parametrize('smtp_host, account, code, error', REFUSED_NOTIFICATIONS)
+def test_create_dropzone_with_a_refused_submission_notification(
+        client, app, csrf_headers, monkeypatch, restore_config, smtp_host, account, code, error):
+    sign_in_for_notifications(client, app, monkeypatch, account, smtp_host)
+    response = client.post(url_for('create_dropzone'), headers=csrf_headers,
+                           json=dropzone_payload(notify_on_submission=True))
+    assert_refused(response, 400, code, error)
+
+
+def test_create_dropzone_notifying_another_address(client, app, csrf_headers, monkeypatch, restore_config):
+    sign_in_for_notifications(client, app, monkeypatch, 'testuser:password:false:testuser@example.com')
+    response = client.post(url_for('create_dropzone'), headers=csrf_headers, json=dropzone_payload(
+        notify_on_submission=True, notification_email='other@example.com'))
+    assert_refused(response, 400, 'notification_email_mismatch', NOTIFICATION_EMAIL_MISMATCH)
+
+
+# --- /upload's inputs, answered as /dropzone/<id>/submit answers them (#577) -
+
+# The shortest BKV3 envelope the server can read a salt from: its magic and
+# the salt, with no IV or ciphertext yet.
+SHORTEST_ENVELOPE = app_module._ENVELOPE_MAGIC + b'\0' * (
+    app_module._ENVELOPE_PREFIX_LENGTH - len(app_module._ENVELOPE_MAGIC))
+
+
+@pytest.mark.parametrize('content', [
+    b'',
+    b'plain text, not an envelope',
+    b'BKD1' + SHORTEST_ENVELOPE[len(app_module._ENVELOPE_MAGIC):],  # a submission's magic
+    b'bkv3' + SHORTEST_ENVELOPE[len(app_module._ENVELOPE_MAGIC):],  # the magic in lower case
+    SHORTEST_ENVELOPE[:-1],                   # one byte short of a salt
+])
+@pytest.mark.parametrize('upload_type', ['file', 'text'])
+def test_upload_of_a_blob_that_is_not_an_envelope(
+        client, files_store, key_release_upload, content, upload_type):
+    """No one could ever open it, so it is refused before the share is bound
+    and the upload can be retried."""
+    login(client)
+    data = ({'note_text': base64.b64encode(content).decode(), 'type': 'text'}
+            if upload_type == 'text' else None)
+    file_id, _h, _r, response = key_release_upload(data=data, content=content)
+    if upload_type == 'text' and not content:
+        # An empty note is no note: the request names no file either.
+        assert_refused(response, 400, 'invalid_upload', 'No file part')
+    else:
+        assert_refused(response, 400, 'invalid_upload', 'Not a BKV3 envelope')
+    assert files_store.get_key_share(file_id)['v'] is None
+    assert files_store.get_by_id(file_id) is None
+
+
+@pytest.mark.parametrize('upload_type', ['file', 'text'])
+def test_upload_of_the_shortest_envelope(client, files_store, key_release_upload, upload_type):
+    login(client)
+    data = ({'note_text': base64.b64encode(SHORTEST_ENVELOPE).decode(), 'type': 'text'}
+            if upload_type == 'text' else None)
+    file_id, _h, _r, response = key_release_upload(data=data, content=SHORTEST_ENVELOPE)
+    assert response.status_code == 200
+    assert files_store.get_by_id(file_id)['type'] == upload_type
+
+
+def api_token_headers(app):
+    with app.app_context():
+        from tokens import generate_api_token
+        return {'Authorization': f'Bearer {generate_api_token("testuser")}'}
+
+
+def test_upload_without_a_file_from_the_page(client, key_release_upload):
+    login(client)
+    _id, _h, _r, response = key_release_upload(data={'file': None})
+    assert_refused(response, 400, 'invalid_upload', 'No file part')
+
+
+def test_upload_without_a_file_from_an_api_client(app, client, key_share):
+    file_id, _h = key_share()
+    response = client.post(
+        '/upload', content_type='multipart/form-data', headers=api_token_headers(app),
+        data={'file_id': file_id, 'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32})
+    assert_refused(response, 400, 'invalid_upload', 'No file part')
+
+
+def test_upload_with_an_empty_file_name(client, key_release_upload):
+    login(client)
+    _id, _h, _r, response = key_release_upload(filename='')
+    assert_refused(response, 400, 'invalid_upload', 'No selected file')
+
+
+# --- A code on every refusal of the share routes (#577) ---------------------
+# Clients told these apart by status alone. The uniform answers (#240) keep
+# one fixed body each, code included, so they still reveal nothing.
+
+FORBIDDEN = {'error': 'Forbidden', 'code': 'forbidden'}
+NOT_FOUND = {'error': 'Not found', 'code': 'not_found'}
+INVALID_REQUEST = {'error': 'Invalid request', 'code': 'invalid_request'}
+INVALID_RECEIPT = {'error': 'Invalid receipt', 'code': 'invalid_receipt'}
+LOCKED = {'error': 'Too many attempts', 'code': 'locked'}
+
+
+@pytest.mark.parametrize('result, status, body', [
+    ({'status': 'denied', 'attempts_remaining': 2}, 403,
+     {'error': 'Incorrect password', 'code': 'incorrect_password', 'attempts_remaining': 2}),
+    ({'status': 'locked'}, 429, LOCKED),
+    ({'status': 'released'}, 410, {'error': 'Already released', 'code': 'released'}),
+    ({'status': 'missing_file'}, 404, NOT_FOUND),
+    ({'status': 'missing_share'}, 404, NOT_FOUND),
+    ({'status': 'pending'}, 404, NOT_FOUND),
+])
+def test_release_refusals(client, monkeypatch, result, status, body):
+    monkeypatch.setattr(app_module.file_repo, 'attempt_key_release', lambda *_args: result)
+    response = client.post(url_for('release_key', file_id='any'), json={'v': 'cc' * 32})
+    assert response.status_code == status
+    assert response.get_json() == body
+
+
+@pytest.mark.parametrize('body', [None, ['v'], {'v': 'not-hex'}])
+def test_release_with_an_invalid_body(client, body):
+    response = client.post(url_for('release_key', file_id='any'), json=body)
+    assert response.status_code == 400
+    assert response.get_json() == INVALID_REQUEST
+
+
+def test_download_without_a_ticket(client):
+    response = client.get(url_for('download_file', file_id='any'))
+    assert response.status_code == 403
+    assert response.get_json() == FORBIDDEN
+
+
+@pytest.mark.parametrize('result, status, body', [
+    ({'status': 'forbidden'}, 403, FORBIDDEN),
+    ({'status': 'already_downloaded'}, 410,
+     {'error': 'This file has already been downloaded', 'code': 'downloaded'}),
+])
+def test_download_refusals(client, monkeypatch, result, status, body):
+    monkeypatch.setattr(app_module.file_repo, 'claim_download_with_ticket', lambda *_args: result)
+    response = client.get(url_for('download_file', file_id='any'),
+                          headers={'X-Download-Ticket': 'ab' * 32})
+    assert response.status_code == status
+    assert response.get_json() == body
+
+
+def test_download_probed_with_head(client):
+    response = client.head(url_for('download_file', file_id='any'),
+                           headers={'X-Download-Ticket': 'ab' * 32})
+    assert response.status_code == 405
+
+
+def test_download_probed_with_head_answers_a_code(client, monkeypatch):
+    """A HEAD carries no body, so the GET view's answer is read directly."""
+    with app_module.app.test_request_context(
+            url_for('download_file', file_id='any'), method='HEAD'):
+        body, status = app_module.download_file('any')
+    assert status == 405
+    assert body == {'error': 'Method not allowed', 'code': 'method_not_allowed'}
+
+
+@pytest.fixture
+def drop_with_receipt(file_record, receipt_pair_value):
+    receipt_hex, receipt_hash = receipt_pair_value
+    return file_record(receipt_hash=receipt_hash), receipt_hex
+
+
+@pytest.fixture
+def receipt_pair_value():
+    from conftest import receipt_pair
+    return receipt_pair()
+
+
+def test_report_for_no_drop(client):
+    response = client.post(url_for('report_decryption', file_id='any'),
+                           json={'success': True, 'receipt': 'ab' * 32})
+    assert response.status_code == 404
+    assert response.get_json() == {'error': 'Not found', 'code': 'not_found'}
+
+
+@pytest.mark.parametrize('body', [None, {'success': 'yes', 'receipt': 'ab' * 32},
+                                  {'success': True, 'receipt': 'not-hex'}])
+def test_report_with_an_invalid_body(client, drop_with_receipt, body):
+    file_id, _receipt = drop_with_receipt
+    response = client.post(url_for('report_decryption', file_id=file_id), json=body)
+    assert response.status_code == 400
+    assert response.get_json() == INVALID_REQUEST
+
+
+def test_report_with_another_receipt(client, drop_with_receipt):
+    file_id, _receipt = drop_with_receipt
+    response = client.post(url_for('report_decryption', file_id=file_id),
+                           json={'success': True, 'receipt': 'ab' * 32})
+    assert response.status_code == 403
+    assert response.get_json() == INVALID_RECEIPT
+
+
+# --- The dropzone routes -----------------------------------------------------
+
+DZ_V = 'cc' * 32
+DZ_SV = 'dd' * 32
+DZ_WK = 'ee' * 60
+DZ_BLOB = b'BKD1' + b'\x10' * 12 + b'\x99' * 48
+DZ_CSRF = {'X-CSRF-Token': CSRF_TOKEN, 'X-Requested-With': 'XMLHttpRequest'}
+
+
+@pytest.fixture
+def dropzone(client):
+    """A zone of the logged-in test user, with nothing submitted."""
+    login(client)
+    response = client.post(url_for('create_dropzone'), headers=DZ_CSRF, json={
+        'salt': 'aa' * 16, 'ws': 'bb' * 60, 'v': DZ_V, 'sv': DZ_SV})
+    assert response.status_code == 200, response.get_json()
+    return response.get_json()['dropzone_id']
+
+
+def submit_to(client, dropzone_id, receipt_hash='ab' * 32, **form):
+    data = {'sv': DZ_SV, 'wk': DZ_WK, 'receipt_hash': receipt_hash, 'type': 'file',
+            'file': (io.BytesIO(DZ_BLOB), 'submission')}
+    data.update(form)
+    return client.post(url_for('submit_dropzone', dropzone_id=dropzone_id),
+                       data=data, content_type='multipart/form-data')
+
+
+# Text that isn't base64 is refused, as /upload refuses it (#549).
+@pytest.mark.parametrize('note_text', ['A', 'żż', '!!', 'QktEMQ==!!!', 'QktEMQ==\n'])
+def test_submit_a_note_that_is_not_base64(client, files_store, dropzone, note_text):
+    response = submit_to(client, dropzone, type='text', note_text=note_text, file=None)
+    assert response.status_code == 400
+    assert response.get_json() == {'error': 'Invalid submission', 'code': 'invalid_submission'}
+    assert files_store.get_dropzone_submission(dropzone) is None
+
+
+def test_submit_a_note_that_is_base64(client, files_store, dropzone):
+    response = submit_to(client, dropzone, type='text', file=None,
+                         note_text=base64.b64encode(DZ_BLOB).decode())
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize('result, status, body', [
+    ({'status': 'denied', 'attempts_remaining': 2}, 403,
+     {'error': 'Incorrect password', 'code': 'incorrect_password', 'attempts_remaining': 2}),
+    ({'status': 'locked'}, 429, LOCKED),
+    ({'status': 'released'}, 410, {'error': 'Already released', 'code': 'released'}),
+    ({'status': 'missing'}, 404, NOT_FOUND),
+])
+def test_dropzone_release_refusals(client, monkeypatch, dropzone, result, status, body):
+    monkeypatch.setattr(app_module.file_repo, 'attempt_dropzone_release', lambda *_args: result)
+    response = client.post(url_for('release_dropzone', dropzone_id=dropzone),
+                           json={'v': DZ_V}, headers=DZ_CSRF)
+    assert response.status_code == status
+    assert response.get_json() == body
+
+
+@pytest.mark.parametrize('body', [None, ['v'], {'v': 'not-hex'}])
+def test_dropzone_release_with_an_invalid_body(client, dropzone, body):
+    response = client.post(url_for('release_dropzone', dropzone_id=dropzone),
+                           json=body, headers=DZ_CSRF)
+    assert response.status_code == 400
+    assert response.get_json() == INVALID_REQUEST
+
+
+@pytest.mark.parametrize('method, endpoint', [
+    ('get', 'get_dropzone_route'),
+    ('post', 'release_dropzone'),
+    ('get', 'collect_dropzone_submission'),
+    ('post', 'delete_dropzone'),
+])
+def test_dropzone_routes_for_no_zone(client, method, endpoint):
+    login(client)
+    response = getattr(client, method)(url_for(endpoint, dropzone_id='any'),
+                                       json={'v': DZ_V}, headers=DZ_CSRF)
+    assert response.status_code == 404
+    assert response.get_json() == NOT_FOUND
+
+
+# Every release and report route reads its body before it looks the id up,
+# so a malformed request is a 400 for an id that exists and one that
+# doesn't alike (#577).
+@pytest.mark.parametrize('endpoint, kwargs, body', [
+    ('release_key', {'file_id': 'any'}, {'v': 'not-hex'}),
+    ('report_decryption', {'file_id': 'any'}, {'success': 'yes', 'receipt': 'ab' * 32}),
+    ('release_dropzone', {'dropzone_id': 'any'}, {'v': 'not-hex'}),
+    ('report_dropzone_decryption', {'dropzone_id': 'any'}, {'success': True}),
+])
+def test_invalid_body_for_no_drop_or_zone(client, endpoint, kwargs, body):
+    login(client)
+    response = client.post(url_for(endpoint, **kwargs), json=body, headers=DZ_CSRF)
+    assert response.status_code == 400
+    assert response.get_json() == INVALID_REQUEST
+
+
+@pytest.mark.parametrize('result, status, body', [
+    ({'status': 'not_released'}, 403, FORBIDDEN),
+    ({'status': 'missing'}, 404, NOT_FOUND),
+    ({'status': 'no_submission'}, 404, NOT_FOUND),
+])
+def test_dropzone_submission_refusals(client, monkeypatch, dropzone, result, status, body):
+    monkeypatch.setattr(app_module.file_repo, 'collect_dropzone_submission',
+                        lambda *_args: result)
+    response = client.get(url_for('collect_dropzone_submission', dropzone_id=dropzone))
+    assert response.status_code == status
+    assert response.get_json() == body
+
+
+def test_dropzone_report_for_no_submission(client, dropzone):
+    response = client.post(url_for('report_dropzone_decryption', dropzone_id=dropzone),
+                           json={'success': True, 'receipt': 'ab' * 32})
+    assert response.status_code == 404
+    assert response.get_json() == NOT_FOUND
+
+
+@pytest.mark.parametrize('body', [None, {'success': 'yes', 'receipt': 'ab' * 32},
+                                  {'success': True, 'receipt': 'not-hex'}])
+def test_dropzone_report_with_an_invalid_body(client, dropzone, body):
+    assert submit_to(client, dropzone).status_code == 200
+    response = client.post(url_for('report_dropzone_decryption', dropzone_id=dropzone), json=body)
+    assert response.status_code == 400
+    assert response.get_json() == INVALID_REQUEST
+
+
+def test_dropzone_report_with_another_receipt(client, dropzone):
+    assert submit_to(client, dropzone).status_code == 200
+    response = client.post(url_for('report_dropzone_decryption', dropzone_id=dropzone),
+                           json={'success': True, 'receipt': 'cd' * 32})
+    assert response.status_code == 403
+    assert response.get_json() == INVALID_RECEIPT

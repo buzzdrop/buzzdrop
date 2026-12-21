@@ -11,7 +11,7 @@ import pytest
 from flask import url_for
 
 from auth import get_users
-from conftest import ticket_headers
+from conftest import envelope, ticket_headers
 
 
 def login_user(client):
@@ -47,7 +47,7 @@ def open_drop(client, claim_ticket):
 
 
 def _notify_form(name='plan.txt'):
-    return {'file': (io.BytesIO(b'content'), name), 'notify_on_open': 'true'}
+    return {'file': (io.BytesIO(envelope(b'content')), name), 'notify_on_open': 'true'}
 
 
 def test_polish_upload_gets_a_polish_email(client, files_store, sent_messages,
@@ -136,7 +136,7 @@ def test_a_note_is_called_a_note(client, files_store, sent_messages,
                                  key_release_upload, open_drop):
     login_user(client)
     file_id, _h, receipt, _response = key_release_upload(data={
-        'type': 'text', 'note_text': base64.b64encode(b'Test note').decode(), 'notify_on_open': 'true',
+        'type': 'text', 'note_text': base64.b64encode(envelope(b'Test note')).decode(), 'notify_on_open': 'true',
     })
 
     open_drop(file_id, receipt, success=False)

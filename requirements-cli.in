@@ -1,2 +1,5 @@
 cryptography>=51.0.1
 requests>=2.34.2
+# Graphemes and accents, read as the browser's Intl.Segmenter reads them,
+# for the password-strength estimate (#546).
+regex>=2026.12.10

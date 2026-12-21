@@ -1,14 +1,21 @@
 // The send settings under the composer: expiry, memo and open notifications.
 
-import { localInstant, timeZoneName } from '../../lib/format.js';
+import { expiryOf, timeZoneName } from '../../lib/format.js';
 import { required } from '../../lib/required.js';
+
+/**
+ * The settings as they stand. `ok` is false when the expiry can't go out
+ * (`lib/format.js` expiryOf, #573); `options` then still carries the memo
+ * and the email, with no expiry, so the drop's room can be worked out.
+ * @typedef {{ ok: boolean, options: import('../../features/share-protocol/index.js').ShareOptions }} SettingsRead
+ */
 
 /**
  * @param {Document} root
  * @param {import('../../lib/strings.js').Strings} strings - the page strings'
  *   'composer' section (templates/_composer_strings.html)
- * @returns {{ read: () => import('../../features/share-protocol/index.js').ShareOptions }}
- *   `read` gives the options as the settings currently hold them
+ * @returns {{ read: (now: number) => SettingsRead }} `read` gives the
+ *   settings as they currently stand; `now` is epoch milliseconds
  */
 export function initSendSettings(root, strings) {
     const expiry = required(root, '#shared-expiry', 'input');
@@ -28,12 +35,18 @@ export function initSendSettings(root, strings) {
     if (emailField) notify.addEventListener('change', () => { emailField.hidden = !notify.checked; });
 
     return {
-        read: () => ({
-            expiry: localInstant(expiry.value) ?? '',
-            privateNote: memo.value.trim(),
-            notifyOnOpen: notify.checked,
-            notificationEmail: /** @type {HTMLInputElement | null} */ (
-                root.getElementById('notification-email'))?.value.trim() ?? '',
-        }),
+        read: (now) => {
+            const chosen = expiryOf(expiry, now);
+            return {
+                ok: chosen.ok,
+                options: {
+                    expiry: (chosen.ok && chosen.expiry) || '',
+                    privateNote: memo.value.trim(),
+                    notifyOnOpen: notify.checked,
+                    notificationEmail: /** @type {HTMLInputElement | null} */ (
+                        root.getElementById('notification-email'))?.value.trim() ?? '',
+                },
+            };
+        },
     };
 }

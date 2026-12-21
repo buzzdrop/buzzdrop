@@ -22,7 +22,8 @@ def warsaw_time(moment):
     return moment.astimezone(WARSAW).isoformat()
 
 
-def test_an_expiry_is_stored_as_the_instant_it_names(client, files_store, key_release_upload):
+def test_an_expiry_is_stored_as_the_instant_it_names(client, files_store, key_release_upload, clock):
+    # The stopped clock keeps this expiry ahead: one that has come is refused (#573).
     login_user(client, 'testuser', 'password')
 
     file_id, _h, _rcpt, response = key_release_upload(
@@ -37,12 +38,12 @@ def test_an_expiry_now_in_warsaw_has_passed_on_this_host(client, files_store, ke
 
     file_id, _h, _rcpt, response = key_release_upload(
         data={'expiry': warsaw_time(clock.now)})
-    assert response.status_code == 200
 
-    view = client.get(f'/view/{file_id}')
-
-    assert view.status_code == 404
-    assert files_store.get_by_id(file_id)['status'] == 'expired'
+    # Born dead, so refused (#573), and before the share was bound.
+    assert response.status_code == 400
+    assert response.get_json()['code'] == 'invalid_expiry'
+    assert files_store.get_by_id(file_id) is None
+    assert files_store.get_key_share(file_id)['v'] is None
 
 
 def test_an_expiry_a_moment_ahead_in_warsaw_has_not_passed_on_this_host(client, files_store, key_release_upload, clock):

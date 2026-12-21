@@ -13,14 +13,16 @@
 // - /upload without X-Requested-With or a multipart body throws; app.py would
 //   answer with an HTML redirect the page's XHR code can't parse.
 // - A request to a route the fake doesn't serve throws.
-// And two checks are left out: /upload takes any file extension (the page
+// - An account email is valid only in plain address characters, where app.py's
+//   parseaddr accepts a few more (isValidNotificationEmail).
+// And one check is left out: /upload takes any file extension (the page
 // refuses a disallowed one before sending anything, which the DOM tests
-// cover), and accountEmails are trusted as given (app.py also rejects a
-// malformed configured address, a server-config error).
+// cover).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
+import { isEnvelope } from './envelope.js';
 import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
 
 /**
@@ -89,7 +91,10 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
  *   files: Map<string, FileRecord>,
  *   dropzones: Map<string, DropzoneRow>,
  *   submissions: Map<string, SubmissionRow>,
- * }} FakeState
+ *   notificationsConfigured: boolean,
+ *   accountEmails: Record<string, string>,
+ * }} FakeState - notificationsConfigured: SMTP is set up; accountEmails:
+ *   each account's configured email, as get_users() has it
  * @typedef {{
  *   maxAttempts?: number,
  *   burnOnLockout?: boolean,
@@ -101,6 +106,7 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
  *   csrfToken?: string,
  *   notificationsConfigured?: boolean,
  *   accountEmails?: Record<string, string>,
+ *   now?: () => number,
  * }} FakeOptions
  * @typedef {string | { $ref: string } | { $ticket: string } | { $collect_ticket: string }} PathPart
  * @typedef {{
@@ -121,6 +127,7 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
  *   name: string,
  *   as: string | null,
  *   injected?: boolean,
+ *   sentAt?: string,
  *   request: RecordedRequest,
  *   response: RecordedResponse,
  * }} RecordedStep
@@ -158,6 +165,14 @@ const PROGRESS_STEPS = [0.5, 1];
 function isStrictBase64(text) {
     return text.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(text);
 }
+
+// The fixed bodies several share routes refuse with (app.py, #577).
+const FORBIDDEN = { error: 'Forbidden', code: 'forbidden' };
+const NOT_FOUND = { error: 'Not found', code: 'not_found' };
+const INVALID_REQUEST = { error: 'Invalid request', code: 'invalid_request' };
+const INVALID_RECEIPT = { error: 'Invalid receipt', code: 'invalid_receipt' };
+const RELEASED = { error: 'Already released', code: 'released' };
+const LOCKED = { error: 'Too many attempts', code: 'locked' };
 
 /**
  * Every response the fake can answer with, as `[route, status, source]`:
@@ -394,6 +409,19 @@ function expiryRefusal(value) {
 }
 
 /**
+ * app.py's 400 for an expiry `parseExpiry` took but whose moment has come
+ * (timestamps.parse_upcoming_expiry, #573): a drop or dropzone that expires
+ * before it is sent is born dead. Undefined for one still ahead, or none.
+ * @param {Date | null} expiryAt
+ * @param {number} now - epoch milliseconds
+ * @returns {FakeResponse | undefined}
+ */
+function passedExpiryRefusal(expiryAt, now) {
+    if (expiryAt === null || expiryAt.getTime() > now) return undefined;
+    return json(400, { error: 'Expiry must be a moment that has not yet come', code: 'invalid_expiry' });
+}
+
+/**
  * @param {number} status
  * @param {unknown} body
  * @returns {FakeResponse}
@@ -420,10 +448,9 @@ export function makeProtocolFake(opts = {}) {
     const dropzoneBurnOnLockout = opts.dropzoneBurnOnLockout ?? false;
     const collectTtlSeconds = opts.collectTtlSeconds ?? 600;
     const csrfToken = opts.csrfToken ?? 'fixture-csrf-token';
-    // Defaults mirror the fixture environment: SMTP configured, and only
-    // notifyuser has an account email.
-    const notificationsConfigured = opts.notificationsConfigured ?? true;
-    const accountEmails = opts.accountEmails ?? { notifyuser: 'notify@example.test' };
+    // The server's clock: a page driver whose page stands at a fixed moment
+    // hands the fake the same one, so both agree on what has passed.
+    const now = opts.now ?? (() => Date.now());
 
     /** @type {FakeState} */
     const state = {
@@ -432,6 +459,10 @@ export function makeProtocolFake(opts = {}) {
         files: new Map(),
         dropzones: new Map(),
         submissions: new Map(),
+        // Defaults mirror the fixture environment: SMTP configured, and only
+        // notifyuser has an account email.
+        notificationsConfigured: opts.notificationsConfigured ?? true,
+        accountEmails: { ...(opts.accountEmails ?? { notifyuser: 'notify@example.test' }) },
     };
     /** @type {Array<{ method: string, url: string, headers: Record<string, string>, body: FormData | string | null }>} */
     const log = [];
@@ -495,7 +526,7 @@ export function makeProtocolFake(opts = {}) {
 
     /** @param {FileRecord} file */
     function isExpired(file) {
-        return file.status === 'expired' || (file.expiryAt !== null && new Date() >= file.expiryAt);
+        return file.status === 'expired' || (file.expiryAt !== null && now() >= file.expiryAt.getTime());
     }
 
     /**
@@ -510,9 +541,45 @@ export function makeProtocolFake(opts = {}) {
     }
 
     /**
-     * _get_notification_preferences: an open notification goes only to the
-     * account's own configured email, and only when SMTP is set up. Returns
-     * the server's refusal body, or null when the request is acceptable.
+     * _is_valid_notification_email, never looser: one @ with something
+     * before it and a dot after it, in plain address characters only. The
+     * server's parseaddr refuses what it would rewrite (a comment, a quote,
+     * a second @), so the fake refuses every character that could start one.
+     * @param {string} address
+     */
+    function isValidNotificationEmail(address) {
+        return /^[\w.!#$%&'*+/=?^`{|}~-]+@[\w.!#$%&'*+/=?^`{|}~-]*\.[\w.!#$%&'*+/=?^`{|}~-]*$/.test(address);
+    }
+
+    /**
+     * _notification_email_for: a notification goes only to the account's
+     * own configured email, and only when SMTP is set up. Returns the
+     * server's refusal body, or null when the request is acceptable.
+     * @param {string} user
+     * @param {unknown} emailField - the notification_email sent, if any
+     * @returns {{ error: string, code: string } | null}
+     */
+    function notificationEmailError(user, emailField) {
+        const asked = emailField ? String(emailField).trim() : '';
+        if (!state.notificationsConfigured) {
+            return { error: 'Notifications are not configured on this server', code: 'notifications_unconfigured' };
+        }
+        const configured = (state.accountEmails[user] ?? '').trim();
+        if (!configured) {
+            return { error: 'Configure an account email before enabling notifications', code: 'account_email_missing' };
+        }
+        if (!isValidNotificationEmail(configured)) {
+            return { error: 'Your configured account email is invalid', code: 'account_email_invalid' };
+        }
+        if (asked && asked !== configured) {
+            return { error: 'Notifications can only be sent to your configured account email', code: 'notification_email_mismatch' };
+        }
+        return null;
+    }
+
+    /**
+     * _get_notification_preferences: an open notification, when the upload
+     * form asks for one.
      * @param {string} user
      * @param {(field: string) => string | null} field
      * @returns {{ error: string, code: string } | null}
@@ -521,18 +588,7 @@ export function makeProtocolFake(opts = {}) {
         const requested = ['1', 'true', 'yes', 'on']
             .includes((field('notify_on_open') ?? '').trim().toLowerCase());
         if (!requested) return null;
-        if (!notificationsConfigured) {
-            return { error: 'Open notifications are not configured on this server', code: 'notifications_unconfigured' };
-        }
-        const configured = accountEmails[user];
-        if (!configured) {
-            return { error: 'Configure an account email before enabling open notifications', code: 'account_email_missing' };
-        }
-        const asked = (field('notification_email') ?? '').trim();
-        if (asked && asked !== configured) {
-            return { error: 'Open notifications can only be sent to your configured account email', code: 'notification_email_mismatch' };
-        }
-        return null;
+        return notificationEmailError(user, field('notification_email'));
     }
 
     /** @param {Record<string, string>} headers */
@@ -566,6 +622,33 @@ export function makeProtocolFake(opts = {}) {
         } catch {
             return null;
         }
+    }
+
+    // app.py's _release_proof and _decryption_report: every release and
+    // report route reads its body before it looks the id up (#577).
+
+    /**
+     * @param {Record<string, string>} headers
+     * @param {FakeRequest['body']} body
+     * @returns {string | null}
+     */
+    function releaseProof(headers, body) {
+        const v = canonicalHex(jsonObject(headers, body)?.v);
+        return isKeyMaterial(v) ? v : null;
+    }
+
+    /**
+     * @param {Record<string, string>} headers
+     * @param {FakeRequest['body']} body
+     * @returns {{ success: boolean, receipt: string } | null}
+     */
+    function decryptionReport(headers, body) {
+        const report = jsonObject(headers, body);
+        const receipt = canonicalHex(report?.receipt);
+        if (typeof report?.success !== 'boolean' || !isKeyMaterial(receipt)) {
+            return null;
+        }
+        return { success: report.success, receipt };
     }
 
     /**
@@ -635,6 +718,8 @@ export function makeProtocolFake(opts = {}) {
         if (expiryAt === undefined) {
             return expiryRefusal(field('expiry'));
         }
+        const passed = passedExpiryRefusal(expiryAt, now());
+        if (passed) return passed;
 
         const noteText = field('note_text');
         const isText = field('type') === 'text' && Boolean(noteText);
@@ -650,12 +735,18 @@ export function makeProtocolFake(opts = {}) {
         } else {
             const file = body.get('file');
             if (!(file instanceof Blob)) {
-                throw new Error('protocol fake: /upload without a file or a note');
+                return json(400, { error: 'No file part', code: 'invalid_upload' });
+            }
+            if (file instanceof File && file.name === '') {
+                return json(400, { error: 'No selected file', code: 'invalid_upload' });
             }
             blob = new Uint8Array(await file.arrayBuffer());
             // app.py stores the neutral label, whatever the multipart
             // filename claims — the real name is inside the blob (#246).
             name = 'File';
+        }
+        if (!isEnvelope(blob)) {
+            return json(400, { error: 'Not a BKV3 envelope', code: 'invalid_upload' });
         }
 
         key.v = keyVerifier;
@@ -714,10 +805,10 @@ export function makeProtocolFake(opts = {}) {
             ? await sha256Hex(ticket) : null;
         if (!file || !key || key.ticketHash === null
                 || presented !== key.ticketHash) {
-            return json(403, { error: 'Forbidden' });
+            return json(403, FORBIDDEN);
         }
         if (file.downloaded) {
-            return json(410, { error: 'This file has already been downloaded' });
+            return json(410, { error: 'This file has already been downloaded', code: 'downloaded' });
         }
         if (isExpired(file)) {
             expire(fileId, file);
@@ -725,7 +816,7 @@ export function makeProtocolFake(opts = {}) {
         }
         // A release nobody downloaded within the window expires the drop.
         if (key.releasedAt !== null
-                && Date.now() >= Date.parse(key.releasedAt) + downloadTtlSeconds * 1000) {
+                && now() >= Date.parse(key.releasedAt) + downloadTtlSeconds * 1000) {
             expire(fileId, file);
             return json(410, { error: 'File has expired', code: 'expired' });
         }
@@ -755,7 +846,7 @@ export function makeProtocolFake(opts = {}) {
         if (file && file.decryptionSuccess === null) {
             file.decryptionSuccess = false;
         }
-        return json(429, { error: 'Too many attempts' });
+        return json(429, LOCKED);
     }
 
     /**
@@ -767,25 +858,21 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function release(fileId, headers, body) {
-        const data = jsonObject(headers, body);
-        if (!data) {
-            return json(400, { error: 'Invalid request' });
-        }
-        const v = canonicalHex(data.v);
-        if (!isKeyMaterial(v)) {
-            return json(400, { error: 'Invalid request' });
+        const v = releaseProof(headers, body);
+        if (v === null) {
+            return json(400, INVALID_REQUEST);
         }
 
         const file = state.files.get(fileId);
         const key = state.keys.get(fileId);
         if (!file) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         if (key && key.releasedAt !== null) {
-            return json(410, { error: 'Key already released' });
+            return json(410, RELEASED);
         }
         if (!key || key.v === null) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         if (key.attempts >= maxAttempts) {
             return lockOut(fileId);
@@ -796,7 +883,7 @@ export function makeProtocolFake(opts = {}) {
         }
         if (key.v === v) {
             const h = /** @type {string} */ (key.h);
-            key.releasedAt = new Date().toISOString();
+            key.releasedAt = new Date(now()).toISOString();
             key.h = null;
             key.v = null;
             key.ticketHash = await sha256Hex(await downloadTicket(h));
@@ -808,6 +895,7 @@ export function makeProtocolFake(opts = {}) {
         }
         return json(403, {
             error: 'Incorrect password',
+            code: 'incorrect_password',
             attempts_remaining: maxAttempts - key.attempts,
         });
     }
@@ -818,25 +906,22 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function reportDecryption(fileId, headers, body) {
+        const report = decryptionReport(headers, body);
+        if (report === null) {
+            return json(400, INVALID_REQUEST);
+        }
+        const { success, receipt } = report;
         const file = state.files.get(fileId);
         if (!file) {
-            return json(404, { error: 'File not found' });
-        }
-        const report = jsonObject(headers, body);
-        if (!report) {
-            return json(400, { error: 'Invalid request' });
-        }
-        const receipt = canonicalHex(report.receipt);
-        if (!('success' in report) || typeof report.success !== 'boolean' || !isKeyMaterial(receipt)) {
-            return json(400, { error: 'Invalid request' });
+            return json(404, NOT_FOUND);
         }
         const receiptBytes = Uint8Array.from(receipt.match(/../g) ?? [], (byte) => parseInt(byte, 16));
         const digest = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', receiptBytes)));
         if (digest !== file.receiptHash) {
-            return json(403, { error: 'Invalid receipt' });
+            return json(403, INVALID_RECEIPT);
         }
         if (file.decryptionSuccess === null) {
-            file.decryptionSuccess = report.success;
+            file.decryptionSuccess = success;
         }
         return json(200, { status: 'recorded' });
     }
@@ -860,7 +945,7 @@ export function makeProtocolFake(opts = {}) {
 
     /** @returns {string} — the stored form, ISO 8601 UTC */
     function nowIso() {
-        return new Date().toISOString();
+        return new Date(now()).toISOString();
     }
 
     /**
@@ -869,7 +954,7 @@ export function makeProtocolFake(opts = {}) {
      */
     function dropzoneExpired(zone) {
         return zone.status === 'expired'
-            || (zone.expiryAt !== null && Date.now() >= zone.expiryAt.getTime());
+            || (zone.expiryAt !== null && now() >= zone.expiryAt.getTime());
     }
 
     /**
@@ -892,7 +977,7 @@ export function makeProtocolFake(opts = {}) {
      */
     function expireDropzone(zone) {
         if (zone.status === 'expired') return true;
-        if (zone.expiryAt === null || Date.now() < zone.expiryAt.getTime()) return false;
+        if (zone.expiryAt === null || now() < zone.expiryAt.getTime()) return false;
         if (zone.linkConsumedAt !== null) return false;
         wipeDropzoneSecrets(zone, true);
         return true;
@@ -905,30 +990,7 @@ export function makeProtocolFake(opts = {}) {
      */
     function releaseStale(releasedAt) {
         return releasedAt !== null
-            && Date.now() >= Date.parse(releasedAt) + collectTtlSeconds * 1000;
-    }
-
-    /**
-     * _notification_email_for on the create-dropzone fields: a
-     * submission notification goes only to the account's own configured
-     * email, and only when SMTP is set up.
-     * @param {string} user
-     * @param {unknown} emailField - the JSON notification_email value
-     * @returns {{ error: string, code: string } | null}
-     */
-    function dropzoneNotificationError(user, emailField) {
-        if (!notificationsConfigured) {
-            return { error: 'Open notifications are not configured on this server', code: 'notifications_unconfigured' };
-        }
-        const configured = accountEmails[user];
-        if (!configured) {
-            return { error: 'Configure an account email before enabling open notifications', code: 'account_email_missing' };
-        }
-        const asked = emailField ? String(emailField).trim() : '';
-        if (asked && asked !== configured) {
-            return { error: 'Open notifications can only be sent to your configured account email', code: 'notification_email_mismatch' };
-        }
-        return null;
+            && now() >= Date.parse(releasedAt) + collectTtlSeconds * 1000;
     }
 
     /**
@@ -984,10 +1046,12 @@ export function makeProtocolFake(opts = {}) {
             if (parsed === undefined || parsed === null) {
                 return expiryRefusal(data.expiry);
             }
+            const passed = passedExpiryRefusal(parsed, now());
+            if (passed) return passed;
             expiryAt = parsed;
         }
         if (data.notify_on_submission === true) {
-            const notificationError = dropzoneNotificationError(owner, data.notification_email);
+            const notificationError = notificationEmailError(owner, data.notification_email);
             if (notificationError) {
                 return json(400, notificationError);
             }
@@ -1046,7 +1110,7 @@ export function makeProtocolFake(opts = {}) {
         const owner = requireUser('/api/dropzones/<id>');
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         expireDropzone(zone);
         const sub = state.submissions.get(dropzoneId);
@@ -1096,12 +1160,9 @@ export function makeProtocolFake(opts = {}) {
         let blob;
         if (subType === 'text') {
             const noteText = field('note_text');
-            if (!noteText) return invalid();
-            try {
-                blob = Uint8Array.from(atob(noteText), (c) => c.charCodeAt(0));
-            } catch {
-                return invalid();
-            }
+            // Strictly, as app.py decodes it (#577).
+            if (!noteText || !isStrictBase64(noteText)) return invalid();
+            blob = Uint8Array.from(atob(noteText), (c) => c.charCodeAt(0));
         } else {
             const file = body instanceof FormData ? body.get('file') : null;
             if (!(file instanceof Blob)) {
@@ -1153,23 +1214,19 @@ export function makeProtocolFake(opts = {}) {
         if (!hasCsrf(headers)) {
             return json(403, { error: 'CSRF validation failed', code: 'csrf_failed' });
         }
+        const v = releaseProof(headers, body);
+        if (v === null) {
+            return json(400, INVALID_REQUEST);
+        }
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
-            return json(404, { error: 'Not found' });
-        }
-        const data = jsonObject(headers, body);
-        if (!data) {
-            return json(400, { error: 'Invalid request' });
-        }
-        const v = canonicalHex(data.v);
-        if (!isKeyMaterial(v)) {
-            return json(400, { error: 'Invalid request' });
+            return json(404, NOT_FOUND);
         }
 
         // attempt_dropzone_release, in the store's check order.
         const sub = state.submissions.get(dropzoneId);
         if (zone.releasedAt !== null) {
-            return json(410, { error: 'Already released' });
+            return json(410, RELEASED);
         }
         if (dropzoneExpired(zone) && !sub) {
             wipeDropzoneSecrets(zone, true);
@@ -1177,7 +1234,7 @@ export function makeProtocolFake(opts = {}) {
         }
         if (zone.attempts >= dropzoneMaxAttempts) {
             if (dropzoneBurnOnLockout) wipeDropzoneSecrets(zone);
-            return json(429, { error: 'Too many attempts' });
+            return json(429, LOCKED);
         }
         if (zone.linkConsumedAt === null || !sub) {
             return json(409, { error: 'No submission yet', code: 'no_submission' });
@@ -1194,10 +1251,11 @@ export function makeProtocolFake(opts = {}) {
         zone.attempts += 1;
         if (zone.attempts >= dropzoneMaxAttempts) {
             if (dropzoneBurnOnLockout) wipeDropzoneSecrets(zone);
-            return json(429, { error: 'Too many attempts' });
+            return json(429, LOCKED);
         }
         return json(403, {
             error: 'Incorrect password',
+            code: 'incorrect_password',
             attempts_remaining: dropzoneMaxAttempts - zone.attempts,
         });
     }
@@ -1213,7 +1271,7 @@ export function makeProtocolFake(opts = {}) {
         const owner = requireUser('/dropzones/<id>/submission');
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         // collect_dropzone_submission, in the store's check order.
         const sub = state.submissions.get(dropzoneId);
@@ -1226,10 +1284,10 @@ export function makeProtocolFake(opts = {}) {
             return json(410, { error: 'Dropzone has expired', code: 'expired' });
         }
         if (zone.releasedAt === null) {
-            return json(403, { error: 'Forbidden' });
+            return json(403, FORBIDDEN);
         }
         if (!sub) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         const ticket = headers['x-collect-ticket'];
         const validTicket = typeof ticket === 'string' && /^[0-9a-f]{64}$/.test(ticket);
@@ -1259,24 +1317,21 @@ export function makeProtocolFake(opts = {}) {
      * @param {FakeRequest['body']} body
      */
     async function dropzoneReport(dropzoneId, headers, body) {
+        const report = decryptionReport(headers, body);
+        if (report === null) {
+            return json(400, INVALID_REQUEST);
+        }
+        const { success, receipt } = report;
         const sub = state.submissions.get(dropzoneId);
         if (!sub) {
-            return json(404, { error: 'Not found' });
-        }
-        const report = jsonObject(headers, body);
-        if (!report) {
-            return json(400, { error: 'Invalid request' });
-        }
-        const receipt = canonicalHex(report.receipt);
-        if (!('success' in report) || typeof report.success !== 'boolean' || !isKeyMaterial(receipt)) {
-            return json(400, { error: 'Invalid request' });
+            return json(404, NOT_FOUND);
         }
         if (sub.receiptHash === null
-                || await sha256Hex(/** @type {string} */ (receipt)) !== sub.receiptHash) {
-            return json(403, { error: 'Invalid receipt' });
+                || await sha256Hex(receipt) !== sub.receiptHash) {
+            return json(403, INVALID_RECEIPT);
         }
         if (sub.decryptionSuccess === null) {
-            sub.decryptionSuccess = report.success;
+            sub.decryptionSuccess = success;
         }
         return json(200, { status: 'recorded' });
     }
@@ -1293,7 +1348,7 @@ export function makeProtocolFake(opts = {}) {
         }
         const zone = state.dropzones.get(dropzoneId);
         if (!zone || zone.owner !== owner) {
-            return json(404, { error: 'Not found' });
+            return json(404, NOT_FOUND);
         }
         state.dropzones.delete(dropzoneId);
         state.submissions.delete(dropzoneId);

@@ -62,3 +62,18 @@ def parse_expiry(raw: str) -> str:
         return to_utc_iso(moment)
     except OverflowError as exc:
         raise ExpiryOutOfRange('the moment is out of range in UTC') from exc
+
+
+class ExpiryPassed(ValueError):
+    """An exact moment that has already come (#573)."""
+
+
+def parse_upcoming_expiry(raw: str) -> str:
+    """``parse_expiry`` for a drop or dropzone being made: the moment must
+    also lie ahead. One at or before now would be born dead, since a drop
+    is gone from its expiry on. Raises ExpiryPassed for that, and what
+    ``parse_expiry`` raises otherwise."""
+    stored = parse_expiry(raw)
+    if parse_timestamp(stored) <= utcnow():
+        raise ExpiryPassed('the moment has already come')
+    return stored

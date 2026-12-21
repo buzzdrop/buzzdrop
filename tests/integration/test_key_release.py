@@ -15,7 +15,7 @@ from flask import url_for
 from werkzeug.datastructures import MultiDict
 
 from app import _KEY_MATERIAL_HEX_LENGTH, SHARE_PROTOCOL_VERSION
-from conftest import TICK, import_buzz
+from conftest import TICK, envelope, import_buzz
 
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
 # Test users from conftest.py: 'testuser:password:false', 'adminuser:adminpass:true'
@@ -68,7 +68,7 @@ def _key_release_upload(client, filename='key-release.txt', content=b'encrypted 
     finish = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(content), filename),
+            'file': (io.BytesIO(envelope(content)), filename),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': hashlib.sha256(receipt).hexdigest(),
@@ -270,7 +270,7 @@ def test_key_release_upload_rejects_unknown_share(client, files_store):
     response = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b'blob'), 'x.txt'),
+            'file': (io.BytesIO(envelope(b'blob')), 'x.txt'),
             'file_id': 'does-not-exist',
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -292,7 +292,7 @@ def test_key_release_upload_rejects_finalized_share(client, files_store):
     second = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b'blob2'), 'y.txt'),
+            'file': (io.BytesIO(envelope(b'blob2')), 'y.txt'),
             'file_id': file_id,
             'key_verifier': 'dd' * 32,
             'receipt_hash': 'aa' * 32,
@@ -343,7 +343,7 @@ def test_upload_finish_requires_csrf_on_session(client, key_share):
     response = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b'blob'), 'x.txt'),
+            'file': (io.BytesIO(envelope(b'blob')), 'x.txt'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -363,7 +363,7 @@ def test_upload_finish_bearer_exempt_from_csrf(client, key_share):
     response = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b'blob'), 'x.txt'),
+            'file': (io.BytesIO(envelope(b'blob')), 'x.txt'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -408,7 +408,7 @@ def test_key_release_upload_rejects_other_users_share(client, files_store):
     finish = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b'blob'), 'x.txt'),
+            'file': (io.BytesIO(envelope(b'blob')), 'x.txt'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
@@ -433,7 +433,7 @@ def test_upload_missing_receipt_hash_rejected(client, key_share):
     response = client.post(
         url_for('upload_file'),
         data={
-            'file': (io.BytesIO(b'blob'), 'x.txt'),
+            'file': (io.BytesIO(envelope(b'blob')), 'x.txt'),
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'protocol': SHARE_PROTOCOL_VERSION,
@@ -627,7 +627,7 @@ def test_release_then_ticketed_download(client, files_store, app):
         url_for('download_file', file_id=file_id),
         headers={'X-Download-Ticket': ticket})
     assert download.status_code == 200
-    assert download.data == b'real blob'
+    assert download.data == envelope(b'real blob')
 
     # The claim consumed the ticket: the same request again is the same
     # uniform 403 as any ticketless call (#240).

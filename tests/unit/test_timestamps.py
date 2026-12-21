@@ -4,10 +4,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from conftest import FIRST_MOMENT, LAST_MOMENT, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE
+from conftest import FIRST_MOMENT, LAST_MOMENT, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, TICK
 from timestamps import (
+    ExpiryOutOfRange,
+    ExpiryPassed,
     now_iso,
     parse_expiry,
+    parse_upcoming_expiry,
     parse_timestamp,
     to_utc_iso,
     utcnow,
@@ -123,3 +126,44 @@ def test_parse_expiry_reads_z_without_relying_on_python_3_11(monkeypatch):
 
     monkeypatch.setattr(timestamps, 'datetime', OldDatetime)
     assert timestamps.parse_expiry('2026-10-08T19:00:00.000Z') == '2026-10-08T19:00:00.000000+00:00'
+
+
+def test_an_upcoming_expiry_a_moment_ahead_is_stored(clock):
+    assert parse_upcoming_expiry(clock.iso(TICK)) == clock.iso(TICK)
+
+
+@pytest.mark.parametrize('offset', [timedelta(0), -TICK])
+def test_an_upcoming_expiry_refuses_now_and_the_moment_before(clock, offset):
+    # A drop or dropzone that expires before it is sent is born dead (#573).
+    with pytest.raises(ExpiryPassed):
+        parse_upcoming_expiry(clock.iso(offset))
+
+
+@pytest.mark.parametrize('zone', [timezone(timedelta(hours=14)), timezone(timedelta(hours=-12))])
+def test_an_upcoming_expiry_compares_instants_not_wall_clocks(clock, zone):
+    # Far ahead of UTC or far behind, the same instant is still now.
+    with pytest.raises(ExpiryPassed):
+        parse_upcoming_expiry(clock.now.astimezone(zone).isoformat())
+    assert parse_upcoming_expiry((clock.now + TICK).astimezone(zone).isoformat()) == clock.iso(TICK)
+
+
+def test_an_upcoming_expiry_takes_the_last_moment_utc_can_name():
+    assert parse_upcoming_expiry(MOMENTS_IN_RANGE[-1]) == to_utc_iso(LAST_MOMENT)
+
+
+def test_an_upcoming_expiry_refuses_the_first_moment_utc_can_name_as_passed():
+    with pytest.raises(ExpiryPassed):
+        parse_upcoming_expiry(MOMENTS_IN_RANGE[0])
+
+
+@pytest.mark.parametrize('raw', MOMENTS_OUT_OF_RANGE)
+def test_an_upcoming_expiry_out_of_range_is_out_of_range_not_passed(raw):
+    with pytest.raises(ExpiryOutOfRange):
+        parse_upcoming_expiry(raw)
+
+
+@pytest.mark.parametrize('raw', ['2099-10-08T21:00', 'tomorrow', ''])
+def test_an_upcoming_expiry_still_needs_an_exact_moment(raw):
+    with pytest.raises(ValueError) as caught:
+        parse_upcoming_expiry(raw)
+    assert not isinstance(caught.value, ExpiryPassed)

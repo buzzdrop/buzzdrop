@@ -12,7 +12,7 @@ Buzzdrop web UI.
 Usage:
     buzz file.pdf
     buzz file.pdf -p my-passphrase
-    buzz file.pdf --expiry 2025-12-31T23:59+01:00
+    buzz file.pdf --expiry 2030-12-31T23:59+01:00
     buzz database.sqlite -z          # zip before upload (bypasses extension block)
 
 Dropzones (docs/adr/0001) — the reversed flow: you mint a one-time
@@ -28,10 +28,13 @@ browser, you collect it once under the dropzone password:
 import argparse
 import hashlib
 import json
+import math
 import os
+import re
 import secrets
 import socket
 import sys
+import unicodedata
 import zipfile
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -1204,6 +1207,297 @@ def generate_passphrase(n: int = PASSPHRASE_WORDS) -> str:
     return '-'.join(secrets.choice(_WORDS) for _ in range(n))
 
 
+# ---------------------------------------------------------------------------
+# Password strength: the browser's assessPassword (static/js/lib/passphrase.js)
+# in Python, so both clients refuse the same passwords (#546). The server
+# never sees the password, so each client must refuse a weak one itself.
+# Every number, list and step below mirrors passphrase.js; the reasons for
+# them are written there. tests/parity/cases.json holds both to the same
+# verdicts, and tests/unit/test_cli_password_strength.py to the same numbers.
+#
+# JavaScript and Python read a regex differently: JS's \d, \w and \W are
+# ASCII only and its $ ends the string, while Python's are Unicode and its $
+# also matches before a final newline. So the patterns spell out ASCII
+# classes and end with \Z.
+# ---------------------------------------------------------------------------
+_WORD_SET = frozenset(_WORDS)
+_BITS_PER_WORD = math.log2(len(_WORDS))
+
+MIN_PASSPHRASE_WORDS = 4
+MAX_PASSPHRASE_WORDS = 12
+MIN_ENTROPY_BITS = 45
+STRONG_ENTROPY_BITS = 75
+COMMON_PASSWORD_BITS = 10
+REPETITIVE_MAX_BITS = 20
+SEQUENTIAL_MAX_BITS = 30
+MIN_DISTINCT_CHARACTERS = 4
+MAX_SEQUENTIAL_FRACTION = 0.6
+MIN_TAIL_DIGITS = 2
+DIGIT_TAIL_PENALTY_BITS = 8
+LOWERCASE_POOL_SIZE = 26
+UPPERCASE_POOL_SIZE = 26
+DIGIT_POOL_SIZE = 10
+SYMBOL_POOL_SIZE = 33
+NON_ASCII_POOL_SIZE = 100
+SIMPLE_PASSWORD_LENGTH = 12
+SIMPLE_POOL_MAX_SIZE = LOWERCASE_POOL_SIZE + DIGIT_POOL_SIZE
+SIMPLE_PASSWORD_CREDIT = 0.8
+
+COMMON_PASSWORDS = frozenset({
+    'password', 'passw0rd', 'p4ssword', 'p4ssw0rd', 'passwd', 'pw',
+    '123456', '1234567', '12345678', '123456789', '1234567890', '12345',
+    '111111', '000000', '123123', '654321', '987654321', '112233',
+    'qwerty', 'qwertyuiop', 'qwerty123', 'asdfgh', 'zxcvbn', '1q2w3e',
+    '1qaz2wsx', 'qazwsx', 'q1w2e3r4', 'letmein', 'iloveyou', 'welcome',
+    'admin', 'administrator', 'login', 'master', 'monkey', 'dragon',
+    'football', 'baseball', 'soccer', 'hockey', 'basketball', 'superman',
+    'batman', 'starwars', 'shadow', 'sunshine', 'princess', 'michael',
+    'ninja', 'mustang', 'charlie', 'jordan', 'hunter', 'buster',
+    'trustno1', 'whatever', 'freedom', 'secret', 'pass', 'test',
+    'abc123', 'abcd1234', 'aaaaaa', 'lovely', 'donald', 'solo',
+    'buzzdrop', 'buzz', 'onedrive', 'dropbox',
+})
+
+LEET_MAP = {
+    '0': 'o', '1': 'l', '3': 'e', '4': 'a', '5': 's', '7': 't',
+    '8': 'b', '@': 'a', '$': 's', '!': 'i', '€': 'e', '£': 'l',
+}
+
+KEYBOARD_ROWS = ('qwertyuiop', 'asdfghjkl', 'zxcvbnm', '0123456789')
+
+# What JS's \s matches: the WhiteSpace and LineTerminator characters.
+_JS_SPACE = ('\t\n\v\f\r \u00a0\u1680\u2000-\u200a'
+             '\u2028\u2029\u202f\u205f\u3000\ufeff')
+_DIGIT_TAIL = re.compile(f'[0-9]{{{MIN_TAIL_DIGITS},}}\\Z')
+# JS's [\d\W_]: everything but an ASCII letter.
+_TRAILING_NON_LETTERS = re.compile(r'[^A-Za-z]+\Z')
+_PASSPHRASE_SEPARATORS = re.compile(f'[{_JS_SPACE}\\-_.+~|,;:]+')
+_SYMBOL = re.compile(f'[^a-zA-Z0-9{_JS_SPACE}]')
+_NON_ASCII = re.compile(r'[^\x00-\x7f]')
+
+
+def _regex_module():
+    """The regex package, for graphemes and accents as the browser reads them.
+
+    Browsers differ by their ICU version, so no client matches all of them.
+    """
+    try:
+        import regex as _re
+        return _re
+    except ImportError:
+        print(
+            "Error: the 'regex' package is required.\n"
+            "Install it with:  pip install regex",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+
+# Where regex's \X joins too much. Unicode's rule (UAX #29, GB9c) joins a
+# consonant to a virama (a Linker, such as ्) only when a consonant comes
+# before the virama: क्ष is one character. regex also joins it after any other
+# character (a Latin letter, a digit, a vowel sign, the start), where the
+# browser's Intl.Segmenter doesn't, so the CLI would count a character fewer
+# and could accept what the browser refuses (#546). This splits there.
+_CONJUNCT_EXTEND = r'[\p{InCB=Extend}\p{InCB=Linker}]*'
+_UNJOINED_CONJUNCT = (
+    rf'(?<!\p{{InCB=Consonant}}{_CONJUNCT_EXTEND})'
+    rf'(?<=\p{{InCB=Linker}}{_CONJUNCT_EXTEND})'
+    r'(?=\p{InCB=Consonant})'
+)
+
+
+def _graphemes(regex, normalized: str) -> list:
+    """The grapheme clusters of a password, split as Intl.Segmenter splits them."""
+    return [part
+            for cluster in regex.findall(r'\X', normalized)
+            for part in regex.split(_UNJOINED_CONJUNCT, cluster, flags=regex.V1)]
+
+
+def _characters_of(normalized: str) -> list:
+    """The characters of a password as the person typing it sees them.
+
+    Grapheme clusters, each without the accents that make no different
+    letter of it, as charactersOf in passphrase.js (#553).
+    """
+    regex = _regex_module()
+    return [regex.sub(r'(?=\p{Diacritic})\p{M}', '', cluster) or cluster
+            for cluster in _graphemes(regex, normalized)]
+
+
+def _normalize_leet(password: str) -> str:
+    return ''.join(LEET_MAP.get(ch, ch) for ch in password.lower())
+
+
+def _character_pool_size(password: str) -> int:
+    pool = 0
+    if re.search('[a-z]', password):
+        pool += LOWERCASE_POOL_SIZE
+    if re.search('[A-Z]', password):
+        pool += UPPERCASE_POOL_SIZE
+    if re.search('[0-9]', password):
+        pool += DIGIT_POOL_SIZE
+    if _SYMBOL.search(password):
+        pool += SYMBOL_POOL_SIZE
+    if _NON_ASCII.search(password):
+        pool += NON_ASCII_POOL_SIZE
+    return pool or 1
+
+
+def _is_repetition(characters: list) -> bool:
+    for period in range(1, len(characters) // 2 + 1):
+        if len(characters) % period:
+            continue
+        if all(c == characters[i % period] for i, c in enumerate(characters)):
+            return True
+    return False
+
+
+def _sequential_fraction(characters: list) -> float:
+    if len(characters) < 2:
+        return 0
+    lower = [c.lower() for c in characters]
+    sequential = 0
+    for a, b in zip(lower, lower[1:]):
+        if abs(ord(a[0]) - ord(b[0])) == 1:
+            sequential += 1
+            continue
+        for row in KEYBOARD_ROWS:
+            ai, bi = row.find(a), row.find(b)
+            if ai != -1 and bi != -1 and abs(ai - bi) == 1:
+                sequential += 1
+                break
+    return sequential / (len(lower) - 1)
+
+
+def _eff_word_count(password: str) -> int:
+    """How many EFF words the password is, or 0 if it isn't a passphrase."""
+    raw = [t for t in _PASSPHRASE_SEPARATORS.split(password.lower()) if t]
+    # Four EFF words contain a hyphen themselves ('yo-yo', 't-shirt').
+    tokens = []
+    i = 0
+    while i < len(raw):
+        if i + 1 < len(raw) and f'{raw[i]}-{raw[i + 1]}' in _WORD_SET:
+            tokens.append(f'{raw[i]}-{raw[i + 1]}')
+            i += 2
+        else:
+            tokens.append(raw[i])
+            i += 1
+    if not MIN_PASSPHRASE_WORDS <= len(tokens) <= MAX_PASSPHRASE_WORDS:
+        return 0
+    if not all(t in _WORD_SET for t in tokens):
+        return 0
+    return len(tokens)
+
+
+def _rated(bits: float) -> dict:
+    if bits < MIN_ENTROPY_BITS:
+        return {'strength': 'weak', 'bits': bits, 'blocked': True}
+    if bits < STRONG_ENTROPY_BITS:
+        return {'strength': 'fair', 'bits': bits, 'blocked': False}
+    return {'strength': 'strong', 'bits': bits, 'blocked': False}
+
+
+def assess_password(typed: str) -> dict:
+    """How strong a password is, as the browser's assessPassword judges it.
+
+    Returns {'strength', 'bits', 'blocked'}: strength is 'empty', 'common',
+    'weak', 'fair' or 'strong'; blocked means a drop or dropzone must refuse
+    it (common or weak). It underestimates, never overestimates.
+    """
+    if not typed:
+        return {'strength': 'empty', 'bits': 0, 'blocked': False}
+    password = unicodedata.normalize('NFC', typed)
+    characters = _characters_of(password)
+    read = ''.join(characters)
+
+    lowered = read.lower()
+    stripped = _TRAILING_NON_LETTERS.sub('', lowered)
+    if any(_normalize_leet(c) in COMMON_PASSWORDS for c in (lowered, stripped)):
+        return {'strength': 'common', 'bits': COMMON_PASSWORD_BITS, 'blocked': True}
+
+    word_count = _eff_word_count(password)
+    if word_count:
+        return _rated(word_count * _BITS_PER_WORD)
+
+    pool = _character_pool_size(password)
+    bits = len(characters) * math.log2(pool)
+    if _is_repetition(characters) or len(set(characters)) < MIN_DISTINCT_CHARACTERS:
+        bits = min(bits, REPETITIVE_MAX_BITS)
+    if _sequential_fraction(characters) > MAX_SEQUENTIAL_FRACTION:
+        bits = min(bits, SEQUENTIAL_MAX_BITS)
+    if _DIGIT_TAIL.search(read) and re.search('[a-zA-Z]', read[:-MIN_TAIL_DIGITS]):
+        bits -= DIGIT_TAIL_PENALTY_BITS
+    if len(characters) < SIMPLE_PASSWORD_LENGTH and pool <= SIMPLE_POOL_MAX_SIZE:
+        bits = min(bits, len(characters) * math.log2(pool) * SIMPLE_PASSWORD_CREDIT)
+    return _rated(max(0, bits))
+
+
+# What to do instead of a refused password.
+# Fixed text, like every refusal: --help gives the passphrase's length.
+DROP_ADVICE = 'Leave out -p to get a generated passphrase.'
+DROPZONE_ADVICE = 'Use a longer passphrase.'
+COLLECT_ADVICE = 'Leave out -p to type it.'
+
+
+# The refusal of a password from argv with bytes that aren't UTF-8.
+NOT_UTF8_REFUSAL = ("Error: the password is not valid UTF-8 — "
+                     "set your terminal to UTF-8 and type it again.")
+
+
+def _not_utf8(password: str) -> bool:
+    """True for a password from argv with bytes that aren't UTF-8 (Linux).
+
+    Python decodes them as surrogate escapes, which the key derivation
+    can't encode (#546), as with names (#552).
+    """
+    try:
+        password.encode('utf-8')
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
+# The refusal of an empty password.
+EMPTY_REFUSAL = "Error: the password is empty."
+
+
+def _missing_or_not_utf8(password: str, advice: str | None = None) -> str | None:
+    """Why no key can be derived from `password`, or None.
+
+    An empty one is refused with `advice`, if any: no other password helps
+    one that isn't UTF-8.
+    """
+    if not password:
+        return f"{EMPTY_REFUSAL} {advice}" if advice else EMPTY_REFUSAL
+    if _not_utf8(password):
+        return NOT_UTF8_REFUSAL
+    return None
+
+
+def gate_refusal(password: str, advice: str) -> str | None:
+    """Why a drop or a new dropzone can't use `password`, or None if it can.
+
+    The browser's gate in the CLI: missing, common or too weak, followed
+    by `advice` (DROP_ADVICE or DROPZONE_ADVICE).
+
+    The message is fixed text: it says which rule the password fails, never
+    a measure of it. Unlike the browser's meter, stderr ends up in logs, and
+    a password's bits tell a reader how long it is and what it is made of.
+    """
+    unusable = _missing_or_not_utf8(password, advice)
+    if unusable:
+        return unusable
+    result = assess_password(password)
+    if result['strength'] == 'common':
+        return ("Error: password rejected: it is one of the most common "
+                f"passwords. {advice}")
+    if result['blocked']:
+        return (f"Error: password rejected: too weak, under {MIN_ENTROPY_BITS} "
+                f"bits by the web app's estimate. {advice}")
+    return None
+
+
 def _requests():
     """Return the requests module, exiting with a helpful message if missing."""
     try:
@@ -1699,11 +1993,13 @@ def upload_begin(server: str, token: str) -> dict | None:
     return {'file_id': file_id, 'h': bytes.fromhex(h_hex)}
 
 
-def expiry_argument(raw: str) -> str:
+def expiry_argument(raw: str, now: datetime | None = None) -> str:
     """
     --expiry as the server stores it: the exact moment, in UTC. The time
-    must carry its zone (an offset or Z); the server would refuse a
-    wall-clock time alone, and refusing it here wastes no key share.
+    must carry its zone (an offset or Z), and must not have come by `now`
+    (the current moment when None): the server refuses a wall-clock time
+    alone and a drop that would be born dead (#573), and refusing either
+    here wastes no key share.
     """
     # 'Z' for Pythons before 3.11, whose fromisoformat doesn't take it.
     value = raw.strip()
@@ -1715,13 +2011,19 @@ def expiry_argument(raw: str) -> str:
         moment = None
     if moment is None or moment.tzinfo is None:
         raise argparse.ArgumentTypeError(
-            f'{raw!r} needs a time zone, e.g. 2025-12-31T23:59+01:00 '
-            'or 2025-12-31T22:59Z')
+            f'{raw!r} needs a time zone, e.g. 2030-12-31T23:59+01:00 '
+            'or 2030-12-31T22:59Z')
     try:
-        return moment.astimezone(timezone.utc).isoformat(timespec='microseconds')
+        moment = moment.astimezone(timezone.utc)
     except OverflowError:  # outside years 1 to 9999 once in UTC (#526)
         raise argparse.ArgumentTypeError(
             f'{raw!r} is out of range: it must fall in years 1 to 9999 in UTC')
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if moment <= now:
+        raise argparse.ArgumentTypeError(
+            f'{raw!r} has already come: choose a moment ahead')
+    return moment.isoformat(timespec='microseconds')
 
 
 def upload(server: str, token: str, filename: str, encrypted: bytes,
@@ -1970,18 +2272,40 @@ def _dropzone_error(resp, prefix: str = "Error") -> None:
     sys.exit(1)
 
 
-def _dropzone_password(provided: str, confirm: bool = False) -> str:
-    """The -p/--password value, or a getpass prompt (create confirms)."""
-    if provided:
+def _exit_if_refused(refusal: str | None) -> None:
+    """Print a password's refusal (fixed text) and exit 1, if there is one."""
+    if refusal:
+        print(refusal, file=sys.stderr)
+        sys.exit(1)
+
+
+def _given_or_typed_password(provided: str | None) -> str:
+    """The -p/--password value, or one typed at a getpass prompt."""
+    if provided is not None:
         return provided
     import getpass
-    password = getpass.getpass("Dropzone password: ")
-    if not password:
-        print("Error: password is required.", file=sys.stderr)
-        sys.exit(1)
-    if confirm and password != getpass.getpass("Confirm password: "):
-        print("Error: passwords do not match.", file=sys.stderr)
-        sys.exit(1)
+    return getpass.getpass("Dropzone password: ")
+
+
+def _new_dropzone_password(provided: str | None) -> str:
+    """A new zone's password: it must pass the browser's gate, and a typed one is confirmed."""
+    password = _given_or_typed_password(provided)
+    _exit_if_refused(gate_refusal(password, DROPZONE_ADVICE))
+    if provided is None:
+        import getpass
+        if password != getpass.getpass("Confirm password: "):
+            print("Error: passwords do not match.", file=sys.stderr)
+            sys.exit(1)
+    return password
+
+
+def _existing_dropzone_password(provided: str | None) -> str:
+    """An existing zone's password: judged when the zone was made, so only
+    one the key derivation can't encode is refused."""
+    password = _given_or_typed_password(provided)
+    # Typed at the prompt, an empty one needs no advice: type it again.
+    advice = COLLECT_ADVICE if provided is not None else None
+    _exit_if_refused(_missing_or_not_utf8(password, advice))
     return password
 
 
@@ -2014,16 +2338,11 @@ def _report_dropzone_result(server: str, token: str, dropzone_id: str,
 
 def cmd_dropzone_create(args) -> None:
     """`buzz dropzone create` — register a zone, print the request link."""
+    # Before anything is sent, the token setup's login included.
+    password = _new_dropzone_password(args.password)
+
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
-
-    if args.email and not args.notify:
-        print("Error: --email only makes sense together with --notify.",
-              file=sys.stderr)
-        sys.exit(1)
-
-    password = _dropzone_password(args.password,
-                                  confirm=args.password is None)
     secrets_d = create_dropzone_secrets(password)
 
     body = {
@@ -2037,8 +2356,6 @@ def cmd_dropzone_create(args) -> None:
         body['expiry'] = args.expiry
     if args.memo:
         body['memo'] = args.memo
-    if args.email:
-        body['notification_email'] = args.email
 
     resp = _dropzone_request(
         'POST', server, token, '/api/dropzones', json_body=body)
@@ -2119,7 +2436,7 @@ def cmd_dropzone_collect(args) -> None:
               f"{_VERSION_HINT}", file=sys.stderr)
         sys.exit(1)
 
-    password = _dropzone_password(args.password)
+    password = _existing_dropzone_password(args.password)
     master = _derive_master(password, salt)
     v = _hkdf(master, salt, _HKDF_INFO_VER)
     kw = _hkdf(master, salt, _HKDF_INFO_DZ_WRAP)
@@ -2146,8 +2463,9 @@ def cmd_dropzone_collect(args) -> None:
               file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 429:
-        # The rate limit answers 429 too, but only it carries a code; a
-        # bare 429 is this zone's own wrong-password lockout.
+        # The rate limit answers 429 `rate_limited`, which passes in a
+        # minute; any other 429 (`locked`, #577) is this zone's own
+        # wrong-password lockout.
         if _error_body(resp).get('code') == _RATE_LIMITED_CODE:
             print("Error: too many tries in a short time — wait a minute "
                   "and try again.", file=sys.stderr)
@@ -2302,12 +2620,13 @@ def dropzone_main(argv) -> None:
         help='Create a dropzone and print its request link')
     p_create.add_argument(
         '-p', '--password',
-        help='Dropzone password (default: prompted, with confirmation)',
+        help='Dropzone password (default: prompted, with confirmation); '
+             'a weak one is refused, as the web app refuses it',
     )
     p_create.add_argument(
         '--expiry', metavar='DATETIME', type=expiry_argument,
         help='Optional expiry: an ISO time with its zone, '
-             'e.g. 2025-12-31T23:59+01:00',
+             'e.g. 2030-12-31T23:59+01:00',
     )
     p_create.add_argument(
         '--memo', metavar='TEXT',
@@ -2315,11 +2634,7 @@ def dropzone_main(argv) -> None:
     )
     p_create.add_argument(
         '--notify', action='store_true',
-        help='Email you when a submission lands',
-    )
-    p_create.add_argument(
-        '--email', metavar='ADDR',
-        help='Notification address for --notify (default: account email)',
+        help="Email you, at your account's address, when a submission lands",
     )
     p_create.set_defaults(func=cmd_dropzone_create)
 
@@ -2385,7 +2700,8 @@ def main():
     parser.add_argument('file', help='File to share')
     parser.add_argument(
         '-p', '--password',
-        help=f'Encryption password (default: random {PASSPHRASE_WORDS}-word passphrase)',
+        help=f'Encryption password (default: random {PASSPHRASE_WORDS}-word passphrase); '
+             'a weak one is refused, as the web app refuses it',
     )
     parser.add_argument(
         '-z', '--zip',
@@ -2396,7 +2712,7 @@ def main():
         '--expiry',
         metavar='DATETIME',
         type=expiry_argument,
-        help='Optional expiry: an ISO time with its zone, e.g. 2025-12-31T23:59+01:00',
+        help='Optional expiry: an ISO time with its zone, e.g. 2030-12-31T23:59+01:00',
     )
     parser.add_argument(
         '--server',
@@ -2412,13 +2728,22 @@ def main():
     )
     args = parser.parse_args()
 
-    token, server = read_token_file(
-        server_override=args.server, insecure=args.insecure)
-
     if not os.path.exists(args.file):
         print(f"Error: file or directory not found: {_shown_name(args.file)}",
               file=sys.stderr)
         sys.exit(1)
+
+    # Determine password, before anything is sent: the browser refuses the
+    # same ones, and the server never sees it to refuse it (#546).
+    password = args.password
+    password_generated = password is None
+    if password_generated:
+        password = generate_passphrase()
+    else:
+        _exit_if_refused(gate_refusal(password, DROP_ADVICE))
+
+    token, server = read_token_file(
+        server_override=args.server, insecure=args.insecure)
 
     is_dir = os.path.isdir(args.file)
     should_zip = args.zip or is_dir
@@ -2433,12 +2758,6 @@ def main():
             file=sys.stderr,
         )
         sys.exit(1)
-
-    # Determine password
-    password = args.password
-    password_generated = password is None
-    if password_generated:
-        password = generate_passphrase()
 
     # Zip or read the file
     if should_zip:

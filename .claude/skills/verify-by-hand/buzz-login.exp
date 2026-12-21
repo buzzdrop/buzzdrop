@@ -1,0 +1,36 @@
+#!/usr/bin/expect -f
+# The CLI's first run, typed on a real tty: it logs in to the App started by
+# serve-app.sh and writes <state-dir>/home/.buzz_token. It runs
+# `buzz dropzone list`, which needs a token, so setup runs first; the list
+# only reads, so no drop or dropzone is made. (Naming a missing file no
+# longer works: the CLI reports it before setup, #546.)
+#
+#   .claude/skills/verify-by-hand/buzz-login.exp <state-dir> <url> [user] [password] [label]
+#
+# Defaults: demo / demo-login-password, the label offered by the CLI (Enter).
+# To watch a change to the setup prompts themselves, run buzz.sh in a
+# Terminal tab instead and answer by hand.
+set timeout 30
+set dir [file dirname [file normalize [info script]]]
+set state [lindex $argv 0]
+set url [lindex $argv 1]
+set user [expr {[llength $argv] > 2 ? [lindex $argv 2] : "demo"}]
+set pass [expr {[llength $argv] > 3 ? [lindex $argv 3] : "demo-login-password"}]
+set label [expr {[llength $argv] > 4 ? [lindex $argv 4] : ""}]
+if {$state eq "" || $url eq ""} { puts "usage: buzz-login.exp <state-dir> <url> \[user\] \[password\] \[label\]"; exit 2 }
+
+# Tcl's `file delete` does nothing, without an error, when the path is
+# missing, so a fresh state dir (no home/ yet) is fine here.
+file delete "$state/home/.buzz_token"
+log_user 1
+spawn "$dir/buzz.sh" $state dropzone list --server $url
+expect {
+    "Username: " { send "$user\r"; exp_continue }
+    "Password: " { send "$pass\r"; exp_continue }
+    -re "Token label \[^\n]*: " { send "$label\r"; exp_continue }
+    timeout { puts "\nbuzz-login: timed out"; exit 1 }
+    eof
+}
+if {[file exists "$state/home/.buzz_token"]} { puts "\nbuzz-login: token saved in $state/home/.buzz_token"; exit 0 }
+puts "\nbuzz-login: no token was saved"
+exit 1

@@ -2,6 +2,7 @@ import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { COPIED_FLASH_MS, FAILED_FLASH_MS } from '../../../static/js/features/clipboard-feedback/index.js';
 import { METER_FULL_BITS } from '../../../static/js/features/password-gate/index.js';
+import { DROP_FORM_BYTES, maxDropFileBytes, maxDropNoteBytes } from '../../../static/js/features/share-protocol/index.js';
 import { settleClipboard } from '../support/clipboard.js';
 import { PASSWORDS, openUploadPage, screen } from '../support/pages/upload.js';
 
@@ -466,6 +467,81 @@ describe('index page', () => {
         });
     });
 
+    describe('what is too large for the server, refused with nothing sent', () => {
+        // A request this big has room for a short note or file only. The note
+        // and the file's name have two-byte letters: the cap counts bytes.
+        const REQUEST_BYTES = DROP_FORM_BYTES + 256;
+        const NO_OPTIONS = { expiry: '', privateNote: '', notifyOnOpen: false, notificationEmail: '' };
+        // 'żó' is 2 characters and 4 bytes, so padding to 2 characters fewer
+        // than the byte limit gives a note of exactly that many bytes.
+        const LONGEST_NOTE = 'żó'.padEnd(maxDropNoteBytes(REQUEST_BYTES, NO_OPTIONS) - 2, 'x');
+        const FILE_NAME = 'żółć.pdf';
+        const LONGEST_FILE = maxDropFileBytes(REQUEST_BYTES, FILE_NAME, NO_OPTIONS);
+        const MEMO = 'for the auditor';
+        /** @param {number} size */
+        const fileOf = (size) => ({ name: FILE_NAME, bytes: new Uint8Array(size) });
+
+        it('the longest file and the longest note that fit in a request are sent', async () => {
+            const withFile = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+            await withFile.sendFile(fileOf(LONGEST_FILE));
+            expect(withFile.navigatedTo()).toHaveLength(1);
+
+            const withNote = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+            await withNote.sendNote(LONGEST_NOTE);
+            expect(withNote.navigatedTo()).toHaveLength(1);
+        });
+
+        it('a file one byte longer than fits in a request', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+
+            await upload.sendFile(fileOf(LONGEST_FILE + 1));
+
+            expect(fileField()).toHaveAccessibleDescription('That file is too large for this server.');
+            expect(upload.sendError()).toBe('');
+            expect(upload.requestsSent()).toEqual([]);
+        });
+
+        it('a note one byte longer than fits in a request', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+
+            await upload.sendNote(`${LONGEST_NOTE}x`);
+
+            expect(screen.getByLabelText('Your note')).toHaveAccessibleDescription('That note is too large for this server.');
+            expect(upload.requestsSent()).toEqual([]);
+        });
+
+        it('the memo takes room in the request: a file that fits alone is refused with one', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+            await upload.setSendOptions({ memo: MEMO });
+
+            await upload.sendFile(fileOf(LONGEST_FILE));
+
+            expect(fileField()).toHaveAccessibleDescription('That file is too large for this server.');
+            expect(upload.requestsSent()).toEqual([]);
+        });
+
+        it('the longest file that fits with the memo is sent', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+            await upload.setSendOptions({ memo: MEMO });
+
+            await upload.sendFile(fileOf(maxDropFileBytes(REQUEST_BYTES, FILE_NAME, { ...NO_OPTIONS, privateNote: MEMO })));
+
+            expect(upload.navigatedTo()).toHaveLength(1);
+        });
+
+        it('a memo typed while the file is read is not sent: the drop goes as it was checked', async () => {
+            const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
+
+            await upload.sendFile(fileOf(LONGEST_FILE), PASSWORDS.strong, {
+                whileReadingFile: () => upload.setSendOptions({ memo: MEMO }),
+            });
+
+            expect(upload.navigatedTo()).toHaveLength(1);
+            const sent = upload.requestsSent().find((request) => new URL(request.url).pathname === '/upload');
+            expect(sent?.body instanceof FormData && sent.body.get('private_note')).toBeNull();
+        });
+    });
+
     describe('upload progress', () => {
         it('the bar stands in for the share button and counts the upload up', async () => {
             const upload = openUploadPage({ account: 'no-shares' });
@@ -494,8 +570,8 @@ describe('index page', () => {
 
             await upload.sendNote('the gate code', SIX_WORDS, { server: 'too-large' });
 
-            expect(upload.sendError()).toBe('The drop is too large to send.');
-            expect(screen.getByText('The drop is too large to send.')).toHaveRole('alert');
+            expect(upload.sendError()).toBe('That note is too large for this server.');
+            expect(screen.getByText('That note is too large for this server.')).toHaveRole('alert');
         });
 
         it('an expired session says to log in again', async () => {
@@ -525,7 +601,43 @@ describe('index page', () => {
             await upload.send();
 
             expect(upload.sendError()).toBe('');
-            expect(screen.queryByText('The drop is too large to send.')).not.toBeInTheDocument();
+            expect(screen.queryByText('That note is too large for this server.')).not.toBeInTheDocument();
+            expect(upload.requestsSent()).toHaveLength(requests);
+        });
+    });
+
+    describe('the expiry (#573)', () => {
+        // The page's clock stands at NOW in the driver: 06:00 in New York
+        // on 7 January 2025 (vitest.config.js pins the zone).
+        it('a moment that has come is refused before anything is sent', async () => {
+            const upload = openUploadPage({ account: 'no-shares' });
+            await upload.setSendOptions({ expiry: '2025-01-07T06:00' });
+            const requests = upload.requestsSent().length;
+
+            await upload.sendNote('the gate code', SIX_WORDS);
+
+            expect(upload.sendError()).toBe('Choose a valid expiry time.');
+            expect(upload.requestsSent()).toHaveLength(requests);
+        });
+
+        it('a moment a minute ahead goes out, and the server takes it', async () => {
+            const upload = openUploadPage({ account: 'no-shares' });
+            await upload.setSendOptions({ expiry: '2025-01-07T06:01' });
+
+            await upload.sendNote('the gate code', SIX_WORDS);
+
+            expect(upload.sendError()).toBe('');
+            expect(upload.navigatedTo()).toHaveLength(1);
+        });
+
+        it('a half-filled field is refused, not sent as no expiry', async () => {
+            const upload = openUploadPage({ account: 'no-shares' });
+            upload.leaveExpiryHalfFilled('send');
+            const requests = upload.requestsSent().length;
+
+            await upload.sendNote('the gate code', SIX_WORDS);
+
+            expect(upload.sendError()).toBe('Choose a valid expiry time.');
             expect(upload.requestsSent()).toHaveLength(requests);
         });
     });
@@ -840,6 +952,59 @@ describe('index page', () => {
             // zone), sent as the exact moment (#250).
             expect(upload.dropzoneOptionsSent())
                 .toEqual([{ expiry: '2099-01-31T17:00:00.000Z', memo: 'Signed contract', notify: true }]);
+        });
+
+        it('refuses an expiry that has come before anything is sent (#573)', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ expiry: '2025-01-07T06:00' });
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(false);
+            expect(upload.dropzoneCreates()).toBe(0);
+            expect(screen.getByText('Choose a valid expiry time.')).toHaveRole('alert');
+        });
+
+        it('creates the dropzone with an expiry a minute ahead (#573)', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ expiry: '2025-01-07T06:01' });
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(true);
+            expect(upload.dropzoneOptionsSent())
+                .toEqual([{ expiry: '2025-01-07T11:01:00.000Z', memo: null, notify: false }]);
+        });
+
+        it('refuses a half-filled expiry instead of sending none (#573)', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            upload.leaveExpiryHalfFilled('dropzone');
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(false);
+            expect(upload.dropzoneCreates()).toBe(0);
+            expect(screen.getByText('Choose a valid expiry time.')).toHaveRole('alert');
+        });
+
+        // The page rendered the box enabled, but the server can no longer
+        // send the notification by the time Create is pressed (#575).
+        it.each(/** @type {const} */ ([
+            ['notifications-off', 'This server can\'t send notifications — create the dropzone without one.'],
+            ['account-email-removed', 'Notifications need an email on your account — ask your admin.'],
+            ['account-email-invalid', 'The email on your account isn\'t valid — ask your admin.'],
+        ]))('says why it can\'t notify on a submission when the server is %s', async (server, message) => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'with-email' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ notify: true });
+
+            await upload.createDropzone({ server });
+
+            expect(await screen.findByText(message)).toBeVisible();
+            expect(upload.dropzoneCreated()).toBe(false);
         });
 
         it('sends none of the options when they are left alone', async () => {
