@@ -12,14 +12,16 @@ const encoder = new TextEncoder();
 export const ITERATIONS = 600000;
 
 /**
- * The master key: PBKDF2-SHA256(password, salt, 600k) → 32 bytes.
+ * The master key: PBKDF2-SHA256(NFC(password), salt, 600k) → 32 bytes.
+ * NFC first, as the CLI does (#574): an accent typed as one code point or
+ * as a letter and a combining mark is the same password.
  * @param {string} password
  * @param {Bytes} salt
  * @returns {Promise<Bytes>}
  */
 export async function pbkdf2Master(password, salt) {
     const keyMaterial = await globalThis.crypto.subtle.importKey(
-        'raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+        'raw', encoder.encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
     return new Uint8Array(await globalThis.crypto.subtle.deriveBits(
         { name: 'PBKDF2', salt, iterations: ITERATIONS, hash: 'SHA-256' },
         keyMaterial, 256));

@@ -89,6 +89,16 @@ test('a submission round-trips: seal under s, open with the zone password', asyn
     assert.equal(bytesToHex(new Uint8Array(digest)), sealed.receiptHash);
 });
 
+test('a dropzone password opens whether its accents are written apart or not (#574)', async () => {
+    // NFD at creation, NFC when collecting: both clients derive from NFC
+    const secrets = await createDropzoneSecrets('Ze\u0301ro zaz\u0307o\u0301\u0142c\u0301 1234');
+    const sealed = await sealSubmission(encoder.encode('x'), 'n.txt', secrets.s);
+
+    const attempt = await openDropzone(hexToBytes(secrets.salt)).unlock('Z\u00e9ro za\u017c\u00f3\u0142\u0107 1234');
+    assert.equal(bytesToHex(attempt.verifier), secrets.v);
+    assert.deepEqual((await attempt.finish(secrets.ws, sealed.wk, sealed.blob)).data, encoder.encode('x'));
+});
+
 test('a wrong password unwraps nothing', async () => {
     const secrets = await createDropzoneSecrets(PASSWORD);
     const sealed = await sealSubmission(encoder.encode('x'), 'n.txt', secrets.s);

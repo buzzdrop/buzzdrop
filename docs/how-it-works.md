@@ -4,7 +4,7 @@ The user-facing account of what happens when you share a file or a note with Buz
 
 The design behind it, and the reasoning for each choice, is in [`true-one-time.md`](true-one-time.md) (§3 for what no design can fix, §6.3–6.7 for the key-release protocol). This doc doesn't argue the design; it describes it.
 
-<!-- how-it-works-fingerprint: sha256:c0bc64c9739b13f3c2626019c1e052b46ba60e38982aa5c91724d5c316fa027b -->
+<!-- how-it-works-fingerprint: sha256:bdcbceaccdcc343d7c418704168f3dbd2b671de44c2b710492046c0537632acf -->
 
 > **Keeping this true.** The fingerprint above is a hash of the code that defines the flow: the recorded protocol contract, the browser crypto (drops and dropzone submissions), the `buzz` CLI's crypto, upload and passphrase code, the web app's passphrase length, the database schema, the key-release and dropzone defaults, and the server code that releases, serves, expires and deletes a drop or a dropzone submission (the `app.py` routes and `db/sqlite_backend.py` transactions behind each step). `tests/unit/test_how_it_works_fingerprint.py` recomputes it and fails when that code changes. When it fails, re-read this doc against the change, fix what is now wrong (and, if a claim the Website's explainer makes has changed, open an issue in `buzzdrop/website`), and only then paste the new fingerprint from the test's message. The `CLAUDE.md` note "Explainer — keep in step" says the same for reviewers.
 
@@ -55,7 +55,7 @@ The recipient's side (steps 5–7) always runs in a browser, whichever sender wa
 ### 2. Encrypt where you are
 
 - **Who acts:** the sender's browser or terminal, alone. Nothing crosses the wire.
-- **What happens:** the password goes through PBKDF2-SHA256 with 600,000 iterations and a random salt. Two keys are derived from the result with HKDF: `Kp` (for encryption) and the verifier `V` (for proving the password later). The file key is `HKDF(Kp ‖ H)`, so it needs both the password and the server's share. A random 32-byte receipt is put in front of the content, and the whole thing is encrypted with AES-GCM.
+- **What happens:** the password, normalized to Unicode NFC so that an accent typed as one character or as a letter and a mark is the same password ([#574](https://github.com/buzzdrop/buzzdrop/issues/574)), goes through PBKDF2-SHA256 with 600,000 iterations and a random salt. Two keys are derived from the result with HKDF: `Kp` (for encryption) and the verifier `V` (for proving the password later). The file key is `HKDF(Kp ‖ H)`, so it needs both the password and the server's share. A random 32-byte receipt is put in front of the content, and the whole thing is encrypted with AES-GCM.
 - **What the server sees:** nothing. The password and `Kp` never leave the device.
 - **Never sees:** the password, `Kp` and the content.
 - **Why:** whoever has the ciphertext and `H` but not the password still can't decrypt, and whoever has the ciphertext and the password but not `H` can't either. The receipt is how the recipient will later prove they decrypted it.
@@ -133,7 +133,7 @@ The same guarantees, direction reversed: a requester creates a one-time dropzone
 ### 1. Create the dropzone and get a request link
 
 - **Who acts:** the requester's browser, then the server.
-- **What happens:** the browser draws a random dropzone secret `s` and derives two keys from the dropzone password (PBKDF2-SHA256, 600,000 iterations, random salt): `Kw` for wrapping and the verifier `V` for proving the password later. It wraps `s` into `wS = AES-GCM(Kw, s)` and derives the submit verifier `SV = HKDF(s)` — proof that a submitter holds the link.
+- **What happens:** the browser draws a random dropzone secret `s` and derives two keys from the dropzone password (normalized to NFC as a drop's is, then PBKDF2-SHA256, 600,000 iterations, random salt): `Kw` for wrapping and the verifier `V` for proving the password later. It wraps `s` into `wS = AES-GCM(Kw, s)` and derives the submit verifier `SV = HKDF(s)` — proof that a submitter holds the link.
 - **What crosses the wire:** `POST /api/dropzones` with the salt, `wS`, `V` and `SV`, signed in by the requester's session or API token. The server answers with a `dropzone_id`.
 - **What the server sees:** the salt, `wS`, `V`, `SV`, an optional expiry, an optional memo and an optional notification address. As for a drop, an expiry that has already come is refused.
 - **Never sees:** `s` and the password.

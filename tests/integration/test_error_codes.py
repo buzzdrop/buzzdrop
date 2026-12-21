@@ -679,7 +679,8 @@ def test_upload_without_a_file_from_an_api_client(app, client, key_share):
     file_id, _h = key_share()
     response = client.post(
         '/upload', content_type='multipart/form-data', headers=api_token_headers(app),
-        data={'file_id': file_id, 'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32})
+        data={'file_id': file_id, 'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
+              'protocol': app_module.SHARE_PROTOCOL_VERSION})
     assert_refused(response, 400, 'invalid_upload', 'No file part')
 
 
