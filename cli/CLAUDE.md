@@ -19,3 +19,11 @@ It encrypts with the same `BKV3` format as the browser and runs the same two-pha
 Its crypto, upload and passphrase functions are part of the `docs/how-it-works.md` fingerprint; the exact list is the `'cli/buzz'` entry of `FUNCTIONS` in `tests/unit/test_how_it_works_fingerprint.py`.
 
 The CLI is released with the app, one version for both (ADR-0004). A version tag builds the binary with `VERSION` stamped (`buzz --version`; `dev` from source) and attaches it to the version's GitHub Release (`.github/workflows/release-cli.yml`). A pull request that touches `cli/` builds and smoke-tests it without releasing. `VERSION = 'dev'` must stay one line of exactly that form: the workflow replaces it.
+
+## Protocol version (#346)
+
+`PROTOCOL_VERSION` is the share-format version buzz declares on `/upload/begin` and `/upload`; the server answers with the version it speaks (`SHARE_PROTOCOL_VERSION` in `app.py`) and refuses a missing or mismatched declaration with `protocol_mismatch`, so an outdated buzz fails fast before any ciphertext is produced. When the share format changes — including subtler breaks like a receipt-layout or key-derivation-label change that leaves the envelope bytes looking the same — bump both constants in the same release. `SHARE_PROTOCOL_VERSION` and `PROTOCOL_VERSION` are both fingerprinted (`MODULE_ASSIGNMENTS`), so a bump forces a re-read of `docs/how-it-works.md`.
+
+The handshake guards honest clients: the server doesn't validate the envelope itself (it never checks crypto — tests upload arbitrary bytes), so a patched binary can still declare `BKV3` and send a blob no current client can read. That gains an attacker nothing — the drop is dead on arrival — but the declaration is not a cryptographic lock.
+
+`release-cli.yml` doesn't read `PROTOCOL_VERSION`, but it doesn't need to: the binary ships stamped with the app's version, and a protocol bump is a change to both sides in one release (ADR-0004), so the version a user downloads always matches the server that version runs.

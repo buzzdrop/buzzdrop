@@ -5,7 +5,7 @@ from flask import url_for, session
 
 import io
 from urllib.parse import urlparse
-from app import DROPZONE_MEMO_MAX_LENGTH
+from app import DROPZONE_MEMO_MAX_LENGTH, SHARE_PROTOCOL_VERSION
 from tokens import TOKEN_LABEL_MAX_LENGTH
 from conftest import envelope
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
@@ -33,6 +33,7 @@ def upload_file_for_user(client, app, files_store, filename, content, username_f
         'file_id': file_id,
         'key_verifier': 'cc' * 32,
         'receipt_hash': hashlib.sha256(receipt).hexdigest(),
+        'protocol': SHARE_PROTOCOL_VERSION,
         'csrf_token': 'test-csrf-token',
     }
     # Make sure to use the logged-in client to POST
@@ -323,6 +324,7 @@ def test_index_logged_in_user_sees_own_private_note(client, app, files_store):
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         content_type='multipart/form-data',

@@ -80,7 +80,7 @@ def post_upload(client, file_id, xhr=True):
         headers={'X-Requested-With': 'XMLHttpRequest'} if xhr else {},
         data={'file': (io.BytesIO(ENVELOPE), 'a.txt'), 'file_id': file_id,
               'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
-              'csrf_token': CSRF_TOKEN})
+              'protocol': app_module.SHARE_PROTOCOL_VERSION, 'csrf_token': CSRF_TOKEN})
 
 
 def test_upload_to_a_finished_share(client, key_release_upload):
@@ -210,7 +210,7 @@ def upload_body(file_id):
     return multipart_request({
         'file': (io.BytesIO(ENVELOPE), 'a.txt'), 'file_id': file_id,
         'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
-        'csrf_token': CSRF_TOKEN})
+        'protocol': app_module.SHARE_PROTOCOL_VERSION, 'csrf_token': CSRF_TOKEN})
 
 
 def test_upload_as_large_as_the_limit(client, app, key_share, restore_config):
@@ -244,7 +244,7 @@ def note_upload_body(file_id):
     return multipart_request({
         'note_text': long_note_text(OVER_FLASKS_FIELD_LIMIT), 'type': 'text', 'file_id': file_id,
         'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
-        'csrf_token': CSRF_TOKEN})
+        'protocol': app_module.SHARE_PROTOCOL_VERSION, 'csrf_token': CSRF_TOKEN})
 
 
 def test_upload_of_a_note_as_large_as_the_limit(client, app, key_share, restore_config):
@@ -679,7 +679,8 @@ def test_upload_without_a_file_from_an_api_client(app, client, key_share):
     file_id, _h = key_share()
     response = client.post(
         '/upload', content_type='multipart/form-data', headers=api_token_headers(app),
-        data={'file_id': file_id, 'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32})
+        data={'file_id': file_id, 'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32,
+              'protocol': app_module.SHARE_PROTOCOL_VERSION})
     assert_refused(response, 400, 'invalid_upload', 'No file part')
 
 

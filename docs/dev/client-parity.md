@@ -102,7 +102,7 @@ When a change touches a rule below, update its row in the same PR.
 | The browser maps every server `code` to its own text. The CLI prints `Server returned <status>: <error>`, with `(<code>)` on dropzone calls only | **Intended**: the CLI shows the server's English. Add the `code` on upload errors too, for scripts (#576) |
 | The CLI prints `Share link:`; `CONTEXT.md` says **drop link** (_share link_ is on its _Avoid_ list) | **Bug** (wording) #576 |
 | `templates/_dropzones_strings.html` held the strings of the old in-list collect, which no script read | Fixed by #575 |
-| `/upload`'s protocol refusals (`invalid_upload`, `share_unavailable`, `share_not_owned`, `upload_failed`) have no text of their own on the New drop page, which says "Could not send the drop" | **Intended**: none of them is the user's doing |
+| `/upload`'s protocol refusals (`invalid_upload`, `share_unavailable`, `share_not_owned`, `upload_failed`, `protocol_mismatch`) have no text of their own on the New drop page, which says "Could not send the drop" | **Intended**: none of them is the user's doing |
 
 ## Offered by one client only
 

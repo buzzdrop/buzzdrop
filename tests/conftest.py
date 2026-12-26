@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 import timestamps
 from timestamps import now_iso, to_utc_iso
-from app import app as flask_app, get_backend, get_files_store, limiter # Import necessary items from your app
+from app import SHARE_PROTOCOL_VERSION, app as flask_app, get_backend, get_files_store, limiter # Import necessary items from your app
 from auth import get_users
 from db.sqlite_backend import MAX_SQLITE_INTEGER  # noqa: F401  (tests import it from here)
 
@@ -477,6 +477,7 @@ def key_release_upload(client, key_share):
         form['file_id'] = file_id
         form['key_verifier'] = verifier
         form['receipt_hash'] = receipt_hash
+        form.setdefault('protocol', SHARE_PROTOCOL_VERSION)
         form.setdefault('csrf_token', CSRF_TOKEN)
         if headers is None:
             headers = {'X-Requested-With': 'XMLHttpRequest'} if xhr else {}

@@ -3,6 +3,7 @@ from markupsafe import escape
 import os
 import re
 from flask import url_for, session, current_app
+from app import SHARE_PROTOCOL_VERSION
 
 from unittest import mock
 
@@ -35,6 +36,7 @@ def upload_file_for_user(client, app, files_store, filename, content, username_f
         'file_id': file_id,
         'key_verifier': 'cc' * 32,
         'receipt_hash': hashlib.sha256(receipt).hexdigest(),
+        'protocol': SHARE_PROTOCOL_VERSION,
         'csrf_token': 'test-csrf-token',
     }
     client.post(url_for('upload_file'), data=file_data, content_type='multipart/form-data')
@@ -105,7 +107,8 @@ def test_upload_file_no_file_part(client, key_share):
     response = client.post(
         url_for('upload_file'),
         data={'file_id': file_id, 'key_verifier': 'cc' * 32,
-              'receipt_hash': 'aa' * 32, 'csrf_token': 'test-csrf-token'},
+              'receipt_hash': 'aa' * 32, 'protocol': SHARE_PROTOCOL_VERSION,
+              'csrf_token': 'test-csrf-token'},
         follow_redirects=True,
     )
     assert b'The server would not accept the drop' in response.data
@@ -121,6 +124,7 @@ def test_upload_file_no_selected_file(client, key_share):
             'file_id': file_id,
             'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
         },
         follow_redirects=True,
@@ -136,6 +140,7 @@ def test_upload_file_disallowed_extension(client, app, key_share):
         'file_id': file_id,
         'key_verifier': 'cc' * 32,
             'receipt_hash': 'aa' * 32,
+            'protocol': SHARE_PROTOCOL_VERSION,
             'csrf_token': 'test-csrf-token',
     }
     response = client.post(url_for('upload_file'), data=data, content_type='multipart/form-data', follow_redirects=True)
