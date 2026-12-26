@@ -149,10 +149,12 @@ def test_a_submission_is_saved_whole_whatever_its_chunks(
     assert (tmp_path / NAME).read_bytes() == data
 
 
-# "1 attempts" is #559: the pattern takes either form, so the fix keeps it.
+# "1 attempts" was #559; #576 gives the singular its own form, as the
+# browser's "Incorrect password. 1 attempt remaining." does.
 @pytest.mark.parametrize('remaining, words', [
-    (1, r'incorrect password \(1 attempts? remaining\)'),
+    (1, r'incorrect password \(1 attempt remaining\)'),
     (0, r'incorrect password \(0 attempts remaining\)'),
+    (2, r'incorrect password \(2 attempts remaining\)'),
     (None, r'incorrect password\.'),
 ])
 def test_a_wrong_password_says_how_many_attempts_are_left(monkeypatch, capsys, remaining, words):
@@ -295,6 +297,113 @@ def test_a_submission_whose_answer_never_comes_says_it_is_lost_if_the_server_got
             server=None, insecure=False, dropzone_id='dz-1', password='pw', output=None))
 
     assert f'If the server got the request, {buzz._SUBMISSION_LOST}.' in capsys.readouterr().err
+
+
+# --- `buzz dropzone list` states, and collect's wording (#576) -------------
+#
+# The CLI shows the browser's five states (`zoneState`), checks a lock
+# before asking for the password, and gives each 410 `code` its own line.
+
+
+@pytest.mark.parametrize('zone, state', [
+    ({'status': 'expired', 'collected_at': 'x', 'attempts_remaining': 0,
+      'link_consumed_at': 'x'}, 'expired'),
+    ({'status': 'active', 'collected_at': 'x', 'attempts_remaining': 0,
+      'link_consumed_at': 'x'}, 'collected'),
+    ({'status': 'active', 'collected_at': None, 'attempts_remaining': 0,
+      'link_consumed_at': 'x'}, 'locked'),
+    ({'status': 'active', 'collected_at': None, 'attempts_remaining': 3,
+      'link_consumed_at': 'x'}, 'ready'),
+    ({'status': 'active', 'collected_at': None, 'attempts_remaining': 3,
+      'link_consumed_at': None}, 'awaiting'),
+    # An older server names no attempts_remaining: no `locked`, as the
+    # browser computes it (None is not 0).
+    ({'status': 'active', 'link_consumed_at': 'x'}, 'ready'),
+])
+def test_the_list_shows_the_browsers_five_states(monkeypatch, capsys, zone, state):
+    zone.setdefault('id', 'dz-1')
+    monkeypatch.setattr(buzz, '_dropzone_request',
+                        lambda *_args, **_kwargs: _Answer({'dropzones': [zone]}))
+    monkeypatch.setattr(buzz, 'read_token_file',
+                        lambda **_kwargs: ('token', 'https://buzz.example'))
+    buzz.cmd_dropzone_list(argparse.Namespace(server=None, insecure=False))
+
+    assert re.search(rf'\b{state}\b', capsys.readouterr().out)
+
+
+def _zone(**fields):
+    base = {'salt': SALT, 'status': 'active',
+            'submission': {'wk': WK, 'type': 'file'}}
+    base.update(fields)
+    return base
+
+
+def _collect_zone(monkeypatch, zone, password='pw'):
+    """Run collect against a server answering `zone`; release is never
+    reached unless the caller stubs it."""
+
+    def respond(_method, _server, _token, path, **_kwargs):
+        if path.endswith('/release'):
+            raise AssertionError('release was called')
+        return _Answer(zone)
+
+    monkeypatch.setattr(buzz, '_dropzone_request', respond)
+    monkeypatch.setattr(buzz, 'read_token_file',
+                        lambda **_kwargs: ('token', 'https://buzz.example'))
+    with pytest.raises(SystemExit):
+        buzz.cmd_dropzone_collect(argparse.Namespace(
+            server=None, insecure=False, dropzone_id='dz-1',
+            password=password, output=None))
+
+
+def test_a_locked_dropzone_is_refused_before_the_password(monkeypatch, capsys):
+    _collect_zone(monkeypatch, _zone(attempts_remaining=0), password=None)
+    assert 'this dropzone is locked' in capsys.readouterr().err
+
+
+def test_a_collected_dropzone_says_so_before_the_password(monkeypatch, capsys):
+    _collect_zone(monkeypatch, _zone(collected_at='2026-01-01T00:00:00+00:00'),
+                  password=None)
+    assert 'this submission was already collected' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('code, words', [
+    ('released', r'already released.*no longer be collected'),
+    ('expired', r'this dropzone has expired'),
+    ('collected', r'no longer be collected'),
+    (None, r'no longer be collected'),
+])
+def test_a_410_on_release_names_what_is_gone(monkeypatch, capsys, code, words):
+    def respond(_method, _server, _token, path, **_kwargs):
+        if path.endswith('/release'):
+            refusal = _Answer({} if code is None else {'code': code, 'error': 'x'})
+            refusal.ok, refusal.status_code = False, 410
+            return refusal
+        return _Answer(_zone())
+
+    monkeypatch.setattr(buzz, '_dropzone_request', respond)
+    monkeypatch.setattr(buzz, 'read_token_file',
+                        lambda **_kwargs: ('token', 'https://buzz.example'))
+    with pytest.raises(SystemExit):
+        buzz.cmd_dropzone_collect(argparse.Namespace(
+            server=None, insecure=False, dropzone_id='dz-1',
+            password='pw', output=None))
+
+    assert re.search(words, capsys.readouterr().err)
+
+
+@pytest.mark.parametrize('code, words', [
+    ('collected', r'this submission was already collected'),
+    ('claimed', r'collect ticket is no longer valid'),
+    ('expired', r'this dropzone has expired'),
+    (None, r'this submission was already collected'),
+])
+def test_a_410_on_submission_names_what_is_gone(monkeypatch, capsys, code, words):
+    refusal = _Answer({} if code is None else {'code': code, 'error': 'x'})
+    refusal.ok, refusal.status_code = False, 410
+    _collect_answered_with(monkeypatch, None, refusal)
+
+    assert re.search(words, capsys.readouterr().err)
 
 
 # --- `buzz dropzone create --notify` (#575) ---------------------------------

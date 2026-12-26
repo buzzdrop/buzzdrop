@@ -1658,6 +1658,9 @@ def setup_token(server_override: str = None,
         error = _error_field(resp, 'error', '')
         if error is not _NOT_JSON:
             msg += f": {error}"
+        code = _error_field(resp, 'code')
+        if code is not _NOT_JSON and code:
+            msg += f" ({code})"
         print(f"Error: {msg}", file=sys.stderr)
         sys.exit(1)
 
@@ -1923,7 +1926,10 @@ def _server_refusal(resp) -> None:
     """Print an unexplained non-2xx reply plus the version hint; exit."""
     msg = f"Server returned {resp.status_code}"
     try:
-        msg += f": {resp.json().get('error', '')}"
+        body = resp.json()
+        msg += f": {body.get('error', '')}"
+        if body.get('code'):
+            msg += f" ({body['code']})"
     except Exception:
         pass
     print(f"Error: {msg}\n{_VERSION_HINT}", file=sys.stderr)
@@ -2377,8 +2383,21 @@ def cmd_dropzone_create(args) -> None:
     print("exactly one submission; your dropzone password opens it once.")
 
 
+def _dropzone_state(zone: dict) -> str:
+    """The browser's five states (`zoneState`), from the same fields."""
+    if zone.get('status') == 'expired':
+        return 'expired'
+    if zone.get('collected_at'):
+        return 'collected'
+    if zone.get('attempts_remaining') == 0:
+        return 'locked'
+    if zone.get('link_consumed_at'):
+        return 'ready'
+    return 'awaiting'
+
+
 def cmd_dropzone_list(args) -> None:
-    """`buzz dropzone list` — your zones: status, link, submission, memo."""
+    """`buzz dropzone list` — your zones: state, link, submission, memo."""
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
 
@@ -2397,7 +2416,7 @@ def cmd_dropzone_list(args) -> None:
         sub = zone.get('submission') or {}
         consumed = 'yes' if zone.get('link_consumed_at') else 'no'
         collected = 'yes' if zone.get('collected_at') else 'no'
-        print(f"{zone.get('id', ''):38} {zone.get('status', ''):10} "
+        print(f"{zone.get('id', ''):38} {_dropzone_state(zone):10} "
               f"{consumed:9} {collected:10} "
               f"{sub.get('type') or '-':12} {zone.get('memo') or ''}")
 
@@ -2422,8 +2441,17 @@ def cmd_dropzone_collect(args) -> None:
         _dropzone_error(resp)
     zone = resp.json()
 
+    if zone.get('collected_at') is not None:
+        print("Error: this submission was already collected.", file=sys.stderr)
+        sys.exit(1)
     if zone.get('status') == 'expired':
         print("Error: this dropzone has expired.", file=sys.stderr)
+        sys.exit(1)
+    # The collect page shows a locked zone without a password field, so
+    # check before asking for one — a locked zone's passwords are spent.
+    if zone.get('attempts_remaining') == 0:
+        print("Error: too many incorrect passwords — this dropzone is "
+              "locked.", file=sys.stderr)
         sys.exit(1)
     submission = zone.get('submission')
     if not submission:
@@ -2455,16 +2483,25 @@ def cmd_dropzone_collect(args) -> None:
             remaining = resp.json().get('attempts_remaining')
         except Exception:
             pass
-        suffix = (f" ({remaining} attempts remaining)"
-                  if remaining is not None else "")
+        suffix = ""
+        if remaining is not None:
+            noun = "attempt" if remaining == 1 else "attempts"
+            suffix = f" ({remaining} {noun} remaining)"
         print(f"Error: incorrect password{suffix}.", file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 409:
         print("Error: no submission has arrived yet.", file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 410:
-        print("Error: dropzone already released or expired.",
-              file=sys.stderr)
+        code = _error_body(resp).get('code')
+        if code == 'expired':
+            print("Error: this dropzone has expired.", file=sys.stderr)
+        elif code == 'released':
+            print("Error: this dropzone was already released — its "
+                  "submission can no longer be collected.", file=sys.stderr)
+        else:
+            print("Error: this submission can no longer be collected.",
+                  file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 429:
         # The rate limit answers 429 `rate_limited`, which passes in a
@@ -2501,8 +2538,17 @@ def cmd_dropzone_collect(args) -> None:
         print("Error: dropzone is not released.", file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 410:
-        print("Error: submission already collected (or expired).",
-              file=sys.stderr)
+        code = _error_body(resp).get('code')
+        if code == 'expired':
+            print("Error: this dropzone has expired.", file=sys.stderr)
+        elif code == 'claimed':
+            print("Error: the collect ticket is no longer valid — the "
+                  "submission was already collected or the release lapsed.",
+                  file=sys.stderr)
+        else:
+            # `collected`, or a code this version doesn't know.
+            print("Error: this submission was already collected.",
+                  file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
         _dropzone_error(resp)
@@ -2830,13 +2876,13 @@ def main():
         receipt_hash=receipt_hash,
     )
 
-    share_link = result.get('share_link') or f"{server}/view/{result['file_id']}"
+    drop_link = result.get('share_link') or f"{server}/view/{result['file_id']}"
 
-    print(f"\nShare link:     {share_link}")
+    print(f"\nDrop link:      {drop_link}")
     if password_generated:
         print(f"Password:       {password}")
     print()
-    print(f"One-click link: {build_one_click_link(share_link, password)}")
+    print(f"One-click link: {build_one_click_link(drop_link, password)}")
     print("  (embeds the password — whoever holds the link holds the key;")
     print("   convenient, but Slack history, previews and exports keep it too,")
     print("   so anyone reading it decrypts without ever touching /release)")

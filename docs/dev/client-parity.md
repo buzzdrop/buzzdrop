@@ -72,11 +72,11 @@ When a change touches a rule below, update its row in the same PR.
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
 | Deleting one that is already gone | Counts as deleted | 404 | Error, exit 1 | **Intended**. The browser deletes a row it listed, which another tab may have deleted. The CLI deletes an id typed by hand, where a 404 more likely means a typo |
-| State in the list | Awaiting submission, Submission ready, Collected, Locked, Expired (`zoneState`) | `status` is only `active` or `expired`, plus the fields the state comes from | Prints `status` (`active`/`expired`) and two yes/no columns. A locked zone shows as `active` | **Bug** (low) #576: the CLI should show the same five states |
-| Locked zone | The collect page shows it as locked, with no password field | – | Asks for the password, then reports the lock | **Bug** (low) #576 |
+| State in the list | Awaiting submission, Submission ready, Collected, Locked, Expired (`zoneState`) | `status` is only `active` or `expired`, plus the fields the state comes from | Prints the same five states, computed by the same rule (`_dropzone_state`) | Fixed by #576 |
+| Locked zone | The collect page shows it as locked, with no password field | – | Checks `attempts_remaining` before asking for the password; a locked zone exits as locked | Fixed by #576 |
 | Rate limit while collecting | "Too many tries in a short time" | `code: rate_limited` on its 429 | The same meaning | Fixed by #548 |
-| 410 while collecting | Tells "already collected" from "can no longer be collected" (expired) | `expired`, `collected`, `claimed`, or no code for an already released zone | "already released or expired" for the release, "already collected (or expired)" for the submission | **Bug** (low) #576: one text per code, as in the browser |
-| Wrong password | "Incorrect password. 1 attempt remaining." (plural forms) | `attempts_remaining` | "incorrect password (1 attempts remaining)" | **Bug** (wording) #576 |
+| 410 while collecting | Tells "already collected" from "can no longer be collected" (expired) | `expired`, `collected`, `claimed`, or no code for an already released zone | One line per code: `released`, `expired`, `collected`, `claimed` | Fixed by #576 |
+| Wrong password | "Incorrect password. 1 attempt remaining." (plural forms) | `attempts_remaining` | "incorrect password (1 attempt remaining)" | Fixed by #576 |
 
 ### Attempts and rate limits
 
@@ -99,8 +99,8 @@ When a change touches a rule below, update its row in the same PR.
 
 | What | Verdict |
 |---|---|
-| The browser maps every server `code` to its own text. The CLI prints `Server returned <status>: <error>`, with `(<code>)` on dropzone calls only | **Intended**: the CLI shows the server's English. Add the `code` on upload errors too, for scripts (#576) |
-| The CLI prints `Share link:`; `CONTEXT.md` says **drop link** (_share link_ is on its _Avoid_ list) | **Bug** (wording) #576 |
+| The browser maps every server `code` to its own text. The CLI prints `Server returned <status>: <error> (<code>)` for every JSON refusal, uploads included | **Intended**: the CLI shows the server's English; the `code` is there for scripts | Fixed by #576 |
+| The CLI prints `Drop link:`; `CONTEXT.md` says **drop link** (_share link_ is on its _Avoid_ list) | Fixed by #576 |
 | `templates/_dropzones_strings.html` held the strings of the old in-list collect, which no script read | Fixed by #575 |
 | `/upload`'s protocol refusals (`invalid_upload`, `share_unavailable`, `share_not_owned`, `upload_failed`, `protocol_mismatch`) have no text of their own on the New drop page, which says "Could not send the drop" | **Intended**: none of them is the user's doing |
 

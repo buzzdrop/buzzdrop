@@ -87,3 +87,27 @@ def test_upload_begin_accepts_the_matching_protocol(monkeypatch):
             'protocol': buzz.PROTOCOL_VERSION}
     answer = _begin_against(monkeypatch, body)
     assert answer['file_id'] == 'file-1'
+
+
+class _Refusal:
+    """A failed upload reply with a JSON error body."""
+    ok = False
+    status_code = 400
+
+    def __init__(self, body):
+        self._body = body
+
+    def json(self):
+        return self._body
+
+
+@pytest.mark.parametrize('body, words', [
+    ({'error': 'That file is too large', 'code': 'file_too_large'},
+     r'Server returned 400: That file is too large \(file_too_large\)'),
+    ({'error': 'Nope'}, r'Server returned 400: Nope\n'),
+])
+def test_a_server_refusal_names_the_code_for_scripts(capsys, body, words):
+    import re
+    with pytest.raises(SystemExit):
+        buzz._server_refusal(_Refusal(body))
+    assert re.search(words, capsys.readouterr().err)
