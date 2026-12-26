@@ -276,24 +276,36 @@ def test_create_dropzone_rejects_bad_key_material(client, files_store, field, va
     assert files_store.list_dropzones('testuser') == []
 
 
-# The limit counts characters, not bytes: one, two and four bytes each.
+# The limit counts code points, not bytes: one, two and four bytes each.
+# Over it the memo is refused, not cut (#571).
 @pytest.mark.parametrize('letters', ['ab', 'żó', '🔑📦'])
 @pytest.mark.parametrize('length', [DROPZONE_MEMO_MAX_LENGTH, DROPZONE_MEMO_MAX_LENGTH + 1])
-def test_create_dropzone_cuts_a_memo_over_the_longest_it_keeps(client, files_store, letters, length):
+def test_create_dropzone_refuses_a_memo_over_the_limit(client, files_store, letters, length):
     login_user(client)
     memo = (letters * length)[:length]
-    dropzone_id = _create_zone(client, memo=memo)
+    response = client.post(
+        url_for('create_dropzone'), json=dropzone_payload(memo=memo),
+        headers=CSRF_HEADERS)
+    if length > DROPZONE_MEMO_MAX_LENGTH:
+        assert response.status_code == 400
+        assert response.get_json()['code'] == 'invalid_memo'
+        assert files_store.list_dropzones('testuser') == []
+    else:
+        assert response.status_code == 200
+        dropzone_id = response.get_json()['dropzone_id']
+        assert files_store.get_dropzone(dropzone_id)['memo'] == memo
 
-    assert files_store.get_dropzone(dropzone_id)['memo'] == memo[:DROPZONE_MEMO_MAX_LENGTH]
 
-
-def test_create_dropzone_cuts_a_memo_between_a_letter_and_its_accent(client, files_store):
-    """A combining accent is a character of its own, so the letter stays without it."""
+def test_create_dropzone_refuses_a_memo_long_only_after_a_combining_accent(client, files_store):
+    """A combining accent is a code point of its own and counts too (#571)."""
     login_user(client)
-    kept = 'a' * (DROPZONE_MEMO_MAX_LENGTH - 1) + 'z'
-    dropzone_id = _create_zone(client, memo=kept + '\u0307')
-
-    assert files_store.get_dropzone(dropzone_id)['memo'] == kept
+    response = client.post(
+        url_for('create_dropzone'),
+        json=dropzone_payload(memo='a' * DROPZONE_MEMO_MAX_LENGTH + '\u0307'),
+        headers=CSRF_HEADERS)
+    assert response.status_code == 400
+    assert response.get_json()['code'] == 'invalid_memo'
+    assert files_store.list_dropzones('testuser') == []
 
 
 # A lone surrogate can come only from JSON's \u escapes; it is no letter

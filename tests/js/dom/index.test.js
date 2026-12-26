@@ -529,6 +529,18 @@ describe('index page', () => {
             expect(upload.navigatedTo()).toHaveLength(1);
         });
 
+        // Emoji count by code points, as the server counts — maxlength
+        // counted UTF-16 units and stopped an emoji memo at half (#571).
+        it('refuses a memo over the limit before anything is sent (#571)', async () => {
+            const upload = openUploadPage({ account: 'no-shares' });
+            await upload.setSendOptions({ memo: '🔑'.repeat(201) });
+
+            await upload.sendFile(fileOf(1));
+
+            expect(screen.getByText('A memo can be at most 200 characters.')).toHaveRole('alert');
+            expect(upload.requestsSent()).toEqual([]);
+        });
+
         it('a memo typed while the file is read is not sent: the drop goes as it was checked', async () => {
             const upload = openUploadPage({ account: 'no-shares', maxBytes: REQUEST_BYTES });
 
@@ -988,6 +1000,31 @@ describe('index page', () => {
             expect(upload.dropzoneCreated()).toBe(false);
             expect(upload.dropzoneCreates()).toBe(0);
             expect(screen.getByText('Choose a valid expiry time.')).toHaveRole('alert');
+        });
+
+        // The limit counts code points, as the server counts (#571).
+        it('refuses a memo over 200 code points before anything is sent (#571)', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ memo: '🔑'.repeat(201) });
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(false);
+            expect(upload.dropzoneCreates()).toBe(0);
+            expect(screen.getByText('A memo can be at most 200 characters.')).toHaveRole('alert');
+        });
+
+        it('sends a memo of 200 emoji (#571)', async () => {
+            const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
+            await upload.enterDropzonePassword({ strength: 'strong' });
+            await upload.setDropzoneOptions({ memo: '🔑'.repeat(200) });
+
+            await upload.createDropzone();
+
+            expect(upload.dropzoneCreated()).toBe(true);
+            expect(upload.dropzoneOptionsSent())
+                .toEqual([{ expiry: null, memo: '🔑'.repeat(200), notify: false }]);
         });
 
         // The page rendered the box enabled, but the server can no longer

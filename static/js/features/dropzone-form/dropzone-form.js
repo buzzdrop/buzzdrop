@@ -42,6 +42,7 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
     const createBtn = required(root, '#dz-create-btn', 'button');
     const expiryInput = required(root, '#dz-expiry', 'input');
     const memoInput = required(root, '#dz-memo', 'input');
+    const memoMax = Number(memoInput.dataset.memoMax);
     const notifyInput = required(root, '#dz-notify', 'input');
     const errorEl = required(root, '#dz-error', 'p');
     const linkOut = required(root, '#dz-link-out', 'div');
@@ -64,9 +65,15 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
             return;
         }
         const { expiry } = chosen;
+        const memo = memoInput.value.trim() || null;
+        // maxlength counts UTF-16 units, half a memo of emoji; the server
+        // counts code points, so the check is done here (#571).
+        if (memo !== null && [...memo].length > memoMax) {
+            errorEl.textContent = refusals.text('invalid_memo');
+            return;
+        }
         createBtn.disabled = true;
         try {
-            const memo = memoInput.value || null;
             const { dropzoneId, s } = await create(password, { expiry, memo, notifyOnSubmission: notifyInput.checked });
             linkInput.value = respondBase + dropzoneId + '#s=' + bytesToHex(s);
             linkStatus.textContent = strings.text('created');

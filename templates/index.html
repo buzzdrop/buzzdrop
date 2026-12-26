@@ -131,7 +131,7 @@
                 </div>
                 <div>
                     <label for="shared-private-note" class="field-label">{% trans %}Memo <span class="text-slate-600">(optional)</span>{% endtrans %}</label>
-                    <textarea id="shared-private-note" name="private_note" rows="2" class="field-input" placeholder="{{ _('A reminder in your drop list') }}" aria-describedby="memo-help"></textarea>
+                    <textarea id="shared-private-note" name="private_note" rows="2" class="field-input" placeholder="{{ _('A reminder in your drop list') }}" aria-describedby="memo-help" data-memo-max="{{ dropzone_memo_max_length }}"></textarea>
                     {# A memo is the drop's one plain-text field, so say so where it is written (#264). #}
                     <p id="memo-help" class="field-help">{{ _('Only you see it. It isn’t encrypted.') }}</p>
                 </div>
@@ -317,7 +317,7 @@
                 </div>
                 <div>
                     <label for="dz-memo" class="field-label">{{ _('Memo') }} <span class="text-slate-500">({{ _('optional') }})</span></label>
-                    <input id="dz-memo" type="text" class="field-input" maxlength="{{ dropzone_memo_max_length }}">
+                    <input id="dz-memo" type="text" class="field-input" data-memo-max="{{ dropzone_memo_max_length }}">
                 </div>
                 <button id="dz-create-btn" type="button" class="btn-primary shrink-0 sm:col-span-2 lg:col-span-1">{{ _('Create dropzone') }}</button>
             </div>

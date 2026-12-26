@@ -1608,6 +1608,10 @@ def upload_file():
         return _fail('Unsupported share protocol version', 'protocol_mismatch',
                      protocol=SHARE_PROTOCOL_VERSION)
 
+    # One memo limit for drops and dropzones (#571): refused, not cut.
+    if private_note and len(private_note) > DROPZONE_MEMO_MAX_LENGTH:
+        return _fail('Memo too long', 'invalid_memo')
+
     # The language the drop-opened email is written in (#293): the page's,
     # or the default for a Bearer client, which has no page language.
     if bearer_token() is not None:
@@ -2110,7 +2114,8 @@ _BKD1_MAGIC = b'BKD1'
 _DROPZONE_SALT_LENGTH = 32  # hex chars — 16 random bytes at zone creation
 # A wrapped key is iv(12) ‖ AES-GCM(32-byte key) = 60 bytes = 120 hex.
 _WRAPPED_KEY_HEX_LENGTH = 120
-# The memo is cut to this; the form's field allows no more.
+# One memo limit, for a drop's private_note and a dropzone's memo alike
+# (#571): refused over this, counted in code points as Python's len does.
 DROPZONE_MEMO_MAX_LENGTH = 200
 
 
@@ -2361,7 +2366,9 @@ def create_dropzone():
     if memo_raw is not None:
         if _has_lone_surrogate(str(memo_raw)):  # #549
             return {'error': 'Invalid dropzone', 'code': 'invalid_dropzone'}, 400
-        memo = str(memo_raw).strip()[:DROPZONE_MEMO_MAX_LENGTH] or None
+        memo = str(memo_raw).strip() or None
+        if memo is not None and len(memo) > DROPZONE_MEMO_MAX_LENGTH:
+            return {'error': 'Memo too long', 'code': 'invalid_memo'}, 400
 
     dropzone_id = file_repo.create_dropzone({
         'salt': salt,

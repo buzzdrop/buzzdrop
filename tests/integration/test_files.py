@@ -101,6 +101,27 @@ def test_upload_file_stores_private_note(client, files_store, key_release_upload
     assert file_info is not None
     assert file_info['private_note'] == 'Internal handoff note'
 
+
+# One memo limit for drops and dropzones, counted in code points (#571):
+# refused, not cut.
+@pytest.mark.parametrize('letters', ['ab', 'żó', '🔑📦'])
+@pytest.mark.parametrize('over', [False, True])
+def test_upload_file_refuses_a_private_note_over_the_limit(
+        client, files_store, key_release_upload, letters, over):
+    from app import DROPZONE_MEMO_MAX_LENGTH
+    login_user(client, 'testuser', 'password')
+    length = DROPZONE_MEMO_MAX_LENGTH + (1 if over else 0)
+    memo = (letters * length)[:length]
+    _file_id, _h, _receipt, response = key_release_upload(
+        data={'private_note': memo})
+    if over:
+        assert response.status_code == 400
+        assert response.get_json()['code'] == 'invalid_memo'
+    else:
+        assert response.status_code == 200
+        assert files_store.get_by_id(_file_id)['private_note'] == memo
+
+
 def test_upload_file_no_file_part(client, key_share):
     login_user(client, 'testuser', 'password')
     file_id, _h = key_share()

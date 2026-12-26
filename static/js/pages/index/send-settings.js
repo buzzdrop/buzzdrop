@@ -7,7 +7,7 @@ import { required } from '../../lib/required.js';
  * The settings as they stand. `ok` is false when the expiry can't go out
  * (`lib/format.js` expiryOf, #573); `options` then still carries the memo
  * and the email, with no expiry, so the drop's room can be worked out.
- * @typedef {{ ok: boolean, options: import('../../features/share-protocol/index.js').ShareOptions }} SettingsRead
+ * @typedef {{ ok: boolean, memoTooLong: boolean, options: import('../../features/share-protocol/index.js').ShareOptions }} SettingsRead
  */
 
 /**
@@ -20,6 +20,7 @@ import { required } from '../../lib/required.js';
 export function initSendSettings(root, strings) {
     const expiry = required(root, '#shared-expiry', 'input');
     const memo = required(root, '#shared-private-note', 'textarea');
+    const memoMax = Number(memo.dataset.memoMax);
     const notify = required(root, '#notify-on-open', 'input');
 
     // The expiry field takes a wall-clock time in the viewer's zone, so the
@@ -39,6 +40,8 @@ export function initSendSettings(root, strings) {
             const chosen = expiryOf(expiry, now);
             return {
                 ok: chosen.ok,
+                // Counted in code points, as the server counts (#571).
+                memoTooLong: [...memo.value.trim()].length > memoMax,
                 options: {
                     expiry: (chosen.ok && chosen.expiry) || '',
                     privateNote: memo.value.trim(),

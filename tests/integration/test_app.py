@@ -199,18 +199,21 @@ def test_a_collect_link_survives_the_login_hop(client):
     assert _view_panels(html)['new-dropzone'] == {'selected': True, 'hidden': False}
 
 
-@pytest.mark.parametrize('path, label, longest', [
-    ('/dropzones/new', 'id="dz-memo"', DROPZONE_MEMO_MAX_LENGTH),
-    ('/users', 'aria-label="Token label"', TOKEN_LABEL_MAX_LENGTH),
+# dz-memo carries the limit as data-memo-max: the page script refuses over
+# it, because maxlength would count UTF-16 units — half a memo of emoji
+# (#571). The token label keeps maxlength until #572 decides its policy.
+@pytest.mark.parametrize('path, label, attr, longest', [
+    ('/dropzones/new', 'id="dz-memo"', 'data-memo-max', DROPZONE_MEMO_MAX_LENGTH),
+    ('/users', 'aria-label="Token label"', 'maxlength', TOKEN_LABEL_MAX_LENGTH),
 ])
-def test_a_field_takes_no_more_than_the_server_keeps(client, path, label, longest):
+def test_a_field_takes_no_more_than_the_server_keeps(client, path, label, attr, longest):
     """The server's own limits: test_dropzones.py and test_api_token.py."""
     login_user(client, 'adminuser', 'adminpass')
     html = client.get(path).get_data(as_text=True)
 
     fields = [tag for tag in re.findall(r'<input\b[^>]*>', html) if label in tag]
     assert fields
-    assert all(f'maxlength="{longest}"' in tag for tag in fields)
+    assert all(f'{attr}="{longest}"' in tag for tag in fields)
 
 
 def test_login_ignores_a_next_that_leaves_the_site(client):

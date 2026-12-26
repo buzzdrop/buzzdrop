@@ -146,7 +146,7 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         if (uploadInProgress) return;
         // A new attempt: the last one's failure no longer applies.
         error.textContent = '';
-        const { ok: expiryOk, options } = settings.read(deps.now());
+        const { ok: expiryOk, memoTooLong, options } = settings.read(deps.now());
         // Taken even when the expiry is refused below: the composer works out
         // the room from the memo and email as they now stand, and a refused
         // press sends nothing, so its empty expiry never goes out.
@@ -160,6 +160,11 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         // composer and the password, as the New dropzone form does.
         if (!expiryOk) {
             error.textContent = refusals.text('invalid_expiry');
+            return;
+        }
+        // Refused like the expiry: said before anything is sealed (#571).
+        if (memoTooLong) {
+            error.textContent = refusals.text('invalid_memo');
             return;
         }
 

@@ -1033,6 +1033,10 @@ TOKEN_FILE = os.path.expanduser('~/.buzz_token')
 # The server's limit on a token label (TOKEN_LABEL_MAX_LENGTH in tokens.py).
 TOKEN_LABEL_MAX_LENGTH = 64
 
+# The server's limit on a memo — a drop's private_note or a dropzone's
+# (DROPZONE_MEMO_MAX_LENGTH in app.py, #571).
+MEMO_MAX_LENGTH = 200
+
 # ---------------------------------------------------------------------------
 # Crypto wire format (shared with static/js/lib/crypto.js).
 #
@@ -2359,6 +2363,11 @@ def cmd_dropzone_create(args) -> None:
     if args.expiry:
         body['expiry'] = args.expiry
     if args.memo:
+        # Checked here, before anything is sent, as the field checks it.
+        if len(args.memo.strip()) > MEMO_MAX_LENGTH:
+            print(f"Error: memo can be at most {MEMO_MAX_LENGTH} characters.",
+                  file=sys.stderr)
+            sys.exit(1)
         body['memo'] = args.memo
 
     resp = _dropzone_request(

@@ -40,9 +40,9 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Dropzone memo | `maxlength=200`, counted in UTF-16 units | Cut to 200 code points without saying so | Sent as given, no warning (_tried_: 250 characters stored as 200) | **Bug** #571: refuse an over-long memo (`invalid_memo`) instead of cutting it, and check it in the CLI |
-| Drop memo | No limit on the field | No limit: a 5,000-character memo is stored (_tried_) | No `--memo` for drops | **Bug** #571: a drop's memo needs the dropzone memo's limit |
-| Counting | UTF-16 units: 200 units hold 100 emoji | Code points: 200 emoji | – | Part of the memo bug: count the same way (code points) in both |
+| Dropzone memo | Refused over 200 before anything is sent (`data-memo-max` on the field; the JS counts, not `maxlength`) | 400 `invalid_memo` over 200 | Refused before the request (`MEMO_MAX_LENGTH`) | Fixed (#571) |
+| Drop memo | Same refusal on the New drop form | 400 `invalid_memo` over 200 | No `--memo` for drops | Fixed (#571): one limit for drops and dropzones |
+| Counting | Code points: 200 emoji | Code points: 200 emoji | Code points (`len`) | Fixed (#571): all three count code points |
 
 ### Expiry
 
@@ -122,6 +122,6 @@ PBKDF2 iterations (600,000), salt (16 bytes), IV (12), receipt (32), the 65,535-
 Tracked in #579.
 
 1. **One list of cases.** `tests/parity/cases.json` holds inputs and the outcome every part must give (accepted, or refused with a `code`): passwords (#546: run by `tests/js/passphrase.test.js` and `tests/unit/test_cli_password_strength.py`), names and extensions, memos, labels, expiries. `pytest` runs it against the server (test client) and the CLI's functions, `vitest` against the browser's. A rule that changes in one part then fails the other two.
-2. **The server tells clients its limits.** The browser gets `ALLOWED_EXTENSIONS`, `MAX_CONTENT_LENGTH` and the memo and label limits from the template; the CLI gets nothing, so it learns them after an upload. `/upload/begin` (or a small `/api/limits`) could return them, so the CLI refuses before it encrypts, as the browser does.
+2. **The server tells clients its limits.** The browser gets `ALLOWED_EXTENSIONS`, `MAX_CONTENT_LENGTH` and the memo and label limits from the template; the CLI gets `GET /api/limits` (#569), so it refuses before it encrypts, as the browser does. Where the CLI still hardcodes a default (`MEMO_MAX_LENGTH`, `TOKEN_LABEL_MAX_LENGTH`), the constant names its server counterpart.
 3. **Every refusal has a `code`, and every client has an answer for every code.** A test lists the codes `app.py` can return and fails while a code has no text in the browser's string table it reaches, unless it is marked as one the page explains generically. The CLI shows the code.
 4. **A row here per rule.** A PR that adds or changes a rule updates its row, as `wiki/features.md` is kept for features.

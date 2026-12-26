@@ -338,3 +338,31 @@ def test_notify_help_says_where_the_email_goes(capsys):
     help_text = ' '.join(capsys.readouterr().out.split())
     assert '--email' not in help_text
     assert "Email you, at your account's address, when a submission lands" in help_text
+
+
+# The memo limit is checked before anything is sent (#571), as the field
+# checks it — an over-long memo must not hit the wire to be refused.
+@pytest.mark.parametrize('length, refused', [
+    (buzz.MEMO_MAX_LENGTH, False),
+    (buzz.MEMO_MAX_LENGTH + 1, True),
+])
+def test_create_refuses_an_overlong_memo_before_sending(monkeypatch, capsys, length, refused):
+    sent = []
+
+    def request(_method, _server, _token, _path, json_body=None, **_kwargs):
+        sent.append(json_body)
+        return _Answer({'dropzone_id': 'zone-1'})
+
+    monkeypatch.setattr(buzz, 'read_token_file', lambda **_k: ('token', 'https://buzz.example'))
+    monkeypatch.setattr(buzz, '_dropzone_request', request)
+    if refused:
+        with pytest.raises(SystemExit):
+            buzz.dropzone_main(['create', '-p', ZONE_PASSWORD, '--memo', 'x' * length])
+    else:
+        buzz.dropzone_main(['create', '-p', ZONE_PASSWORD, '--memo', 'x' * length])
+
+    if refused:
+        assert sent == []
+        assert 'at most' in capsys.readouterr().err
+    else:
+        assert sent[0]['memo'] == 'x' * length
