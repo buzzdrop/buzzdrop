@@ -13,7 +13,7 @@ Usage:
     buzz file.pdf
     buzz file.pdf -p my-passphrase
     buzz file.pdf --expiry 2030-12-31T23:59+01:00
-    buzz database.sqlite -z          # zip before upload (bypasses extension block)
+    buzz database.sqlite -z          # zip before upload — the server must allow .zip (#568)
 
 Dropzones (docs/adr/0001) — the reversed flow: you mint a one-time
 request link, a responder submits one file or note encrypted in their
@@ -2710,7 +2710,9 @@ def main():
     parser.add_argument(
         '-z', '--zip',
         action='store_true',
-        help='Zip the file before uploading (automatic for folders; useful for blocked extensions like .sqlite)',
+        help='Zip the file or folder before uploading (always on for '
+             'folders). Only works when the server allows the .zip '
+             'extension — buzz checks with the server before it zips',
     )
     parser.add_argument(
         '--expiry',
