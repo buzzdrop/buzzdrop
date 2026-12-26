@@ -27,6 +27,7 @@ def _run_main(monkeypatch, capsys, path, ends=SystemExit):
 
     monkeypatch.setattr('sys.argv', ['buzz', path, '-p', 'kX9!mQ2%41zR7&wT'])
     monkeypatch.setattr(buzz, 'read_token_file', lambda **_k: ('token', 'https://buzz.example'))
+    monkeypatch.setattr(buzz, 'server_limits', lambda *_a, **_k: None)
     monkeypatch.setattr(buzz, 'upload_begin', begin)
     with pytest.raises(ends):
         buzz.main()

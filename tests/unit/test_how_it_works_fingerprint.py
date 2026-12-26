@@ -35,7 +35,7 @@ FUNCTIONS = {
     # (wordlist, progress bar, token setup) doesn't change the flow.
     'cli/buzz': (
         '_derive_master', '_hkdf', 'derive_key_release_keys', '_derive_file_key',
-        'encrypt_file', 'upload_begin', 'upload', 'generate_passphrase',
+        'encrypt_file', 'server_limits', 'upload_begin', 'upload', 'generate_passphrase',
         # Dropzone (docs/adr/0001): the secret/V/SV ladder and the BKD1
         # unwrap the doc's dropzone steps describe.
         'create_dropzone_secrets', '_unwrap_dropzone_key',
@@ -45,7 +45,7 @@ FUNCTIONS = {
     # stores, the IP logged on release, the blob deleted after streaming,
     # the decryption report, manual delete and expiry.
     'app.py': (
-        'upload_begin', 'upload_file', 'release_key', 'download_file',
+        'api_limits', 'upload_begin', 'upload_file', 'release_key', 'download_file',
         'report_decryption', 'delete_file', 'check_and_handle_expiry',
         'sweep_expired_files',
         # The dropzone flow (docs/adr/0001): respond page, submit, the

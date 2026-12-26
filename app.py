@@ -1514,6 +1514,25 @@ def set_security_headers(response):
     return response
 
 
+@app.route('/api/limits', methods=['GET'])
+@api_auth_required
+def api_limits():
+    """The limits the browser pages render, for CLI and API clients (#569).
+
+    ``max_request_bytes`` caps the whole multipart request, not the file
+    itself. The memo and label lengths describe the server-side fields
+    in Unicode code points; they let clients stop before a create call
+    instead of learning the limit from a refusal or truncation.
+    """
+    from tokens import TOKEN_LABEL_MAX_LENGTH
+    return {
+        'allowed_extensions': sorted(current_app.config['ALLOWED_EXTENSIONS']),
+        'max_request_bytes': current_app.config['MAX_CONTENT_LENGTH'],
+        'dropzone_memo_max_length': DROPZONE_MEMO_MAX_LENGTH,
+        'token_label_max_length': TOKEN_LABEL_MAX_LENGTH,
+    }
+
+
 _KEY_MATERIAL_HEX_LENGTH = 64  # 32 bytes
 
 

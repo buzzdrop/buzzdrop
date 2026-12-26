@@ -16,7 +16,7 @@ class _Answer:
         return {'file_id': 'file-1'}
 
 
-def _chunks_sent(monkeypatch, blob_size):
+def _chunks_sent(monkeypatch, blob_size, expiry=None):
     """Upload a blob of this size; return the sizes of the chunks sent."""
     sizes = []
 
@@ -27,7 +27,8 @@ def _chunks_sent(monkeypatch, blob_size):
 
     monkeypatch.setattr(requests.Session, 'send', send)
     buzz.upload('https://buzz.example', 'token', 'a.txt', b'x' * blob_size,
-                file_id='file-1', key_verifier='c' * 64, receipt_hash='d' * 64)
+                file_id='f' * 36, key_verifier='c' * 64, receipt_hash='d' * 64,
+                expiry=expiry)
     return sizes
 
 
@@ -39,6 +40,16 @@ def test_a_body_one_byte_over_a_chunk_takes_another(monkeypatch, body_size, chun
     form = sum(_chunks_sent(monkeypatch, 0))  # the body around the blob
 
     assert _chunks_sent(monkeypatch, body_size - form) == chunks
+
+
+def test_the_widest_form_fits_inside_the_reserved_form_bytes(monkeypatch):
+    """The size preflight reserves DROP_FORM_BYTES for everything but the
+    sealed blob and the multipart filename; measure that reserve against a
+    real requests multipart body with an expiry in it."""
+    form = sum(_chunks_sent(
+        monkeypatch, 0, expiry='2030-12-31T22:59:00.000000+00:00'))
+
+    assert form - len('drop.txt') <= buzz.DROP_FORM_BYTES
 
 
 def test_a_body_of_exactly_two_chunks_takes_two(monkeypatch):
