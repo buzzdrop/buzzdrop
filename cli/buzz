@@ -1068,6 +1068,10 @@ _SALT_LEN = 16
 _IV_LEN = 12
 _TAG_LEN = 16  # what AES-GCM adds
 _H_LEN = 32
+# The shortest BKV3 blob: envelope magic, salt, iv, AES-GCM tag and an
+# empty plaintext (the browser's MIN_BLOB_LENGTH in static/js/lib/crypto.js).
+MIN_BLOB_LENGTH = (len(MAGIC_V3) + _SALT_LEN + _IV_LEN + _TAG_LEN
+                   + len(PLAINTEXT_MAGIC) + _RECEIPT_LEN + _NAME_LEN_BYTES)
 # HKDF-SHA256 domain separation labels (docs/true-one-time.md §6.2).
 _HKDF_INFO_ENC = b'enc'
 _HKDF_INFO_VER = b'ver'
@@ -1087,6 +1091,11 @@ _DZ_SECRET_LEN = 32
 _WRAPPED_KEY_LEN = _IV_LEN + _DZ_SECRET_LEN + _TAG_LEN
 # The shortest BKD1 submission: an envelope with nothing in it.
 _MIN_SUBMISSION_LEN = len(MAGIC_BKD1) + _IV_LEN + _TAG_LEN
+# Room in a drop's request for everything but the sealed drop, its file
+# part's name and the memo/email options: the other fields, multipart headers
+# and boundaries. It is deliberately conservative and kept in step with the
+# browser's DROP_FORM_BYTES in static/js/features/share-protocol/share-protocol.js.
+DROP_FORM_BYTES = 2048
 # An upload goes out in chunks of this many bytes, to draw its progress bar.
 UPLOAD_CHUNK_SIZE = 64 * 1024
 # The most of a submission read at a time, to draw its progress bar.
@@ -1944,6 +1953,124 @@ def _protocol_mismatch(server_protocol: str | None = None) -> None:
     sys.exit(1)
 
 
+def _payload_name_bytes(name: str) -> bytes:
+    """The filename as the payload carries it: utf-8, cut at the length field."""
+    return name.encode('utf-8')[:_MAX_NAME_BYTES]
+
+
+def _sealed_file_name(name: str) -> str:
+    """The neutral multipart filename: only the extension leaves the machine."""
+    ext = os.path.basename(name).rsplit('.', 1)[-1].lower()
+    return f'drop.{ext}'
+
+
+def max_drop_file_bytes(max_request_bytes: int, name: str) -> int:
+    """
+    The longest file called ``name``, in bytes, that fits in one request of
+    ``max_request_bytes``: sealing adds an envelope and the encrypted name,
+    and the multipart file part is named ``drop.<ext>``. This mirrors the
+    browser's maxDropFileBytes for a drop without memo or notification email.
+    Below zero when not even an empty file fits.
+    """
+    return (max_request_bytes - DROP_FORM_BYTES - MIN_BLOB_LENGTH
+            - len(_payload_name_bytes(name))
+            - len(_sealed_file_name(name).encode('utf-8')))
+
+
+def server_limits(server: str, token: str) -> dict | None:
+    """
+    GET /api/limits: the server's extension and whole-request limits (#569).
+
+    Returns None on a 404, which is what an older server answers; the upload
+    then keeps its old behaviour and relies on the server's refusal. Other
+    failures abort before a key share is spent.
+    """
+    requests = _requests()
+    try:
+        resp = requests.get(
+            f"{server}/api/limits",
+            headers={
+                'Authorization': f'Bearer {token}',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            timeout=CALL_TIMEOUT,
+        )
+    except requests.ConnectionError:
+        print(f"Error: could not connect to {server}", file=sys.stderr)
+        sys.exit(1)
+    except requests.RequestException as exc:
+        print(f"Error: could not fetch the server's limits: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    if resp.status_code == 401:
+        print(
+            "Error: authentication failed — check your token in ~/.buzz_token "
+            "or generate a new one with /api/token if it predates the PBKDF2 rollout",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if resp.status_code == 404:
+        return None
+    if not resp.ok:
+        _server_refusal(resp)
+
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    extensions = body.get('allowed_extensions') if isinstance(body, dict) else None
+    max_request_bytes = body.get('max_request_bytes') if isinstance(body, dict) else None
+    if (not isinstance(extensions, list)
+            or not all(isinstance(extension, str) for extension in extensions)
+            or type(max_request_bytes) is not int
+            or max_request_bytes <= 0):
+        print(f"Error: malformed /api/limits response\n{_VERSION_HINT}",
+              file=sys.stderr)
+        sys.exit(1)
+    return body
+
+
+def _refuse_type_not_allowed(limits: dict | None, upload_name: str) -> None:
+    """Stop before work a file whose extension the server will refuse."""
+    if limits is None:
+        return
+    ext = os.path.basename(upload_name).rsplit('.', 1)[-1].lower()
+    allowed = set(limits['allowed_extensions'])
+    if ext not in allowed:
+        shown = ', '.join(sorted(limits['allowed_extensions'])) or 'none'
+        print(
+            f"Error: the server does not accept .{ext} files. "
+            f"Allowed extensions: {shown}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+
+def _refuse_file_too_large(limits: dict | None, upload_name: str,
+                           file_bytes: int) -> None:
+    """Stop before encryption when encryption plus multipart cannot fit."""
+    if limits is None:
+        return
+    base = os.path.basename(upload_name)
+    longest = max_drop_file_bytes(limits['max_request_bytes'], base)
+    if longest < 0:
+        print(
+            f"Error: even an empty file called {base} cannot fit in this server's "
+            f"{_format_size(limits['max_request_bytes'])} whole-request limit.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if file_bytes > longest:
+        print(
+            f"Error: {base} is too large for this server — "
+            f"it is {_format_size(file_bytes)} before encryption; at most "
+            f"{_format_size(longest)} of file content fits in the server's "
+            f"{_format_size(limits['max_request_bytes'])} whole-request limit.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+
 def upload_begin(server: str, token: str) -> dict | None:
     """
     Phase 1 of a key-release upload: ask the server for file_id + H.
@@ -2763,29 +2890,8 @@ def main():
         )
         sys.exit(1)
 
-    # Zip or read the file
-    if should_zip:
-        orig_size = os.path.getsize(args.file) if not is_dir else sum(
-            os.path.getsize(os.path.join(r, f))
-            for r, _, files in os.walk(args.file) for f in files
-        )
-        label = "Zipping   " + ("folder" if is_dir else "file")
-        print(
-            f"{label}  {os.path.basename(args.file)}"
-            f"  ({_format_size(orig_size)})...",
-            end=' ', flush=True,
-        )
-        file_bytes = _zip_path(args.file)
-        upload_name = _zip_name(args.file)
-        print(f"done  →  {_format_size(len(file_bytes))}")
-    else:
-        try:
-            with open(args.file, 'rb') as fh:
-                file_bytes = fh.read()
-        except OSError as exc:
-            print(f"Error: cannot read {args.file}: {exc}", file=sys.stderr)
-            sys.exit(1)
-        upload_name = args.file
+    upload_name = _zip_name(args.file) if should_zip else args.file
+    if not should_zip:
         # The multipart name is neutral — drop.<ext> — but for a dotless
         # or dotted name the "extension" IS the name ('id_rsa' →
         # 'drop.id_rsa'), leaking it to the server and any proxy logs
@@ -2799,6 +2905,36 @@ def main():
                 file=sys.stderr,
             )
             sys.exit(1)
+
+    # Learn the server's limits before zipping, reading or encrypting:
+    # a drop it will refuse must not spend a key share (#569). An older
+    # server answers 404 and the checks fall back to its upload-time refusal.
+    limits = server_limits(server, token)
+    _refuse_type_not_allowed(limits, upload_name)
+
+    # Zip or read the file
+    if should_zip:
+        orig_size = os.path.getsize(args.file) if not is_dir else sum(
+            os.path.getsize(os.path.join(r, f))
+            for r, _, files in os.walk(args.file) for f in files
+        )
+        label = "Zipping   " + ("folder" if is_dir else "file")
+        print(
+            f"{label}  {os.path.basename(args.file)}"
+            f"  ({_format_size(orig_size)})...",
+            end=' ', flush=True,
+        )
+        file_bytes = _zip_path(args.file)
+        print(f"done  →  {_format_size(len(file_bytes))}")
+    else:
+        try:
+            _refuse_file_too_large(limits, upload_name, os.path.getsize(args.file))
+            with open(args.file, 'rb') as fh:
+                file_bytes = fh.read()
+        except OSError as exc:
+            print(f"Error: cannot read {args.file}: {exc}", file=sys.stderr)
+            sys.exit(1)
+    _refuse_file_too_large(limits, upload_name, len(file_bytes))
 
     # Key-release handshake first: the file key needs the server share H
     # before we can encrypt.

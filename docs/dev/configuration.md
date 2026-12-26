@@ -16,6 +16,7 @@
 - **Limits:**
   - `MAX_CONTENT_LENGTH` (default 100 MB): the size of a whole request, so it caps files and notes alike. A note travels encrypted and base64-encoded, so the longest one is about three quarters of it, and the server holds it in memory while it arrives, like any form field: about three times `MAX_CONTENT_LENGTH` for the longest note. A form crafted to waste memory (one non-ASCII character is enough) takes up to about eight times, and some routes that read a form need no login (dropzone submit, login, the language menu), so a server short of memory should lower the limit. `MAX_FORM_MEMORY_SIZE`, Flask's separate limit on a form field, is off and isn't an env var.
   - `ALLOWED_EXTENSIONS`
+  - Both are rendered into the browser pages and returned by `GET /api/limits`, so `buzz` can refuse what they forbid before encrypting.
 - **Ranges** (`Config.validate()` refuses a value outside them at startup, naming the setting, #550):
   - Settings in seconds (`PERMANENT_SESSION_LIFETIME`, `SMTP_TIMEOUT_SECONDS`, `KEY_SHARE_PENDING_TTL_SECONDS`, `KEY_RELEASE_DOWNLOAD_TTL_SECONDS`, `DROPZONE_COLLECT_TTL_SECONDS`, `EXPIRY_SWEEP_INTERVAL_SECONDS`) take at most 31536000, one year (`MAX_DURATION_SECONDS`). Far longer values overflow the expiry sweep's dates or a C timeout. Each also has a minimum, given with its check in `config.py`; `KEY_SHARE_PENDING_TTL_SECONDS` is at least 1, since below that every `/upload/begin` sweeps the shares of drops still being sent.
   - `SMTP_PORT`: 1 to 65535.

@@ -22,10 +22,10 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Type allowed (drop) | Refused when the file is chosen (`isAllowedFile`) | `/upload` checks the extension of `drop.<ext>` (`allowed_file`) | Refused by the server after the whole file is encrypted and uploaded: the CLI doesn't know `ALLOWED_EXTENSIONS` | **Bug** #569: the CLI needs the server's limits before it uploads |
+| Type allowed (drop) | Refused when the file is chosen (`isAllowedFile`) | `/upload` checks the extension of `drop.<ext>` (`allowed_file`) | Refused before zipping, reading, encrypting or `/upload/begin`, using `GET /api/limits`; a server too old to answer it still refuses after the upload | Fixed by #569 |
 | Type allowed (submission) | The respond page refuses it when the file is chosen | `/dropzone/<id>/submit` can't check: the file part is named `submission` and the name rides inside the ciphertext. A crafted request with any type is stored (_tried_) | – | **Intended**: the server never learns a submission's name. The allowlist is a courtesy to the requester, not a guard. A drop does show its extension to the server (`docs/how-it-works.md`) |
-| Folders and `-z` | – | `zip` isn't in the default `ALLOWED_EXTENSIONS` | Sends `<name>.zip`, and `--help` suggests `-z` for blocked extensions. A default server refuses both, after the upload (_tried_) | **Bug** #568 |
-| Name with no real extension (`pdf`, `.pdf`, `README`) | The whole name counts as the extension: `pdf` and `.pdf` are sent as `drop.pdf`; `README` is refused unless `readme` is allowed | Sees only `drop.<ext>` | Refuses all three before anything is sent (_tried_), so the name never reaches the server as an extension (#465) | **Intended**. The browser sends such a name only when it is itself an allowed extension, so it shows the server nothing. The CLI can't know the allowlist, so it refuses them all |
+| Folders and `-z` | – | `zip` isn't in the default `ALLOWED_EXTENSIONS` | Sends `<name>.zip`, and `--help` suggests `-z` for blocked extensions. A default server now refuses before zipping (#569), so the option is still useless there | **Bug** #568 |
+| Name with no real extension (`pdf`, `.pdf`, `README`) | The whole name counts as the extension: `pdf` and `.pdf` are sent as `drop.pdf`; `README` is refused unless `readme` is allowed | Sees only `drop.<ext>` | Refuses all three before anything is sent (_tried_), so the name never reaches the server as an extension (#465) | **Intended**. The browser sends such a name only when it is itself an allowed extension, so it shows the server nothing. The CLI refuses them all rather than treat a full name as an extension |
 | Name that isn't valid UTF-8 | Can't happen (`File.name` is a string) | – | Refused before `/upload/begin` | Fixed by #552 |
 | Longest name | 65,535 UTF-8 bytes in the envelope | – | 65,535 | Agree |
 
@@ -33,7 +33,7 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Too large (drop) | The New drop page refuses before sending (#570), counting the memo and the email in the request | 413 `file_too_large` for the whole request | Leaves it to the server. Under gunicorn the 413 comes as soon as the headers arrive, and the CLI prints `Server returned 413: File too large`, leaving the progress bar half drawn (_tried_). Not tried behind a proxy | Browser fixed (#570). **Bug** #569 for the CLI |
+| Too large (drop) | The New drop page refuses before sending (#570), counting the memo and the email in the request | 413 `file_too_large` for the whole request | Refuses before reading, encrypting or `/upload/begin`, using `GET /api/limits` and the same conservative multipart room as the browser; a zip is measured after compression. A server too old to answer it still refuses after the upload | Fixed by #569 |
 | Too large (submission) | The respond page refuses before sending (#541) | 413 | – | Agree |
 
 ### Memos
@@ -122,6 +122,6 @@ PBKDF2 iterations (600,000), salt (16 bytes), IV (12), receipt (32), the 65,535-
 Tracked in #579.
 
 1. **One list of cases.** `tests/parity/cases.json` holds inputs and the outcome every part must give (accepted, or refused with a `code`): passwords (#546: run by `tests/js/passphrase.test.js` and `tests/unit/test_cli_password_strength.py`), names and extensions, memos, labels, expiries. `pytest` runs it against the server (test client) and the CLI's functions, `vitest` against the browser's. A rule that changes in one part then fails the other two.
-2. **The server tells clients its limits.** The browser gets `ALLOWED_EXTENSIONS`, `MAX_CONTENT_LENGTH` and the memo and label limits from the template; the CLI gets nothing, so it learns them after an upload. `/upload/begin` (or a small `/api/limits`) could return them, so the CLI refuses before it encrypts, as the browser does.
+2. **The server tells clients its limits.** The browser gets `ALLOWED_EXTENSIONS`, `MAX_CONTENT_LENGTH` and the memo and label limits from the template; the CLI gets them from `GET /api/limits` and refuses a disallowed type or too-large drop before it encrypts (#569). A server too old to answer the route leaves the CLI with the old upload-time refusal.
 3. **Every refusal has a `code`, and every client has an answer for every code.** A test lists the codes `app.py` can return and fails while a code has no text in the browser's string table it reaches, unless it is marked as one the page explains generically. The CLI shows the code.
 4. **A row here per rule.** A PR that adds or changes a rule updates its row, as `wiki/features.md` is kept for features.
