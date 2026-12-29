@@ -19,6 +19,18 @@ def test_the_server_takes_the_sizes_the_cli_sends():
     assert app._ENVELOPE_PREFIX_LENGTH == len(buzz.MAGIC_V3) + buzz._SALT_LEN
 
 
+def test_the_server_counts_the_parts_of_a_blob_the_cli_writes():
+    """Each part of MIN_BLOB_LENGTH, so two parts can't drift apart and
+    still add up to the pinned total (#590)."""
+    assert app._ENVELOPE_MAGIC == buzz.MAGIC_V3
+    assert app._ENVELOPE_SALT_LENGTH == buzz._SALT_LEN
+    assert app._GCM_IV_LENGTH == buzz._IV_LEN
+    assert app._GCM_TAG_LENGTH == buzz._TAG_LEN
+    assert app._PAYLOAD_HEADER == buzz.PLAINTEXT_MAGIC
+    assert app._KEY_MATERIAL_LENGTH == buzz._RECEIPT_LEN
+    assert app._PAYLOAD_NAME_LENGTH_BYTES == buzz._NAME_LEN_BYTES
+
+
 def test_the_shortest_blob_is_90_bytes():
     """/upload's floor is the browser's MIN_BLOB_LENGTH, which
     tests/js/crypto.test.js pins to the same 90: the two must agree, or

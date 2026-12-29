@@ -9,7 +9,7 @@ import { ENVELOPE_MAGIC, MIN_BLOB_LENGTH } from '../../../static/js/lib/crypto.j
 // header (the magic, then zeros where the salt, IV, tag and shortest
 // plaintext go), so any body, even an empty one, makes an envelope the
 // server would store.
-export const ENVELOPE_HEADER_LENGTH = MIN_BLOB_LENGTH;
+export const STUB_BODY_OFFSET = MIN_BLOB_LENGTH;
 
 /** @param {Bytes} blob */
 export function isEnvelope(blob) {
@@ -18,13 +18,13 @@ export function isEnvelope(blob) {
 }
 
 /**
- * ``body`` behind a BKV3 magic and zeros, ENVELOPE_HEADER_LENGTH in all.
+ * ``body`` at STUB_BODY_OFFSET, behind a BKV3 magic and zeros.
  * @param {Bytes} body
  * @returns {Bytes}
  */
 export function envelope(body) {
-    const blob = new Uint8Array(ENVELOPE_HEADER_LENGTH + body.length);
+    const blob = new Uint8Array(STUB_BODY_OFFSET + body.length);
     blob.set(ENVELOPE_MAGIC);
-    blob.set(body, ENVELOPE_HEADER_LENGTH);
+    blob.set(body, STUB_BODY_OFFSET);
     return blob;
 }

@@ -5,7 +5,7 @@
 // hash of the password, so a wrong password is wrong to the server too, and
 // the receipt in a share hashes to the receipt_hash it was uploaded with.
 import { bytesToHex } from '../../../static/js/lib/hex.js';
-import { ENVELOPE_HEADER_LENGTH, envelope, isEnvelope } from './envelope.js';
+import { STUB_BODY_OFFSET, envelope, isEnvelope } from './envelope.js';
 
 /** @typedef {import('../../../static/js/lib/crypto.js').Bytes} Bytes */
 
@@ -144,7 +144,7 @@ export function makeStubCrypto({ unsupportedFormat = false, corrupted = false } 
                         // A salt-only share gets its payload from the blob
                         // finish() receives; a downloaded one carries it.
                         const raw = blob ?? data ?? new Uint8Array(2);
-                        const body = isEnvelope(raw) ? raw.slice(ENVELOPE_HEADER_LENGTH) : raw;
+                        const body = isEnvelope(raw) ? raw.slice(STUB_BODY_OFFSET) : raw;
                         const bytes = new TextDecoder().decode(body.slice(0, MAGIC.length)) === 'STUB'
                             ? body.slice(MAGIC.length) : body;
                         const { data: opened, name } = unpack(bytes);
@@ -163,7 +163,7 @@ export function makeStubCrypto({ unsupportedFormat = false, corrupted = false } 
             return bytesToHex(await sha256(receipt));
         },
         open(blob) {
-            const body = blob.slice(ENVELOPE_HEADER_LENGTH);
+            const body = blob.slice(STUB_BODY_OFFSET);
             const magic = new TextDecoder().decode(body.slice(0, MAGIC.length));
             if (unsupportedFormat || !isEnvelope(blob) || magic !== 'STUB') {
                 throw new Error('Unsupported share format');
