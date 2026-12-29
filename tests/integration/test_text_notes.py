@@ -3,7 +3,7 @@ from markupsafe import escape
 import pytest
 from flask import url_for
 
-from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH, SHARE_PROTOCOL_VERSION
+from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH, MIN_BLOB_LENGTH, SHARE_PROTOCOL_VERSION
 
 from unittest import mock
 from conftest import envelope
@@ -122,20 +122,16 @@ def test_upload_text_note_stores_private_note(client, files_store):
     assert note_info is not None
     assert note_info['private_note'] == 'Password for the ZIP'
 
-@pytest.mark.parametrize('short_by', [0, 1])
-def test_upload_keeps_the_salt_of_a_whole_envelope_prefix(client, files_store, short_by):
-    """A blob a byte short of its salt is no envelope, and is refused."""
+def test_upload_keeps_the_salt_of_the_shortest_envelope(client, files_store):
+    """The salt rides on the share row, read off the blob after its magic.
+    Anything shorter is refused (#577, #590): test_error_codes.py."""
     login_user(client, 'testuser', 'password')
-    salt = b'\xab' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC) - short_by)
+    salt = b'\xab' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC))
+    blob = _ENVELOPE_MAGIC + salt + b'\0' * (MIN_BLOB_LENGTH - _ENVELOPE_PREFIX_LENGTH)
 
     response = upload_note(client, files_store,
-                           data={'note_text': base64.b64encode(_ENVELOPE_MAGIC + salt).decode()})
+                           data={'note_text': base64.b64encode(blob).decode()})
 
-    # Nobody could open it, so it is refused (#577).
-    if short_by:
-        assert response.status_code == 400
-        assert response.get_json()['code'] == 'invalid_upload'
-        return
     assert response.status_code == 200
     share = files_store.get_key_share(response.get_json()['file_id'])
     assert share['salt'] == salt.hex()
