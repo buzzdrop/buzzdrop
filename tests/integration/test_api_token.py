@@ -324,13 +324,8 @@ def test_revoke_token_requires_csrf(app, user_client, db_instance):
 # ---------------------------------------------------------------------------
 
 def _make_fake_upload():
-    """Return a BytesIO with minimal bytes in the expected upload format."""
-    import io
-    salt = os.urandom(16)
-    iv = os.urandom(12)
-    # Fake ciphertext: 8 bytes header + 1 byte data + 16 byte GCM tag
-    fake_ciphertext = b'\x00' * 25
-    return io.BytesIO(b'BKV3' + salt + iv + fake_ciphertext)
+    """Return a BytesIO with the shortest blob /upload stores."""
+    return io.BytesIO(envelope(b''))
 
 
 def test_upload_with_valid_token(app, client, db_instance, key_share):

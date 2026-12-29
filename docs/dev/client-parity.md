@@ -90,7 +90,7 @@ When a change touches a rule below, update its row in the same PR.
 | What | Where | Verdict |
 |---|---|---|
 | Note text that isn't valid base64 | Both decode strictly (`b64decode(validate=True)`) and refuse it: `/upload` 400 `invalid_upload`, `/dropzone/<id>/submit` 400 `invalid_submission` | Fixed by #577 |
-| Envelope magic | `/dropzone/<id>/submit` refuses a blob that isn't `BKD1`, `/upload` one that isn't `BKV3` with its whole salt (400 `invalid_upload`) | Fixed by #577 |
+| Envelope magic | `/dropzone/<id>/submit` refuses a blob that isn't `BKD1`, `/upload` one that isn't `BKV3` or is shorter than `MIN_BLOB_LENGTH`, the shortest either client writes (400 `invalid_upload`) | Fixed by #577, #590 |
 | No file | `/upload` answers 400 `invalid_upload` to the page's XHR and to a Bearer client; only a plain form post is redirected with a flash | Fixed by #577 |
 | Refusals without a `code` | Each refusal of `/release`, `/download`, `/report_decryption` and the dropzone routes now carries a `code` (`docs/dev/share-protocol.md`). The uniform answers (#240: `/download`'s 403 `forbidden`, `/release`'s 404 `not_found`) keep one fixed body each. Both clients still read the status; the lock's 429 `locked` and the rate limit's `rate_limited` are told apart as before | Fixed by #577 |
 | Failure reports | The browser's drop flow (`report(deps, null)`) and the CLI's dropzone collect send `{"success": false, "receipt": null}` when decryption fails. The server requires a valid receipt, so it always answers 400 (_tried_) and `decryption_success` is never `false`. The browser's dropzone flow sends no failure report | **Bug** #578: decide whether a failure is recorded. If not, stop sending it from both clients |

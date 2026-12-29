@@ -980,7 +980,26 @@ def _openable_drop(file_id):
 SHARE_PROTOCOL_VERSION = 'BKV3'
 
 _ENVELOPE_MAGIC = SHARE_PROTOCOL_VERSION.encode()
-_ENVELOPE_PREFIX_LENGTH = 20  # 'BKV3' + salt(16)
+_ENVELOPE_SALT_LENGTH = 16
+# What /view reads off a stored blob: the magic, then the salt.
+_ENVELOPE_PREFIX_LENGTH = len(_ENVELOPE_MAGIC) + _ENVELOPE_SALT_LENGTH
+# H, V, the receipt and the receipt hash are 32 bytes each.
+_KEY_MATERIAL_LENGTH = 32
+# The rest of a BKV3 blob, which the server never reads: AES-GCM's IV, then
+# the ciphertext of the 'BKP-FIL2' plaintext (its header, the receipt, the
+# name's length prefix, the name and the data), then the GCM tag. The sizes
+# are lib/crypto.js's and lib/bkp.js's, and the CLI's.
+_GCM_IV_LENGTH = 12
+_GCM_TAG_LENGTH = 16
+_PAYLOAD_HEADER = b'BKP-FIL2'
+_PAYLOAD_NAME_LENGTH_BYTES = 2
+_MIN_PLAINTEXT_LENGTH = (len(_PAYLOAD_HEADER) + _KEY_MATERIAL_LENGTH
+                         + _PAYLOAD_NAME_LENGTH_BYTES)
+# The shortest blob anyone could open — no name, no data. It is the
+# browser's MIN_BLOB_LENGTH: every client writes at least this much, and
+# /upload refuses anything shorter, which no one could ever open (#590).
+MIN_BLOB_LENGTH = (_ENVELOPE_PREFIX_LENGTH + _GCM_IV_LENGTH + _GCM_TAG_LENGTH
+                   + _MIN_PLAINTEXT_LENGTH)
 _NOT_AN_ENVELOPE = 'Not a BKV3 envelope'
 
 
@@ -997,6 +1016,16 @@ def _envelope_salt(prefix: bytes) -> Optional[str]:
             prefix[:len(_ENVELOPE_MAGIC)] == _ENVELOPE_MAGIC:
         return prefix[len(_ENVELOPE_MAGIC):_ENVELOPE_PREFIX_LENGTH].hex()
     return None
+
+
+def _openable_envelope_salt(head: bytes) -> Optional[str]:
+    """The salt of an uploaded blob's first ``MIN_BLOB_LENGTH`` bytes, or
+    None when the blob isn't a BKV3 envelope anyone could open: no magic,
+    or too short to hold the salt, IV, tag and shortest plaintext (#577,
+    #590)."""
+    if len(head) < MIN_BLOB_LENGTH:
+        return None
+    return _envelope_salt(head)
 
 
 def _drop_gone():
@@ -1514,7 +1543,7 @@ def set_security_headers(response):
     return response
 
 
-_KEY_MATERIAL_HEX_LENGTH = 64  # 32 bytes
+_KEY_MATERIAL_HEX_LENGTH = 2 * _KEY_MATERIAL_LENGTH  # two hex characters to a byte
 
 
 def _is_valid_key_material(value) -> bool:
@@ -1665,8 +1694,9 @@ def upload_file():
 
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
-        # A note that isn't a BKV3 envelope could never be opened (#577).
-        salt_hex = _envelope_salt(text_bytes[:_ENVELOPE_PREFIX_LENGTH])
+        # A note that isn't a BKV3 envelope, or is too short to be a whole
+        # one, could never be opened (#577, #590).
+        salt_hex = _openable_envelope_salt(text_bytes[:MIN_BLOB_LENGTH])
         if salt_hex is None:
             return _fail(_NOT_AN_ENVELOPE, 'invalid_upload')
 
@@ -1726,13 +1756,14 @@ def upload_file():
     if file and allowed_file(file.filename):
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
-        # A file that isn't a BKV3 envelope could never be opened (#577).
+        # A file that isn't a BKV3 envelope, or is too short to be a whole
+        # one, could never be opened (#577, #590).
         try:
-            head = file.stream.read(_ENVELOPE_PREFIX_LENGTH)
+            head = file.stream.read(MIN_BLOB_LENGTH)
             file.stream.seek(0)
         except Exception:
             return _fail('Could not read the file', 'invalid_upload')
-        salt_hex = _envelope_salt(head)
+        salt_hex = _openable_envelope_salt(head)
         if salt_hex is None:
             return _fail(_NOT_AN_ENVELOPE, 'invalid_upload')
 
