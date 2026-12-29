@@ -1543,7 +1543,7 @@ def set_security_headers(response):
     return response
 
 
-_KEY_MATERIAL_HEX_LENGTH = 2 * _KEY_MATERIAL_LENGTH
+_KEY_MATERIAL_HEX_LENGTH = 2 * _KEY_MATERIAL_LENGTH  # two hex characters to a byte
 
 
 def _is_valid_key_material(value) -> bool:

@@ -628,10 +628,8 @@ def test_create_dropzone_notifying_another_address(client, app, csrf_headers, mo
 
 # --- /upload's inputs, answered as /dropzone/<id>/submit answers them (#577) -
 
-# The shortest BKV3 envelope anyone could open: its magic, then zeros where
-# the salt, the IV, the GCM tag and the shortest plaintext go (#590).
-SHORTEST_ENVELOPE = app_module._ENVELOPE_MAGIC + b'\0' * (
-    app_module.MIN_BLOB_LENGTH - len(app_module._ENVELOPE_MAGIC))
+# The shortest BKV3 envelope anyone could open: no name and no data (#590).
+SHORTEST_ENVELOPE = envelope(b'')
 
 
 @pytest.mark.parametrize('content', [

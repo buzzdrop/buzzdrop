@@ -1,7 +1,9 @@
 """
 The server takes key material, wrapped keys and salts of the size the CLI
-sends. The sizes themselves are stated in test_cli_crypto.py, and the
-browser's in tests/js/crypto.test.js and dropzone-crypto.test.js.
+sends, and refuses a blob shorter than the shortest the CLI writes. The
+CLI's sizes themselves are stated in test_cli_crypto.py, and the browser's in
+tests/js/crypto.test.js and dropzone-crypto.test.js; the server's shortest
+blob, MIN_BLOB_LENGTH, is stated here.
 """
 import os
 
