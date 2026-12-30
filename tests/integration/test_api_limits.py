@@ -2,15 +2,14 @@
 from flask import url_for
 
 from app import DROPZONE_MEMO_MAX_LENGTH
-from tokens import TOKEN_LABEL_MAX_LENGTH
+from tokens import TOKEN_LABEL_MAX_LENGTH, generate_api_token
 
 
-def login_user(client):
-    with client.session_transaction() as session:
-        session['csrf_token'] = 'test-csrf-token'
-    client.post('/login', data={
-        'username': 'testuser', 'password': 'password', 'csrf_token': 'test-csrf-token',
-    })
+def _limits_with_a_token(client):
+    """GET /api/limits as a Bearer client. test_rate_limiting.py asks with a session."""
+    token = generate_api_token('testuser')
+    return client.get(
+        url_for('api_limits'), headers={'Authorization': f'Bearer {token}'})
 
 
 def test_api_limits_requires_auth(client):
@@ -21,11 +20,10 @@ def test_api_limits_requires_auth(client):
 
 
 def test_api_limits_reflects_the_config(client, app, monkeypatch):
-    login_user(client)
     monkeypatch.setitem(app.config, 'ALLOWED_EXTENSIONS', {'zzz', 'txt', 'pdf'})
     monkeypatch.setitem(app.config, 'MAX_CONTENT_LENGTH', 1234)
 
-    response = client.get(url_for('api_limits'))
+    response = _limits_with_a_token(client)
 
     assert response.status_code == 200
     assert response.get_json() == {
@@ -34,14 +32,3 @@ def test_api_limits_reflects_the_config(client, app, monkeypatch):
         'dropzone_memo_max_length': DROPZONE_MEMO_MAX_LENGTH,
         'token_label_max_length': TOKEN_LABEL_MAX_LENGTH,
     }
-
-
-def test_api_limits_accepts_a_bearer_token(client, app):
-    from tokens import generate_api_token
-    token = generate_api_token('testuser')
-
-    response = client.get(
-        url_for('api_limits'), headers={'Authorization': f'Bearer {token}'})
-
-    assert response.status_code == 200
-    assert response.get_json()['max_request_bytes'] == app.config['MAX_CONTENT_LENGTH']

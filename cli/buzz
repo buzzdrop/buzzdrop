@@ -1143,6 +1143,11 @@ def _format_size(n: int) -> str:
         size /= SIZE_STEP
 
 
+def _exact_size(n: int) -> str:
+    """Return a file size to the byte (e.g. '104,857,601 bytes')."""
+    return f"{n:,} bytes"
+
+
 def _render_progress(done: int, total: int, label: str = "") -> None:
     """Overwrite the current line with a progress bar."""
     bar_width = 28
@@ -1848,6 +1853,11 @@ def _derive_file_key(kp: bytes, h: bytes, salt: bytes) -> bytes:
     return _hkdf(kp + h, salt, _HKDF_INFO_FILE)
 
 
+def _payload_name_bytes(name: str) -> bytes:
+    """The filename as the payload carries it: utf-8, cut at the length field."""
+    return name.encode('utf-8')[:_MAX_NAME_BYTES]
+
+
 def encrypt_file(file_bytes: bytes, password: str, h: bytes,
                  name: str = '') -> tuple[bytes, str, str]:
     """
@@ -1875,7 +1885,7 @@ def encrypt_file(file_bytes: bytes, password: str, h: bytes,
     kp, v = derive_key_release_keys(password, salt)
     file_key = _derive_file_key(kp, h, salt)
 
-    name_bytes = name.encode('utf-8')[:_MAX_NAME_BYTES]
+    name_bytes = _payload_name_bytes(name)
     plaintext = (PLAINTEXT_MAGIC + receipt
                  + len(name_bytes).to_bytes(_NAME_LEN_BYTES, 'big')
                  + name_bytes + file_bytes)
@@ -1959,6 +1969,16 @@ _VERSION_HINT = (
     f"server — latest release: {_RELEASES_URL}")
 
 
+def _authentication_failed() -> None:
+    """Print what to do about a 401 and exit."""
+    print(
+        "Error: authentication failed — check your token in ~/.buzz_token "
+        "or generate a new one with /api/token if it predates the PBKDF2 rollout",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
 def _server_refusal(resp) -> None:
     """Print an unexplained non-2xx reply plus the version hint; exit."""
     msg = f"Server returned {resp.status_code}"
@@ -1984,15 +2004,18 @@ def _protocol_mismatch(server_protocol: str | None = None) -> None:
     sys.exit(1)
 
 
-def _payload_name_bytes(name: str) -> bytes:
-    """The filename as the payload carries it: utf-8, cut at the length field."""
-    return name.encode('utf-8')[:_MAX_NAME_BYTES]
+def _file_extension(name: str) -> str:
+    """The extension the server checks: what follows the last dot, lowercased."""
+    return os.path.basename(name).rsplit('.', 1)[-1].lower()
 
 
 def _sealed_file_name(name: str) -> str:
-    """The neutral multipart filename: only the extension leaves the machine."""
-    ext = os.path.basename(name).rsplit('.', 1)[-1].lower()
-    return f'drop.{ext}'
+    """
+    The multipart filename: a neutral ``drop.<ext>`` carrying only the
+    extension the server's ALLOWED_EXTENSIONS gate checks. The name itself
+    stays inside the ciphertext (#246).
+    """
+    return f'drop.{_file_extension(name)}'
 
 
 def max_drop_file_bytes(max_request_bytes: int, name: str) -> int:
@@ -2034,12 +2057,7 @@ def server_limits(server: str, token: str) -> dict | None:
         sys.exit(1)
 
     if resp.status_code == 401:
-        print(
-            "Error: authentication failed — check your token in ~/.buzz_token "
-            "or generate a new one with /api/token if it predates the PBKDF2 rollout",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        _authentication_failed()
     if resp.status_code == 404:
         return None
     if not resp.ok:
@@ -2065,7 +2083,7 @@ def _refuse_type_not_allowed(limits: dict | None, upload_name: str) -> None:
     """Stop before work a file whose extension the server will refuse."""
     if limits is None:
         return
-    ext = os.path.basename(upload_name).rsplit('.', 1)[-1].lower()
+    ext = _file_extension(upload_name)
     allowed = set(limits['allowed_extensions'])
     if ext not in allowed:
         shown = ', '.join(sorted(limits['allowed_extensions'])) or 'none'
@@ -2092,11 +2110,16 @@ def _refuse_file_too_large(limits: dict | None, upload_name: str,
         )
         sys.exit(1)
     if file_bytes > longest:
+        # Just over the limit both sizes can round to the same text, which
+        # explains nothing: then every number is given to the byte.
+        size_text = _format_size
+        if size_text(file_bytes) == size_text(longest):
+            size_text = _exact_size
         print(
             f"Error: {base} is too large for this server — "
-            f"it is {_format_size(file_bytes)} before encryption; at most "
-            f"{_format_size(longest)} of file content fits in the server's "
-            f"{_format_size(limits['max_request_bytes'])} whole-request limit.",
+            f"it is {size_text(file_bytes)} before encryption; at most "
+            f"{size_text(longest)} of file content fits, because the server "
+            f"limits the whole request to {size_text(limits['max_request_bytes'])}.",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -2129,12 +2152,7 @@ def upload_begin(server: str, token: str) -> dict | None:
         sys.exit(1)
 
     if resp.status_code == 401:
-        print(
-            "Error: authentication failed — check your token in ~/.buzz_token "
-            "or generate a new one with /api/token if it predates the PBKDF2 rollout",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        _authentication_failed()
     if resp.status_code == 404:
         return None
     if resp.status_code == 400 and _response_code(resp) == 'protocol_mismatch':
@@ -2205,12 +2223,8 @@ def upload(server: str, token: str, filename: str, encrypted: bytes,
     """
     requests = _requests()
 
-    # The name stays inside the ciphertext: the multipart filename is a
-    # neutral "drop.<ext>" carrying only the extension the server's
-    # ALLOWED_EXTENSIONS gate checks (#246).
-    ext = os.path.basename(filename).rsplit('.', 1)[-1].lower()
     files = {
-        'file': (f'drop.{ext}', BytesIO(encrypted), 'application/octet-stream'),
+        'file': (_sealed_file_name(filename), BytesIO(encrypted), 'application/octet-stream'),
     }
     data = {
         'file_id': file_id,
@@ -2267,12 +2281,7 @@ def upload(server: str, token: str, filename: str, encrypted: bytes,
     print()  # newline after the progress bar
 
     if resp.status_code == 401:
-        print(
-            "Error: authentication failed — check your token in ~/.buzz_token "
-            "or generate a new one with /api/token if it predates the PBKDF2 rollout",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        _authentication_failed()
 
     if resp.status_code == 400 and _response_code(resp) == 'protocol_mismatch':
         _protocol_mismatch(_response_protocol(resp))
@@ -2396,12 +2405,7 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
     except requests.RequestException as exc:
         fail(f"Error: {method} {path} failed: {exc}")
     if resp.status_code == 401:
-        print(
-            "Error: authentication failed — check your token in ~/.buzz_token "
-            "or generate a new one with /api/token if it predates the PBKDF2 rollout",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        _authentication_failed()
     return resp
 
 

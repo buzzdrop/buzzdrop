@@ -1,4 +1,7 @@
 """`buzz` learns the server's type and size limits before it encrypts or uploads (#569)."""
+import json
+import re
+
 import pytest
 
 from conftest import import_buzz
@@ -165,22 +168,102 @@ def test_an_older_server_without_limits_still_reaches_upload_begin(monkeypatch, 
     _run_main(monkeypatch, capsys, source, None, ends=_Spent)
 
 
-def test_the_name_and_multipart_filename_count_as_utf8():
-    room = REQUEST_BYTES
-    assert buzz.max_drop_file_bytes(room, 'report.txt') - buzz.max_drop_file_bytes(room, 'ręport.txt') == 1
-    assert buzz.max_drop_file_bytes(room, 'report.txt') - buzz.max_drop_file_bytes(room, 'report.żxt') == 2
+# An expiry to the microsecond, the longest `buzz` sends.
+WIDEST_EXPIRY = '2030-12-31T22:59:00.000000+00:00'
 
 
-class _LimitsAnswer:
-    def __init__(self, body, status_code=200):
-        self._body = body
-        self.status_code = status_code
-        self.ok = status_code < 400
+def _uploaded(monkeypatch, name, length):
+    """Seal and upload `length` bytes called `name`, as main() does.
 
-    def json(self):
-        if isinstance(self._body, Exception):
-            raise self._body
-        return self._body
+    Returns the bytes the file takes in the request, sealed and with its
+    part's name, and the bytes of the whole request.
+    """
+    import requests
+    bodies = []
+
+    class _Stored:
+        ok = True
+        status_code = 200
+
+        def json(self):
+            return {}
+
+    def send(_session, prepared, **_kwargs):
+        bodies.append(b''.join(prepared.body))
+        return _Stored()
+
+    monkeypatch.setattr(requests.Session, 'send', send)
+    sealed, verifier, receipt_hash = buzz.encrypt_file(
+        b'x' * length, 'password', bytes(buzz._H_LEN), name=name)
+    buzz.upload('https://buzz.example', 'token', name, sealed, file_id='f' * 36,
+                key_verifier=verifier, receipt_hash=receipt_hash, expiry=WIDEST_EXPIRY)
+    body, = bodies
+    part_name = re.search(rb'filename="([^"]*)"', body).group(1)
+    return len(sealed) + len(part_name), len(body)
+
+
+@pytest.mark.parametrize('name', [
+    pytest.param('plan.txt', id='a short name'),
+    pytest.param('żółć.żółć', id='two-byte letters'),
+    pytest.param('😀.txt', id='an emoji'),
+    pytest.param('cafe\u0301.txt', id='a combining mark'),
+    pytest.param('n' * (buzz._MAX_NAME_BYTES - len('.txt')) + '.txt',
+                 id='the longest name sent whole'),
+    pytest.param('n' * (buzz._MAX_NAME_BYTES - len('.txt') + 1) + '.txt',
+                 id='a name one byte too long to be sent whole'),
+    pytest.param('ż' * (buzz._MAX_NAME_BYTES // 2 + 1) + '.txt',
+                 id='a name cut in the middle of a two-byte letter'),
+])
+def test_the_longest_file_fills_its_room_to_the_byte(monkeypatch, name):
+    """Measured on a file really sealed and sent, not on the formula itself."""
+    # Room for the longest name, the form and the envelope, and some data.
+    max_request = buzz._MAX_NAME_BYTES + REQUEST_BYTES
+    room = max_request - buzz.DROP_FORM_BYTES
+    longest = buzz.max_drop_file_bytes(max_request, name)
+
+    taken, request = _uploaded(monkeypatch, name, longest)
+
+    assert taken == room
+    assert request <= max_request
+    assert _uploaded(monkeypatch, name, longest + 1)[0] == room + 1
+
+
+def _size_refusal(capsys, max_request_bytes, file_bytes):
+    with pytest.raises(SystemExit):
+        buzz._refuse_file_too_large(_limits(max_request_bytes), 'big.txt', file_bytes)
+    return capsys.readouterr().err
+
+
+def test_a_refusal_whose_rounded_sizes_would_agree_counts_bytes(capsys):
+    max_request = 100 * buzz.SIZE_STEP ** 2
+    longest = buzz.max_drop_file_bytes(max_request, 'big.txt')
+
+    err = _size_refusal(capsys, max_request, longest + 1)
+
+    assert f'it is {longest + 1:,} bytes before encryption' in err
+    assert f'at most {longest:,} bytes of file content' in err
+    assert f'limits the whole request to {max_request:,} bytes.' in err
+
+
+def test_a_refusal_counts_bytes_only_while_the_rounded_sizes_agree(capsys):
+    longest = buzz.max_drop_file_bytes(REQUEST_BYTES, 'big.txt')
+    shown = buzz._format_size(longest)
+    differs = longest + 1
+    while buzz._format_size(differs) == shown:
+        differs += 1
+
+    assert f'it is {differs - 1:,} bytes' in _size_refusal(capsys, REQUEST_BYTES, differs - 1)
+    err = _size_refusal(capsys, REQUEST_BYTES, differs)
+    assert f'it is {buzz._format_size(differs)} before encryption; at most {shown} of' in err
+
+
+def _limits_answer(body, status_code=200):
+    """A real response with this body: text as it is, anything else as JSON."""
+    import requests
+    response = requests.Response()
+    response.status_code = status_code
+    response._content = (body if isinstance(body, str) else json.dumps(body)).encode('utf-8')
+    return response
 
 
 def _limits_against(monkeypatch, answer):
@@ -199,7 +282,7 @@ def _limits_against(monkeypatch, answer):
 def test_server_limits_asks_api_limits_with_the_bearer_token(monkeypatch):
     body = {'allowed_extensions': ['txt'], 'max_request_bytes': REQUEST_BYTES}
 
-    answer, seen = _limits_against(monkeypatch, _LimitsAnswer(body))
+    answer, seen = _limits_against(monkeypatch, _limits_answer(body))
 
     assert answer == body
     assert seen['url'] == 'https://buzz.example/api/limits'
@@ -208,7 +291,7 @@ def test_server_limits_asks_api_limits_with_the_bearer_token(monkeypatch):
 
 
 def test_server_limits_tolerates_an_older_servers_404(monkeypatch):
-    answer, _seen = _limits_against(monkeypatch, _LimitsAnswer({}, status_code=404))
+    answer, _seen = _limits_against(monkeypatch, _limits_answer({}, status_code=404))
 
     assert answer is None
 
@@ -219,18 +302,37 @@ def test_server_limits_tolerates_an_older_servers_404(monkeypatch):
     {'allowed_extensions': ['txt'], 'max_request_bytes': 0},
     {'allowed_extensions': ['txt'], 'max_request_bytes': -1},
     {'allowed_extensions': ['txt'], 'max_request_bytes': True},
+    {'allowed_extensions': ['txt'], 'max_request_bytes': None},
+    {'allowed_extensions': ['txt'], 'max_request_bytes': str(REQUEST_BYTES)},
+    {'allowed_extensions': ['txt'], 'max_request_bytes': REQUEST_BYTES + 0.5},
+    {'allowed_extensions': ['txt'], 'max_request_bytes': float(REQUEST_BYTES)},
+    {'allowed_extensions': ['txt'], 'max_request_bytes': float('inf')},
+    {'allowed_extensions': ['txt'], 'max_request_bytes': float('nan')},
+    {'max_request_bytes': REQUEST_BYTES},
+    {'allowed_extensions': None, 'max_request_bytes': REQUEST_BYTES},
+    {'allowed_extensions': ['txt', 1], 'max_request_bytes': REQUEST_BYTES},
+    {'allowed_extensions': ['txt', None], 'max_request_bytes': REQUEST_BYTES},
+    ['txt', REQUEST_BYTES],
+    None,
+    '',
+    '<!doctype html><title>A proxy</title>',
+    '{"allowed_extensions": ["txt"], "max_request_bytes": 40',
 ])
 def test_server_limits_refuses_a_malformed_answer(monkeypatch, capsys, body):
     with pytest.raises(SystemExit):
-        _limits_against(monkeypatch, _LimitsAnswer(body))
+        _limits_against(monkeypatch, _limits_answer(body))
 
     assert 'malformed /api/limits response' in capsys.readouterr().err
 
 
-def test_server_limits_accepts_a_one_byte_request_limit(monkeypatch):
-    body = {'allowed_extensions': ['txt'], 'max_request_bytes': 1}
+@pytest.mark.parametrize('body', [
+    {'allowed_extensions': ['txt'], 'max_request_bytes': 1},
+    {'allowed_extensions': ['txt'], 'max_request_bytes': 2 ** 64},  # more than 64 bits hold
+    {'allowed_extensions': [], 'max_request_bytes': REQUEST_BYTES},
+])
+def test_server_limits_accepts_an_unusual_but_whole_answer(monkeypatch, body):
 
-    answer, _seen = _limits_against(monkeypatch, _LimitsAnswer(body))
+    answer, _seen = _limits_against(monkeypatch, _limits_answer(body))
 
     assert answer == body
 
@@ -238,7 +340,6 @@ def test_server_limits_accepts_a_one_byte_request_limit(monkeypatch):
 def test_the_cli_and_the_browser_keep_the_same_form_room():
     """DROP_FORM_BYTES is deliberately conservative in both clients."""
     import os
-    import re
     js_path = os.path.join(
         os.path.dirname(__file__), '..', '..', 'static', 'js', 'features',
         'share-protocol', 'share-protocol.js')

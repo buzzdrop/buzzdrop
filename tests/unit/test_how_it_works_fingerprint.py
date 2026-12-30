@@ -35,7 +35,8 @@ FUNCTIONS = {
     # (wordlist, progress bar, token setup) doesn't change the flow.
     'cli/buzz': (
         '_derive_master', '_hkdf', 'derive_key_release_keys', '_derive_file_key',
-        'encrypt_file', 'server_limits', 'upload_begin', 'upload', 'generate_passphrase',
+        '_payload_name_bytes', 'encrypt_file', 'server_limits', 'upload_begin',
+        '_file_extension', '_sealed_file_name', 'upload', 'generate_passphrase',
         # Dropzone (docs/adr/0001): the secret/V/SV ladder and the BKD1
         # unwrap the doc's dropzone steps describe.
         'create_dropzone_secrets', '_unwrap_dropzone_key',
