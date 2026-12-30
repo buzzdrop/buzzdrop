@@ -2150,6 +2150,9 @@ def upload_begin(server: str, token: str) -> dict | None:
             data={'protocol': PROTOCOL_VERSION},
             timeout=CALL_TIMEOUT,
         )
+    except requests.ConnectionError:
+        print(f"Error: could not connect to {server}", file=sys.stderr)
+        sys.exit(1)
     except requests.RequestException as exc:
         print(f"Error: upload begin failed: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -2191,8 +2194,10 @@ def expiry_argument(raw: str, now: datetime | None = None) -> str:
     try:
         moment = datetime.fromisoformat(value)
     except ValueError:
-        moment = None
-    if moment is None or moment.tzinfo is None:
+        raise argparse.ArgumentTypeError(
+            f'{raw!r} is not a valid time: write it like '
+            '2030-12-31T23:59+01:00 or 2030-12-31T22:59Z')
+    if moment.tzinfo is None:
         raise argparse.ArgumentTypeError(
             f'{raw!r} needs a time zone, e.g. 2030-12-31T23:59+01:00 '
             'or 2030-12-31T22:59Z')
