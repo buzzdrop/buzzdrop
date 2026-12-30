@@ -66,6 +66,7 @@ When a change touches a rule below, update its row in the same PR.
 |---|---|---|---|---|
 | Label length | 64 code points, checked before sending | 64 code points (64 emoji accepted, _tried_) | 64 code points, checked before login | Agree since #572 |
 | Label characters | Leaves them to the server; its text for `invalid_label` names the rule, except for lone surrogates, which are next to impossible to type or paste | Refuses control characters, line breaks, text-direction controls (`TOKEN_LABEL_REFUSED`) and lone surrogates (`invalid_label`). Allows the rest, such as the joiner in `👨‍💻` or a non-breaking space | The same rule (`label_refusal`), checked before login; a test compares the two for every code point | Fixed by #572. **Intended:** the browser doesn't check the characters itself. The server's refusal comes back at once and the label stays in the field, while in `buzz` it would come only after logging in |
+| Label of only invisible characters | Leaves it to the server, which stores no label | No label (`TOKEN_LABEL_INVISIBLE`): the users page shows "—" | Keeps the default label, as Enter does; a test compares the two sets for every code point | **Intended:** no label in both, and `buzz` has a default to fall back on |
 
 ### Dropzones
 

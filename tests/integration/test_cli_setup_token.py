@@ -168,6 +168,15 @@ def test_a_blank_label_and_an_empty_hostname_still_name_the_token(app, run_setup
     assert _token_labels(app) == ['buzz CLI on']
 
 
+@pytest.mark.parametrize('label', [
+    '\u200d', '\u200b \u3164', '\u2800', '\u200d' * buzz.TOKEN_LABEL_MAX_LENGTH])
+def test_a_label_of_only_invisible_characters_keeps_the_default(app, run_setup, monkeypatch, label):
+    monkeypatch.setattr(buzz.socket, 'gethostname', lambda: 'work-laptop')
+    run_setup('testuser', 'password', label=label)
+
+    assert _token_labels(app) == ['buzz CLI on work-laptop']
+
+
 def test_first_run_setup_takes_the_label_typed_at_its_prompt(app, run_setup):
     run_setup('testuser', 'password', label='  backup job  ')
 
@@ -182,7 +191,8 @@ def test_a_typed_emoji_sequence_is_kept(app, run_setup):
 
 @pytest.mark.parametrize('label, reason', [
     *((letter * (buzz.TOKEN_LABEL_MAX_LENGTH + 1),
-       f'at most {buzz.TOKEN_LABEL_MAX_LENGTH} characters') for letter in ('x', 'ż', '🔑', '\u0301')),
+       f'at most {buzz.TOKEN_LABEL_MAX_LENGTH} characters') for letter in ('x', 'ż', '🔑', '\u0301', '\u200d')),
+    ('\u202e', "can't contain control characters, line breaks or text-direction controls"),
     ('back\tup', "can't contain control characters, line breaks or text-direction controls"),
     ('back\u202eup', "can't contain control characters, line breaks or text-direction controls"),
     # A byte that isn't UTF-8, as input() reads it.
@@ -222,6 +232,15 @@ def test_the_cli_refuses_the_characters_the_server_refuses():
     labels = (f'a{chr(code)}b' for code in range(sys.maxunicode + 1))
     assert [label for label in labels
             if server_refuses(label) != bool(buzz.label_refusal(label))] == []
+
+
+def test_the_cli_and_the_server_call_the_same_characters_invisible():
+    from tokens import TOKEN_LABEL_INVISIBLE
+
+    characters = map(chr, range(sys.maxunicode + 1))
+    assert [character for character in characters
+            if bool(TOKEN_LABEL_INVISIBLE.fullmatch(character))
+            != bool(buzz.TOKEN_LABEL_INVISIBLE.fullmatch(character))] == []
 
 
 PERMISSION_MESSAGE = 'does not have permission'

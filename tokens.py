@@ -32,6 +32,15 @@ TOKEN_LABEL_MAX_LENGTH = 64
 # These are fixed code points, not str.isprintable(), whose answer changes with
 # Python's Unicode version, so buzz (cli/buzz keeps a copy) always agrees.
 TOKEN_LABEL_REFUSED = re.compile('[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]')
+# A label made only of these looks empty, so it counts as none: spaces, the
+# characters Unicode says to draw as nothing (Default_Ignorable_Code_Point,
+# without those refused above) and the blank Braille pattern. Fixed code points
+# again, and buzz keeps a copy. Next to a visible character they are kept, as
+# in 👨‍💻.
+TOKEN_LABEL_INVISIBLE = re.compile(
+    r'[ \xa0\u00ad\u034f\u061c\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f'
+    r'\u202f\u205f-\u2065\u206a-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8'
+    r'\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]*')
 # Half of a character. No text encoding can hold it, so it can't be stored.
 LONE_SURROGATE = re.compile('[\ud800-\udfff]')
 
@@ -66,12 +75,19 @@ def _is_token_expired(entry: Dict[str, Any]) -> bool:
     return expires_at is not None and utcnow() >= expires_at
 
 
+def _visible_label(label: Optional[str]) -> Optional[str]:
+    """Return a label, or None when it has no character a person can see."""
+    if label is None or TOKEN_LABEL_INVISIBLE.fullmatch(label):
+        return None
+    return label
+
+
 def _serialize_token(entry: Dict[str, Any]) -> Dict[str, Any]:
     expires_at = _get_token_expiry(entry)
     return {
         'id': entry['doc_id'],
         'username': entry['username'],
-        'label': entry.get('label'),
+        'label': _visible_label(entry.get('label')),
         'created_at': entry.get('created_at'),
         'last_used_at': entry.get('last_used_at'),
         'expires_at': to_utc_iso(expires_at) if expires_at is not None else None,
@@ -123,7 +139,8 @@ class InvalidTokenLabel(ValueError):
 
 def normalize_token_label(value: Any) -> Optional[str]:
     """
-    Return a requested token label as stored: trimmed, or None when blank.
+    Return a requested token label as stored: trimmed, or None when it is
+    blank or holds only TOKEN_LABEL_INVISIBLE characters.
 
     Raises:
         InvalidTokenLabel: the label is not a string, is longer than
@@ -142,7 +159,7 @@ def normalize_token_label(value: Any) -> Optional[str]:
                                 'line breaks or text-direction controls')
     if LONE_SURROGATE.search(label):
         raise InvalidTokenLabel('label must be valid Unicode text')
-    return label or None
+    return _visible_label(label)
 
 
 def generate_api_token(username: str, expires_at: Optional[datetime] = None,

@@ -4,10 +4,13 @@ import os
 import sys
 from datetime import timedelta
 import pytest
+import regex
 from app import SHARE_PROTOCOL_VERSION
 
 from conftest import MAX_SQLITE_INTEGER, envelope
-from tokens import MAX_TOKEN_EXPIRY_DAYS, TOKEN_LABEL_MAX_LENGTH
+from tokens import (
+    MAX_TOKEN_EXPIRY_DAYS, TOKEN_LABEL_INVISIBLE, TOKEN_LABEL_MAX_LENGTH, TOKEN_LABEL_REFUSED,
+)
 
 
 def _csrf_headers(client):
@@ -173,6 +176,60 @@ def test_create_token_without_a_label_stores_none(user_client, db_instance, body
     assert _created_token_labels(user_client) == [None]
 
 
+# Joiners alone, one of them among spaces, a Hangul filler, a blank Braille
+# pattern, an emoji's variation selector and a tag character, up to the limit.
+INVISIBLE_LABELS = [
+    '\u200d', ' \u200b \xa0\u200b ', '\u3164', '\u2800', '\ufe0f', '\U000e0067',
+    '\u200d' * TOKEN_LABEL_MAX_LENGTH,
+]
+
+
+@pytest.mark.parametrize('label', INVISIBLE_LABELS)
+def test_create_token_with_an_invisible_label_stores_none(user_client, db_instance, label):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': label})
+    assert resp.status_code == 201
+    assert [token['label'] for token in db_instance.tokens.all()] == [None]
+    assert _created_token_labels(user_client) == [None]
+
+
+@pytest.mark.parametrize('label', INVISIBLE_LABELS)
+def test_create_token_keeps_a_label_with_one_visible_character(user_client, db_instance, label):
+    label = f'x{label.strip()}'[:TOKEN_LABEL_MAX_LENGTH]
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': label})
+    assert resp.status_code == 201
+    assert _created_token_labels(user_client) == [label]
+
+
+def test_the_invisible_characters_are_those_unicode_draws_as_nothing():
+    drawn_as_nothing = regex.compile(r'[\p{White_Space}\p{Default_Ignorable_Code_Point}\u2800]')
+    expected = [character for character in map(chr, range(sys.maxunicode + 1))
+                if drawn_as_nothing.match(character) and not TOKEN_LABEL_REFUSED.match(character)]
+    invisible = [character for character in map(chr, range(sys.maxunicode + 1))
+                 if TOKEN_LABEL_INVISIBLE.fullmatch(character)]
+    assert invisible == expected
+
+
+def test_users_page_shows_a_dash_for_an_invisible_label_stored_before(app, admin_client, db_instance):
+    with app.app_context():
+        from tokens import generate_api_token
+        generate_api_token('testuser', label='backup job')
+        token_id = db_instance.tokens.all()[0]['doc_id']
+        db_instance.tokens.update_fields(token_id, {'label': '\u3164'})
+
+    page = admin_client.get('/users').get_data(as_text=True)
+    assert '<td class="px-4 py-3 text-slate-300">—</td>' in page
+    assert 'data-token-label=""' in page
+
+
+def test_token_list_answers_null_for_an_invisible_label_stored_before(user_client, db_instance):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': 'backup job'})
+    assert resp.status_code == 201
+    token_id = db_instance.tokens.all()[0]['doc_id']
+    db_instance.tokens.update_fields(token_id, {'label': '\u3164'})
+
+    assert _created_token_labels(user_client) == [None]
+
+
 # The limit counts characters, not bytes, so each of these has the most: in
 # one byte each, two, four, and as letters with a combining accent of their own.
 LONGEST_LABELS = [
@@ -216,7 +273,9 @@ def test_create_token_accepts_a_label_of_the_maximum_length(user_client, db_inst
 
 @pytest.mark.parametrize('label, error', [
     *((label + label[-1], f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters')
-      for label in LONGEST_LABELS),
+      for label in [*LONGEST_LABELS, '\u200d' * TOKEN_LABEL_MAX_LENGTH]),
+    ('\u202e', 'label must not contain control characters, '
+     'line breaks or text-direction controls'),
     *((f'a{character}b', 'label must not contain control characters, '
        'line breaks or text-direction controls') for character in REFUSED_CHARACTERS),
     ('lone\ud800surrogate', 'label must be valid Unicode text'),
