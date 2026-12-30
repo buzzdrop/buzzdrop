@@ -19,7 +19,7 @@ from flask import url_for
 
 from app import (
     EXPIRY_PASSED, _DROPZONE_SALT_LENGTH, _KEY_MATERIAL_HEX_LENGTH, _WRAPPED_KEY_HEX_LENGTH,
-    DROPZONE_MEMO_MAX_LENGTH,
+    MEMO_MAX_LENGTH,
 )
 from auth import get_users
 from conftest import (
@@ -278,15 +278,16 @@ def test_create_dropzone_rejects_bad_key_material(client, files_store, field, va
 
 # The limit counts code points, not bytes: one, two and four bytes each.
 # Over it the memo is refused, not cut (#571).
-@pytest.mark.parametrize('letters', ['ab', 'żó', '🔑📦'])
-@pytest.mark.parametrize('length', [DROPZONE_MEMO_MAX_LENGTH, DROPZONE_MEMO_MAX_LENGTH + 1])
+# A line break is one, however it is written.
+@pytest.mark.parametrize('letters', ['ab', 'żó', '🔑📦', 'ab\nc'])
+@pytest.mark.parametrize('length', [MEMO_MAX_LENGTH, MEMO_MAX_LENGTH + 1])
 def test_create_dropzone_refuses_a_memo_over_the_limit(client, files_store, letters, length):
     login_user(client)
     memo = (letters * length)[:length]
     response = client.post(
         url_for('create_dropzone'), json=dropzone_payload(memo=memo),
         headers=CSRF_HEADERS)
-    if length > DROPZONE_MEMO_MAX_LENGTH:
+    if length > MEMO_MAX_LENGTH:
         assert response.status_code == 400
         assert response.get_json()['code'] == 'invalid_memo'
         assert files_store.list_dropzones('testuser') == []
@@ -301,7 +302,7 @@ def test_create_dropzone_refuses_a_memo_long_only_after_a_combining_accent(clien
     login_user(client)
     response = client.post(
         url_for('create_dropzone'),
-        json=dropzone_payload(memo='a' * DROPZONE_MEMO_MAX_LENGTH + '\u0307'),
+        json=dropzone_payload(memo='a' * MEMO_MAX_LENGTH + '\u0307'),
         headers=CSRF_HEADERS)
     assert response.status_code == 400
     assert response.get_json()['code'] == 'invalid_memo'
@@ -334,8 +335,9 @@ def test_create_dropzone_keeps_a_memo_beside_the_surrogates(client, files_store,
     ('   ', None),
     ('a', 'a'),
     (0, '0'),
+    ('one\r\ntwo', 'one\ntwo'),
     # Spaces around a memo don't count towards its length.
-    (' ' * DROPZONE_MEMO_MAX_LENGTH + 'memo ', 'memo'),
+    (' ' * MEMO_MAX_LENGTH + 'memo ', 'memo'),
 ])
 def test_create_dropzone_stores_a_short_or_empty_memo(client, files_store, memo, stored):
     login_user(client)

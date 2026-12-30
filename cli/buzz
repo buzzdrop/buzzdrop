@@ -1042,8 +1042,7 @@ TOKEN_LABEL_INVISIBLE = re.compile(
     r'\u202f\u205f-\u2065\u206a-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8'
     r'\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]*')
 
-# The server's limit on a memo — a drop's private_note or a dropzone's
-# (DROPZONE_MEMO_MAX_LENGTH in app.py, #571).
+# The server's limit on a memo (MEMO_MAX_LENGTH in app.py, #571), in code points.
 MEMO_MAX_LENGTH = 200
 
 # ---------------------------------------------------------------------------
@@ -2510,6 +2509,12 @@ def cmd_dropzone_create(args) -> None:
     """`buzz dropzone create` — register a zone, print the request link."""
     # Before anything is sent, the token setup's login included.
     password = _new_dropzone_password(args.password)
+    # Counted as the server's _normalize_memo leaves it: a line break is one.
+    memo = (args.memo or '').replace('\r\n', '\n').strip()
+    if len(memo) > MEMO_MAX_LENGTH:
+        print(f"Error: the memo can be at most {MEMO_MAX_LENGTH} characters.",
+              file=sys.stderr)
+        sys.exit(1)
 
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
@@ -2524,13 +2529,8 @@ def cmd_dropzone_create(args) -> None:
     }
     if args.expiry:
         body['expiry'] = args.expiry
-    if args.memo:
-        # Checked here, before anything is sent, as the field checks it.
-        if len(args.memo.strip()) > MEMO_MAX_LENGTH:
-            print(f"Error: memo can be at most {MEMO_MAX_LENGTH} characters.",
-                  file=sys.stderr)
-            sys.exit(1)
-        body['memo'] = args.memo
+    if memo:
+        body['memo'] = memo
 
     resp = _dropzone_request(
         'POST', server, token, '/api/dropzones', json_body=body)

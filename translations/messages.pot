@@ -26,6 +26,11 @@ msgstr ""
 msgid "Choose a valid expiry time."
 msgstr ""
 
+#: app.py templates/_composer_strings.html templates/_dropzones_strings.html
+#, python-format
+msgid "A memo can be at most %(max)s characters."
+msgstr ""
+
 #: app.py templates/_composer_strings.html templates/_respond_strings.html
 msgid "That file type is not allowed."
 msgstr ""
@@ -527,11 +532,6 @@ msgstr ""
 
 #: templates/_composer_strings.html
 msgid "Your session has expired. Log in again to send the drop."
-msgstr ""
-
-#: templates/_composer_strings.html templates/_dropzones_strings.html
-#, python-format
-msgid "A memo can be at most %(max)s characters."
 msgstr ""
 
 #: templates/_composer_strings.html

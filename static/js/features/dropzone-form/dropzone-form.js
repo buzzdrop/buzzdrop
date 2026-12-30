@@ -3,6 +3,7 @@
 // it shows once. The link carries the dropzone's secret, so the server can't
 // show it again.
 
+import { exceedsMaxCharacters } from '../../lib/count-characters.js';
 import { expiryOf } from '../../lib/format.js';
 import { bytesToHex } from '../../lib/hex.js';
 import { required } from '../../lib/required.js';
@@ -42,7 +43,6 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
     const createBtn = required(root, '#dz-create-btn', 'button');
     const expiryInput = required(root, '#dz-expiry', 'input');
     const memoInput = required(root, '#dz-memo', 'input');
-    const memoMax = Number(memoInput.dataset.memoMax);
     const notifyInput = required(root, '#dz-notify', 'input');
     const errorEl = required(root, '#dz-error', 'p');
     const linkOut = required(root, '#dz-link-out', 'div');
@@ -66,9 +66,7 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
         }
         const { expiry } = chosen;
         const memo = memoInput.value.trim() || null;
-        // maxlength counts UTF-16 units, half a memo of emoji; the server
-        // counts code points, so the check is done here (#571).
-        if (memo !== null && [...memo].length > memoMax) {
+        if (memo !== null && exceedsMaxCharacters(memoInput, memo)) {
             errorEl.textContent = refusals.text('invalid_memo');
             return;
         }

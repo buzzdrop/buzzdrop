@@ -40,9 +40,8 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Dropzone memo | Refused over 200 before anything is sent (`data-memo-max` on the field; the JS counts, not `maxlength`) | 400 `invalid_memo` over 200 | Refused before the request (`MEMO_MAX_LENGTH`) | Fixed (#571) |
-| Drop memo | Same refusal on the New drop form | 400 `invalid_memo` over 200 | No `--memo` for drops | Fixed (#571): one limit for drops and dropzones |
-| Counting | Code points: 200 emoji | Code points: 200 emoji | Code points (`len`) | Fixed (#571): all three count code points |
+| Memo length (dropzone and drop) | Refused over 200 before anything is sent (`data-max-characters` on the field) | 400 `invalid_memo` over 200 (`MEMO_MAX_LENGTH`) | `buzz dropzone create --memo` refuses before anything is sent (`MEMO_MAX_LENGTH`, held to the server's by a test); no `--memo` for drops | Fixed by #571 |
+| Counting | Code points (`countCharacters`, `static/js/lib/count-characters.js`), as for token labels; a line break is one | Code points; a line break is one, though a form sends it as CRLF (`_normalize_memo`) | Code points, a line break is one | Fixed by #571 |
 
 ### Expiry
 

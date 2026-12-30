@@ -60,7 +60,7 @@ In Python, the last moment UTC can name and the first it can't, one microsecond 
 
 - **The code has a bare number:** give it a name there first (`MAX_STATUS_IDS` in `app.py`), and use the name in both places.
 - **The code has a constant it doesn't export:** export it (a feature's through its `index.js`, as `COPIED_FLASH_MS`).
-- **The limit is in a template:** pass it in from a constant (`DROPZONE_MEMO_MAX_LENGTH`), or have the test read it off the page (`timeoutOf` in `js/support/pages/toasts.js`).
+- **The limit is in a template:** pass it in from a constant (`MEMO_MAX_LENGTH`), or have the test read it off the page (`timeoutOf` in `js/support/pages/toasts.js`).
 - **The limit is configuration:** read it from the config, or set one in the test. Never test the value itself, since whoever runs the server chooses it. Test the range `Config.validate()` allows, and a default only when we promise it.
 
 Don't give an imported constant another name in the test.

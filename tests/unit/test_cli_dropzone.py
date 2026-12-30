@@ -340,29 +340,44 @@ def test_notify_help_says_where_the_email_goes(capsys):
     assert "Email you, at your account's address, when a submission lands" in help_text
 
 
-# The memo limit is checked before anything is sent (#571), as the field
-# checks it — an over-long memo must not hit the wire to be refused.
-@pytest.mark.parametrize('length, refused', [
-    (buzz.MEMO_MAX_LENGTH, False),
-    (buzz.MEMO_MAX_LENGTH + 1, True),
-])
-def test_create_refuses_an_overlong_memo_before_sending(monkeypatch, capsys, length, refused):
-    sent = []
+# --- `buzz dropzone create --memo` (#571) -----------------------------------
+#
+# The limit counts code points, as the server does: letters of one, two and
+# four bytes, a combining accent, and a line break, which is one character
+# also when it is written as CRLF.
+LONGEST_MEMOS = [
+    *(letter * buzz.MEMO_MAX_LENGTH for letter in ('x', 'ż', '🔑', '\u0301')),
+    'a\r\n' * (buzz.MEMO_MAX_LENGTH // 2 - 1) + 'ab',
+]
 
-    def request(_method, _server, _token, _path, json_body=None, **_kwargs):
-        sent.append(json_body)
-        return _Answer({'dropzone_id': 'zone-1'})
 
-    monkeypatch.setattr(buzz, 'read_token_file', lambda **_k: ('token', 'https://buzz.example'))
-    monkeypatch.setattr(buzz, '_dropzone_request', request)
-    if refused:
-        with pytest.raises(SystemExit):
-            buzz.dropzone_main(['create', '-p', ZONE_PASSWORD, '--memo', 'x' * length])
-    else:
-        buzz.dropzone_main(['create', '-p', ZONE_PASSWORD, '--memo', 'x' * length])
+def test_the_cli_memo_limit_matches_the_server():
+    from app import MEMO_MAX_LENGTH
 
-    if refused:
-        assert sent == []
-        assert 'at most' in capsys.readouterr().err
-    else:
-        assert sent[0]['memo'] == 'x' * length
+    assert buzz.MEMO_MAX_LENGTH == MEMO_MAX_LENGTH
+
+
+@pytest.mark.parametrize('memo', LONGEST_MEMOS)
+def test_create_sends_the_longest_memo(monkeypatch, memo):
+    [body] = _bodies_sent_by_create(monkeypatch, '--memo', f' {memo} ')
+    assert body['memo'] == memo.replace('\r\n', '\n')
+
+
+@pytest.mark.parametrize('memo', ['', '   '])
+def test_create_sends_no_blank_memo(monkeypatch, memo):
+    [body] = _bodies_sent_by_create(monkeypatch, '--memo', memo)
+    assert 'memo' not in body
+
+
+@pytest.mark.parametrize('memo', [memo + memo[-1] for memo in LONGEST_MEMOS])
+def test_create_refuses_a_longer_memo_before_it_reads_the_token(monkeypatch, capsys, memo):
+    """Without a token file, reading it logs in to the server."""
+    def fail(*_args, **_kwargs):
+        raise AssertionError('create went on with a memo that is too long')
+
+    monkeypatch.setattr(buzz, 'read_token_file', fail)
+    monkeypatch.setattr(buzz, '_dropzone_request', fail)
+    with pytest.raises(SystemExit) as exit_info:
+        buzz.dropzone_main(['create', '-p', ZONE_PASSWORD, '--memo', memo])
+    assert exit_info.value.code == 1
+    assert f'the memo can be at most {buzz.MEMO_MAX_LENGTH} characters' in capsys.readouterr().err

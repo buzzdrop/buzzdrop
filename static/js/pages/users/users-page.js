@@ -7,7 +7,7 @@
 import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
 import { confirmBeforeSubmit, confirmDialog } from '../../features/confirm-dialog/index.js';
 import { csrfToken } from '../../features/csrf/index.js';
-import { countCharacters } from '../../lib/count-characters.js';
+import { exceedsMaxCharacters } from '../../lib/count-characters.js';
 import { fullTime, parseTimestamp } from '../../lib/format.js';
 import { required, requiredClosest, requiredData } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
@@ -91,8 +91,7 @@ export function initUsers(root, deps) {
         };
 
         const label = labelInput.value.trim();
-        const maxCharacters = Number(requiredData(labelInput, 'maxCharacters'));
-        if (countCharacters(label) > maxCharacters) {
+        if (exceedsMaxCharacters(labelInput, label)) {
             showRefusal('invalid_label');
             return;
         }

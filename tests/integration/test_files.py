@@ -3,7 +3,7 @@ from markupsafe import escape
 import os
 import re
 from flask import url_for, session, current_app
-from app import SHARE_PROTOCOL_VERSION
+from app import MEMO_MAX_LENGTH, SHARE_PROTOCOL_VERSION
 
 from unittest import mock
 
@@ -102,24 +102,56 @@ def test_upload_file_stores_private_note(client, files_store, key_release_upload
     assert file_info['private_note'] == 'Internal handoff note'
 
 
-# One memo limit for drops and dropzones, counted in code points (#571):
-# refused, not cut.
-@pytest.mark.parametrize('letters', ['ab', 'żó', '🔑📦'])
-@pytest.mark.parametrize('over', [False, True])
-def test_upload_file_refuses_a_private_note_over_the_limit(
-        client, files_store, key_release_upload, letters, over):
-    from app import DROPZONE_MEMO_MAX_LENGTH
+# The memo's limit counts code points: letters of one, two and four bytes,
+# and a combining accent, which is one of its own. A line break is one too,
+# though a multipart form sends it as CRLF (#571).
+LONGEST_MEMOS = [
+    *((letters * MEMO_MAX_LENGTH)[:MEMO_MAX_LENGTH] for letters in ('ab', 'żó', '🔑📦')),
+    'z\u0307' * (MEMO_MAX_LENGTH // 2),
+    'a\r\n' * (MEMO_MAX_LENGTH // 2 - 1) + 'ab',
+]
+
+
+@pytest.mark.parametrize('memo', LONGEST_MEMOS)
+def test_a_drop_keeps_the_longest_memo(client, files_store, key_release_upload, memo):
     login_user(client, 'testuser', 'password')
-    length = DROPZONE_MEMO_MAX_LENGTH + (1 if over else 0)
-    memo = (letters * length)[:length]
-    _file_id, _h, _receipt, response = key_release_upload(
-        data={'private_note': memo})
-    if over:
-        assert response.status_code == 400
-        assert response.get_json()['code'] == 'invalid_memo'
-    else:
-        assert response.status_code == 200
-        assert files_store.get_by_id(_file_id)['private_note'] == memo
+    file_id, _h, _receipt, response = key_release_upload(data={'private_note': memo})
+    assert response.status_code == 200
+    assert files_store.get_by_id(file_id)['private_note'] == memo.replace('\r\n', '\n')
+
+
+@pytest.mark.parametrize('memo', [memo + memo[-1] for memo in LONGEST_MEMOS])
+def test_a_drop_with_a_longer_memo_is_refused_and_its_share_can_be_sent_again(
+        client, files_store, key_share, memo):
+    login_user(client, 'testuser', 'password')
+    file_id, _h = key_share()
+
+    def send(private_note):
+        return client.post('/upload', headers={'X-Requested-With': 'XMLHttpRequest'}, data={
+            'file': (io.BytesIO(envelope(b'x')), 'drop.txt'), 'file_id': file_id,
+            'key_verifier': 'cc' * 32, 'receipt_hash': 'dd' * 32, 'private_note': private_note,
+            'protocol': SHARE_PROTOCOL_VERSION, 'csrf_token': 'test-csrf-token'})
+
+    response = send(memo)
+    assert response.status_code == 400
+    assert response.get_json() == {'error': 'Memo too long', 'code': 'invalid_memo'}
+    assert files_store.get_by_id(file_id) is None
+
+    assert send(memo[:-1]).status_code == 200
+
+
+@pytest.mark.parametrize('memo, stored', [
+    ('', None),
+    (' \r\n ', None),
+    ('a', 'a'),
+    # Spaces around a memo don't count towards its length.
+    (' ' * MEMO_MAX_LENGTH + 'memo\r\n', 'memo'),
+])
+def test_a_drop_stores_a_short_or_empty_memo(client, files_store, key_release_upload, memo, stored):
+    login_user(client, 'testuser', 'password')
+    file_id, _h, _receipt, response = key_release_upload(data={'private_note': memo})
+    assert response.status_code == 200
+    assert files_store.get_by_id(file_id)['private_note'] == stored
 
 
 def test_upload_file_no_file_part(client, key_share):
