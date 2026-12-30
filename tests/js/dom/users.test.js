@@ -56,9 +56,35 @@ describe('users page', () => {
         await users.labelToken('testuser', 'laptop CLI');
         await users.generateToken('testuser');
 
-        expect(card().getByRole('alert')).toHaveTextContent('Use a label of at most 64 characters, on one line.');
+        expect(card().getByRole('alert')).toHaveTextContent(`Use a label of at most ${users.tokenLabelLimit('testuser')} characters, on one line, with no control or text-direction characters.`);
         expect(card().getByRole('textbox', { name: 'New API token' })).toHaveValue('');
         expect(users.tokenLabel('testuser')).toBe('laptop CLI');
+    });
+
+    // The page counts characters as the server does: '🔑' is one, though its
+    // JS length is 2, and an accent typed after its letter is one of its own.
+    it.each(['x', 'ż', '🔑', '\u0301'])('a label of the most characters is sent whole, trimmed (%j)', async (character) => {
+        const users = openUsersPage();
+        const label = character.repeat(users.tokenLabelLimit('testuser'));
+
+        await users.pasteTokenLabel('testuser', ` ${label} `);
+        await users.generateToken('testuser');
+
+        expect(users.requestsSent().map((request) => request.body)).toEqual([{ username: 'testuser', label }]);
+        expect(card().queryByRole('alert')).toBeNull();
+    });
+
+    it.each(['x', 'ż', '🔑', '\u0301'])('a label one character longer is refused before it is sent, and kept to fix (%j)', async (character) => {
+        const users = openUsersPage();
+        const label = character.repeat(users.tokenLabelLimit('testuser') + 1);
+
+        await users.pasteTokenLabel('testuser', label);
+        await users.startGeneratingToken('testuser');
+
+        expect(card().getByRole('alert')).toHaveTextContent(`Use a label of at most ${users.tokenLabelLimit('testuser')} characters`);
+        expect(card().getByRole('button', { name: 'Generate token' })).toBeEnabled();
+        expect(users.requestsSent()).toEqual([]);
+        expect(users.tokenLabel('testuser')).toBe(label);
     });
 
     it('a refusal shows the message for its code', async () => {

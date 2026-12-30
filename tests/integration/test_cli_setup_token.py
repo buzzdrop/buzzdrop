@@ -9,6 +9,7 @@ comes from the app itself.
 import getpass
 import json
 import stat
+import sys
 from urllib.parse import urlsplit
 
 import pytest
@@ -146,7 +147,7 @@ def test_a_long_hostname_is_cut_to_the_label_limit(app, run_setup, monkeypatch, 
 
 
 # The CLI and the server both count characters, whatever bytes they take.
-@pytest.mark.parametrize('letter', ['x', 'ż', '🔑'])
+@pytest.mark.parametrize('letter', ['x', 'ż', '🔑', '\u0301'])
 def test_a_typed_label_of_the_maximum_length_is_kept(app, run_setup, letter):
     run_setup('testuser', 'password', label=letter * buzz.TOKEN_LABEL_MAX_LENGTH)
 
@@ -173,18 +174,31 @@ def test_first_run_setup_takes_the_label_typed_at_its_prompt(app, run_setup):
     assert _token_labels(app) == ['backup job']
 
 
-@pytest.mark.parametrize('letter', ['x', 'ż', '🔑'])
-def test_a_label_over_the_limit_stops_setup_before_logging_in(
-        app, run_setup, capsys, letter):
+def test_a_typed_emoji_sequence_is_kept(app, run_setup):
+    run_setup('testuser', 'password', label='laptop 👨\u200d💻')
+
+    assert _token_labels(app) == ['laptop 👨\u200d💻']
+
+
+@pytest.mark.parametrize('label, reason', [
+    *((letter * (buzz.TOKEN_LABEL_MAX_LENGTH + 1),
+       f'at most {buzz.TOKEN_LABEL_MAX_LENGTH} characters') for letter in ('x', 'ż', '🔑', '\u0301')),
+    ('back\tup', "can't contain control characters, line breaks or text-direction controls"),
+    ('back\u202eup', "can't contain control characters, line breaks or text-direction controls"),
+    # A byte that isn't UTF-8, as input() reads it.
+    ('back\udcffup', "isn't valid UTF-8"),
+])
+def test_a_label_the_server_would_refuse_stops_setup_before_logging_in(
+        app, run_setup, capsys, label, reason):
     class Offline(FlaskRequests):
         def Session(self):
             raise AssertionError('setup reached the server')
 
-    too_long = letter * (buzz.TOKEN_LABEL_MAX_LENGTH + 1)
-    with pytest.raises(SystemExit):
-        run_setup('testuser', 'password', transport=Offline(app), label=too_long)
+    with pytest.raises(SystemExit) as exit_info:
+        run_setup('testuser', 'password', transport=Offline(app), label=label)
 
-    assert f'at most {buzz.TOKEN_LABEL_MAX_LENGTH} characters' in capsys.readouterr().err
+    assert exit_info.value.code == 1
+    assert reason in capsys.readouterr().err
     assert not run_setup.token_file.exists()
     assert _token_labels(app) == []
 
@@ -193,6 +207,21 @@ def test_the_cli_label_limit_matches_the_server(app):
     from tokens import TOKEN_LABEL_MAX_LENGTH
 
     assert buzz.TOKEN_LABEL_MAX_LENGTH == TOKEN_LABEL_MAX_LENGTH
+
+
+def test_the_cli_refuses_the_characters_the_server_refuses():
+    from tokens import InvalidTokenLabel, normalize_token_label
+
+    def server_refuses(label):
+        try:
+            normalize_token_label(label)
+        except InvalidTokenLabel:
+            return True
+        return False
+
+    labels = (f'a{chr(code)}b' for code in range(sys.maxunicode + 1))
+    assert [label for label in labels
+            if server_refuses(label) != bool(buzz.label_refusal(label))] == []
 
 
 PERMISSION_MESSAGE = 'does not have permission'

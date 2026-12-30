@@ -5,6 +5,7 @@ hash secret; the raw token is shown only once at generation.
 """
 import hashlib
 import os
+import re
 import secrets
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
@@ -23,6 +24,16 @@ TOKEN_HASH_VERSION = 'pbkdf2-sha256-v1'
 # A token's label names what uses it ("laptop CLI", "backup job"), so the
 # users page can tell a person's tokens apart (#368).
 TOKEN_LABEL_MAX_LENGTH = 64
+# What a label can't hold (#572): the C0 and C1 control characters, line feed
+# among them; the line and paragraph separators (U+2028, U+2029); and the
+# characters that force a text direction (U+202A-U+202E, U+2066-U+2069), which
+# could make the words around a label read as something else. The rest is
+# allowed, the joiner inside emoji like 👨‍💻 and non-breaking spaces included.
+# These are fixed code points, not str.isprintable(), whose answer changes with
+# Python's Unicode version, so buzz (cli/buzz keeps a copy) always agrees.
+TOKEN_LABEL_REFUSED = re.compile('[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]')
+# Half of a character. No text encoding can hold it, so it can't be stored.
+LONE_SURROGATE = re.compile('[\ud800-\udfff]')
 
 
 def _get_token_store():
@@ -116,10 +127,8 @@ def normalize_token_label(value: Any) -> Optional[str]:
 
     Raises:
         InvalidTokenLabel: the label is not a string, is longer than
-            TOKEN_LABEL_MAX_LENGTH, or holds a character isprintable()
-            refuses — control characters, but also bidi overrides,
-            zero-width marks, surrogates and the line/paragraph
-            separators that would break the "one line" promise.
+            TOKEN_LABEL_MAX_LENGTH code points, or holds a character of
+            TOKEN_LABEL_REFUSED or a LONE_SURROGATE.
     """
     if value is None:
         return None
@@ -128,8 +137,11 @@ def normalize_token_label(value: Any) -> Optional[str]:
     label = value.strip()
     if len(label) > TOKEN_LABEL_MAX_LENGTH:
         raise InvalidTokenLabel(f'label must be at most {TOKEN_LABEL_MAX_LENGTH} characters')
-    if not label.isprintable():
-        raise InvalidTokenLabel('label must not contain control characters')
+    if TOKEN_LABEL_REFUSED.search(label):
+        raise InvalidTokenLabel('label must not contain control characters, '
+                                'line breaks or text-direction controls')
+    if LONE_SURROGATE.search(label):
+        raise InvalidTokenLabel('label must be valid Unicode text')
     return label or None
 
 
