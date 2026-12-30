@@ -41,6 +41,13 @@ def test_an_expiry_without_a_zone_is_refused_before_anything_is_sent(raw):
         buzz.expiry_argument(raw)
 
 
+@pytest.mark.parametrize('raw', ['2030-12-31Z', '2030-12-31z', '2030-12-31+01:00', '2030-12-31-05:00'])
+def test_an_expiry_with_a_zone_but_no_time_of_day_is_refused_for_the_time(raw):
+    # fromisoformat takes the zone for the time, so it looks zoneless (#559).
+    with pytest.raises(argparse.ArgumentTypeError, match='needs a time of day'):
+        buzz.expiry_argument(raw)
+
+
 # The zone isn't what is wrong with these, so the message must not blame it (#559).
 @pytest.mark.parametrize('raw', ['soon', '', ' ', 'Z', '2027-02-29T12:00', '2027-02-29T12:00Z',
                                  '2026-10-08T21:00+24:00', '10000-01-01T00:00Z'])

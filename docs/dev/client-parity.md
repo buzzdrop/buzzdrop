@@ -48,7 +48,7 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Must name a moment | Sends `toISOString()` of the local time | Refuses a time without a zone (`invalid_expiry`) | Refuses one without a zone, and anything that isn't a valid time, before sending, each with its own message (#559) (_tried_) | Agree |
+| Must name a moment | Sends `toISOString()` of the local time | Refuses a time without a zone (`invalid_expiry`) | Refuses one without a zone or a time of day, and anything that isn't a valid time, before sending, each with its own message (#559) (_tried_) | Agree |
 | Half-filled field | A `datetime-local` that isn't complete has the value `""` and `validity.badInput`; both forms refuse it with the `invalid_expiry` text and send nothing (`lib/format.js` `expiryOf`) | – | – | Agree since #573: a field the browser can't read is refused, never sent as no expiry |
 | None given | An empty field is no expiry | An empty `expiry` is no expiry | Leave out `--expiry`; an empty one is refused | **Intended**: an empty `--expiry` is a slip, such as an unset variable in a script, and the drop would go out without the expiry asked for |
 | Past the year 9999 in UTC | Left to the server, whose refusal has the same text | Refused (`invalid_expiry`, #526) | Refused before sending | **Intended**: such a date is a slip, and the refusal comes back at once |

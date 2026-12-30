@@ -1552,6 +1552,23 @@ class _CsrfMetaParser(HTMLParser):
             self.token = attributes.get('content')
 
 
+def _connection_failure(server: str, exc: Exception) -> str:
+    """The error line for a requests.ConnectionError. It names the server,
+    and the cause where the server's address isn't what to check: requests
+    raises a TLS or a proxy failure as a ConnectionError too."""
+    requests = _requests()
+    message = f"Error: could not connect to {server}"
+    if isinstance(exc, requests.exceptions.SSLError):
+        # requests wraps urllib3's error, whose `reason` is the TLS
+        # library's own line, without the connection pool around it.
+        cause = exc.args[0] if exc.args else exc
+        return f"{message}: TLS failed: {getattr(cause, 'reason', None) or cause}"
+    if isinstance(exc, requests.exceptions.ProxyError):
+        return (f"{message}: the proxy failed "
+                "(check HTTPS_PROXY, HTTP_PROXY and ALL_PROXY)")
+    return message
+
+
 def _csrf_token_from_page(page: str) -> str | None:
     """Return the session's CSRF token rendered in an HTML page, if any."""
     parser = _CsrfMetaParser()
@@ -1665,8 +1682,8 @@ def setup_token(server_override: str = None,
             allow_redirects=True,
             timeout=SETUP_TIMEOUT,
         )
-    except requests.ConnectionError:
-        print(f"Error: could not connect to {server}", file=sys.stderr)
+    except requests.ConnectionError as exc:
+        print(_connection_failure(server, exc), file=sys.stderr)
         sys.exit(1)
     except requests.RequestException as exc:
         print(f"Error: login request failed: {exc}", file=sys.stderr)
@@ -2052,8 +2069,8 @@ def server_limits(server: str, token: str) -> dict | None:
             },
             timeout=CALL_TIMEOUT,
         )
-    except requests.ConnectionError:
-        print(f"Error: could not connect to {server}", file=sys.stderr)
+    except requests.ConnectionError as exc:
+        print(_connection_failure(server, exc), file=sys.stderr)
         sys.exit(1)
     except requests.RequestException as exc:
         print(f"Error: could not fetch the server's limits: {exc}", file=sys.stderr)
@@ -2150,8 +2167,8 @@ def upload_begin(server: str, token: str) -> dict | None:
             data={'protocol': PROTOCOL_VERSION},
             timeout=CALL_TIMEOUT,
         )
-    except requests.ConnectionError:
-        print(f"Error: could not connect to {server}", file=sys.stderr)
+    except requests.ConnectionError as exc:
+        print(_connection_failure(server, exc), file=sys.stderr)
         sys.exit(1)
     except requests.RequestException as exc:
         print(f"Error: upload begin failed: {exc}", file=sys.stderr)
@@ -2179,6 +2196,13 @@ def upload_begin(server: str, token: str) -> dict | None:
     return {'file_id': file_id, 'h': bytes.fromhex(h_hex)}
 
 
+_EXPIRY_EXAMPLES = '2030-12-31T23:59+01:00 or 2030-12-31T22:59Z'
+
+# A date with a zone and no time of day. fromisoformat reads the zone's sign
+# as the separator and its hours as the time, so the result has no zone.
+_DATE_AND_ZONE = re.compile(r'\d{4}-?\d{2}-?\d{2}[+-]\d{2}(:?\d{2})?')
+
+
 def expiry_argument(raw: str, now: datetime | None = None) -> str:
     """
     --expiry as the server stores it: the exact moment, in UTC. The time
@@ -2195,12 +2219,11 @@ def expiry_argument(raw: str, now: datetime | None = None) -> str:
         moment = datetime.fromisoformat(value)
     except ValueError:
         raise argparse.ArgumentTypeError(
-            f'{raw!r} is not a valid time: write it like '
-            '2030-12-31T23:59+01:00 or 2030-12-31T22:59Z')
+            f'{raw!r} is not a valid time: write it like {_EXPIRY_EXAMPLES}')
     if moment.tzinfo is None:
+        missing = 'time of day' if _DATE_AND_ZONE.fullmatch(value) else 'time zone'
         raise argparse.ArgumentTypeError(
-            f'{raw!r} needs a time zone, e.g. 2030-12-31T23:59+01:00 '
-            'or 2030-12-31T22:59Z')
+            f'{raw!r} needs a {missing}, e.g. {_EXPIRY_EXAMPLES}')
     try:
         moment = moment.astimezone(timezone.utc)
     except OverflowError:  # outside years 1 to 9999 once in UTC (#526)
@@ -2276,8 +2299,8 @@ def upload(server: str, token: str, filename: str, encrypted: bytes,
 
     try:
         resp = session.send(prepared, timeout=TRANSFER_TIMEOUT)
-    except requests.ConnectionError:
-        print(f"\nError: could not connect to {server}", file=sys.stderr)
+    except requests.ConnectionError as exc:
+        print(f"\n{_connection_failure(server, exc)}", file=sys.stderr)
         sys.exit(1)
     except requests.Timeout:
         print("\nError: upload timed out", file=sys.stderr)
@@ -2408,8 +2431,8 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
             timeout=TRANSFER_TIMEOUT,
             stream=stream,
         )
-    except requests.ConnectionError:
-        fail(f"Error: could not connect to {server}")
+    except requests.ConnectionError as exc:
+        fail(_connection_failure(server, exc))
     except requests.RequestException as exc:
         fail(f"Error: {method} {path} failed: {exc}")
     if resp.status_code == 401:
