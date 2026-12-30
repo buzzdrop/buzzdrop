@@ -83,12 +83,17 @@ export function initUsers(root, deps) {
         const expires = required(card, '.token-expires', 'p');
         const error = required(card, '.token-error', 'p');
 
+        /** @param {string | undefined} code - why there is no token, as for refusal() */
+        const showRefusal = (code) => {
+            result.hidden = false;
+            error.hidden = false;
+            error.textContent = refusal(code);
+        };
+
         const label = labelInput.value.trim();
         const maxCharacters = Number(requiredData(labelInput, 'maxCharacters'));
         if (countCharacters(label) > maxCharacters) {
-            result.hidden = false;
-            error.hidden = false;
-            error.textContent = refusal('invalid_label');
+            showRefusal('invalid_label');
             return;
         }
 
@@ -113,16 +118,15 @@ export function initUsers(root, deps) {
         }
         /** @type {TokenResponse} */
         const body = resp ? await resp.json().catch(() => ({})) : {};
-        result.hidden = false;
         button.disabled = false;
         // A proxy in front of the app can answer 2xx with its own page.
         if (resp?.ok && body.token && body.expires_at) {
+            result.hidden = false;
             tokenInput.value = body.token;
             labelInput.value = '';
             expires.textContent = strings.text('expires', { time: inViewerZone(body.expires_at, body.expires_at) });
         } else {
-            error.hidden = false;
-            error.textContent = refusal(body.code);
+            showRefusal(body.code);
         }
     }
 

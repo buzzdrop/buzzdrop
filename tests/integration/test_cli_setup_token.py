@@ -147,7 +147,7 @@ def test_a_long_hostname_is_cut_to_the_label_limit(app, run_setup, monkeypatch, 
 
 
 # The CLI and the server both count characters, whatever bytes they take.
-@pytest.mark.parametrize('letter', ['x', 'ż', '🔑'])
+@pytest.mark.parametrize('letter', ['x', 'ż', '🔑', '\u0301'])
 def test_a_typed_label_of_the_maximum_length_is_kept(app, run_setup, letter):
     run_setup('testuser', 'password', label=letter * buzz.TOKEN_LABEL_MAX_LENGTH)
 
@@ -182,7 +182,7 @@ def test_a_typed_emoji_sequence_is_kept(app, run_setup):
 
 @pytest.mark.parametrize('label, reason', [
     *((letter * (buzz.TOKEN_LABEL_MAX_LENGTH + 1),
-       f'at most {buzz.TOKEN_LABEL_MAX_LENGTH} characters') for letter in ('x', 'ż', '🔑')),
+       f'at most {buzz.TOKEN_LABEL_MAX_LENGTH} characters') for letter in ('x', 'ż', '🔑', '\u0301')),
     ('back\tup', "can't contain control characters, line breaks or text-direction controls"),
     ('back\u202eup', "can't contain control characters, line breaks or text-direction controls"),
     # A byte that isn't UTF-8, as input() reads it.

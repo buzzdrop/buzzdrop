@@ -56,7 +56,7 @@ describe('users page', () => {
         await users.labelToken('testuser', 'laptop CLI');
         await users.generateToken('testuser');
 
-        expect(card().getByRole('alert')).toHaveTextContent('Use a label of at most 64 characters, on one line, with no control or text-direction characters.');
+        expect(card().getByRole('alert')).toHaveTextContent(`Use a label of at most ${users.tokenLabelLimit('testuser')} characters, on one line, with no control or text-direction characters.`);
         expect(card().getByRole('textbox', { name: 'New API token' })).toHaveValue('');
         expect(users.tokenLabel('testuser')).toBe('laptop CLI');
     });
@@ -81,7 +81,7 @@ describe('users page', () => {
         await users.pasteTokenLabel('testuser', label);
         await users.startGeneratingToken('testuser');
 
-        expect(card().getByRole('alert')).toHaveTextContent('Use a label of at most 64 characters');
+        expect(card().getByRole('alert')).toHaveTextContent(`Use a label of at most ${users.tokenLabelLimit('testuser')} characters`);
         expect(card().getByRole('button', { name: 'Generate token' })).toBeEnabled();
         expect(users.requestsSent()).toEqual([]);
         expect(users.tokenLabel('testuser')).toBe(label);

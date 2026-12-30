@@ -84,6 +84,9 @@ export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
     /** @param {string} username */
     const generateButton = (username) => card(username).getByRole('button', { name: WORDS[language].generate });
 
+    /** @param {string} username */
+    const labelBox = (username) => /** @type {HTMLInputElement} */ (card(username).getByRole('textbox', { name: WORDS[language].label }));
+
     /**
      * Let the held token request through and wait for the page to settle.
      * @param {string} username
@@ -110,20 +113,20 @@ export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
          * @param {string} username
          * @param {string} label
          */
-        labelToken: (username, label) => user.type(card(username).getByRole('textbox', { name: WORDS[language].label }), label),
+        labelToken: (username, label) => user.type(labelBox(username), label),
         /**
          * Paste a label for the next token into a user's card.
          * @param {string} username
          * @param {string} label
          */
         async pasteTokenLabel(username, label) {
-            await user.click(card(username).getByRole('textbox', { name: WORDS[language].label }));
+            await user.click(labelBox(username));
             await user.paste(label);
         },
         /** @param {string} username - whose card; the most characters its label box says a label may have */
-        tokenLabelLimit: (username) => Number(card(username).getByRole('textbox', { name: WORDS[language].label }).dataset.maxCharacters),
+        tokenLabelLimit: (username) => Number(labelBox(username).dataset.maxCharacters),
         /** @param {string} username - whose card; the label box's current value */
-        tokenLabel: (username) => /** @type {HTMLInputElement} */ (card(username).getByRole('textbox', { name: WORDS[language].label })).value,
+        tokenLabel: (username) => labelBox(username).value,
         /**
          * Press Generate token on a user's card and wait for the answer.
          * @param {string} username
