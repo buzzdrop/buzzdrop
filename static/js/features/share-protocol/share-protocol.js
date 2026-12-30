@@ -85,7 +85,7 @@ import { bytesToHex, hexToBytes } from '../../lib/hex.js';
  * be made again later; `gone`
  * means the share can no longer be opened: claimed by someone already,
  * locked by this attempt, missing (deleted, expired or burned before this
- * attempt), refused by a failing server, interrupted (the download broke off
+ * attempt), refused by a failing server, interrupted (the download was lost
  * after it spent the ticket), or corrupted (the server released its share,
  * but the blob didn't decrypt with it).
  * @typedef {{ kind: 'opened', data: Bytes, receipt: Bytes, name: string }
@@ -315,10 +315,14 @@ export async function claimShare(sealed, password, deps) {
     const download = await fetchBlob(deps.urls.download, ticket, deps);
     if (download.kind !== 'blob') {
         if (download.kind === 'unreachable') claim.downloadLost = true;
-        if (download.kind === 'gone' && isFailedDownload(download.reason, claim.downloadLost)) {
-            report(deps, { success: false, ticket });
-        }
-        return download;
+        if (download.kind !== 'gone') return download;
+        // Only this page holds the ticket, so when it is spent after a
+        // download that got no answer, that download spent it.
+        const reason = download.reason === 'claimed' && claim.downloadLost ? 'interrupted' : download.reason;
+        // The server records it only if the ticket was spent, so a server
+        // that refused before the claim changes nothing.
+        if (reason === 'interrupted' || reason === 'refused') report(deps, { success: false, ticket });
+        return { kind: 'gone', reason };
     }
 
     deps.onStep?.('decrypting');
@@ -333,17 +337,6 @@ export async function claimShare(sealed, password, deps) {
     const { data, receipt, name } = opened;
     report(deps, { success: true, receipt: bytesToHex(receipt) });
     return { kind: 'opened', data, receipt, name };
-}
-
-/**
- * Whether a download that can't be made again failed, rather than found the
- * drop opened or expired. The server records it only if the ticket was spent.
- * @param {Extract<ClaimResult, { kind: 'gone' }>['reason']} reason
- * @param {boolean} downloadLost - an earlier download got no answer. Only
- *   this page holds the ticket, so if it is spent now, that download spent it.
- */
-function isFailedDownload(reason, downloadLost) {
-    return reason === 'interrupted' || reason === 'refused' || (reason === 'claimed' && downloadLost);
 }
 
 /**

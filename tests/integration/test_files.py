@@ -3,7 +3,7 @@ from markupsafe import escape
 import os
 import re
 from flask import url_for, session, current_app
-from app import MEMO_MAX_LENGTH, SHARE_PROTOCOL_VERSION
+from app import _KEY_MATERIAL_HEX_LENGTH, MEMO_MAX_LENGTH, SHARE_PROTOCOL_VERSION
 
 from unittest import mock
 
@@ -713,7 +713,10 @@ def test_each_outcome_takes_its_own_proof(client, files_store, released_drop):
     assert files_store.get_by_id(file_id)['decryption_success'] is None
 
 
-@pytest.mark.parametrize('ticket', [None, '', 7, 'zz' * 32, 'ab' * 31 + 'a', 'ab' * 32 + 'a'])
+@pytest.mark.parametrize('ticket', [
+    None, '', 7, 'z' * _KEY_MATERIAL_HEX_LENGTH,
+    'a' * (_KEY_MATERIAL_HEX_LENGTH - 1), 'a' * (_KEY_MATERIAL_HEX_LENGTH + 1),
+])
 def test_a_failure_with_a_malformed_ticket_is_invalid(client, released_drop, ticket):
     file_id, _receipt, _ticket = released_drop
     assert _report(client, file_id, success=False, ticket=ticket).status_code == 400

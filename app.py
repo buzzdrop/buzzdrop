@@ -969,9 +969,14 @@ def _release_proof():
     return v_hex if _is_valid_key_material(v_hex) else None
 
 
-def _decryption_report():
+class DecryptionReport(NamedTuple):
+    success: bool
+    proof_hex: str  # the receipt of a success, the ticket of a failure
+
+
+def _decryption_report() -> Optional[DecryptionReport]:
     """
-    ``(success, proof_hex)`` from a report's JSON body, else None.
+    The report in the JSON body, else None.
 
     Each outcome has its own proof: a success the receipt, which only a
     decryption gives, and a failure the download ticket (#578).
@@ -984,7 +989,7 @@ def _decryption_report():
         proof_hex = proof_hex.strip().lower()
     if not _is_valid_key_material(proof_hex):
         return None
-    return data['success'], proof_hex
+    return DecryptionReport(data['success'], proof_hex)
 
 
 def _proof_matches(proof_hex: str, stored_hash: Optional[str]) -> bool:
@@ -2711,18 +2716,17 @@ def report_dropzone_decryption(dropzone_id):
     to (#578).
     """
     report = _decryption_report()
-    if report is None or not report[0]:
+    if report is None or not report.success:
         return _INVALID_REQUEST, 400
-    success, receipt_hex = report
 
     sub = file_repo.get_dropzone_submission(dropzone_id)
     if not sub:
         return _NOT_FOUND, 404
 
-    if not _proof_matches(receipt_hex, sub.get('receipt_hash')):
+    if not _proof_matches(report.proof_hex, sub.get('receipt_hash')):
         return _INVALID_RECEIPT, 403
 
-    file_repo.record_dropzone_decryption(dropzone_id, success)
+    file_repo.record_dropzone_decryption(dropzone_id, True)
     return {'status': 'recorded'}
 
 

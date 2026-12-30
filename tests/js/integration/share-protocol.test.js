@@ -6,8 +6,7 @@ import { BASE64_CHUNK_BYTES, claimShare, createShare, DROP_FORM_BYTES, maxDropFi
 import { BASE64_GROUP_BYTES, BASE64_GROUP_CHARS } from '../../../static/js/lib/base64.js';
 import { MAX_NAME_BYTES } from '../../../static/js/lib/bkp.js';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
-import { brokenOff } from '../support/pages/view.js';
-import { makeProtocolFake } from '../support/protocol-fake.js';
+import { brokenOff, makeProtocolFake } from '../support/protocol-fake.js';
 
 const PASSWORD = 'abacus-abdomen-abdominal-abide-abiding-ability';
 const CSRF_TOKEN = 'fixture-csrf-token';
@@ -183,19 +182,18 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
         expect(fake.log.at(-1)?.url).toContain('/download/');
     });
 
-    it('a download someone else claimed is already opened', async () => {
+    it('a retry whose ticket is no longer honoured lost the drop to its first download', async () => {
         const fake = makeProtocolFake();
         const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
         const sealed = saltedShare(fake, fileId);
         fake.failNext('/download', 'network');
         await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
-        // Another release won: the server now honours only its ticket.
         const key = fake.state.keys.get(fileId);
         if (key) key.ticketHash = '00'.repeat(32);
 
         const again = await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
 
-        expect(again).toEqual({ kind: 'gone', reason: 'claimed' });
+        expect(again).toEqual({ kind: 'gone', reason: 'interrupted' });
         expect(fake.log.at(-2)?.url).toContain('/download/');
     });
 
@@ -278,7 +276,7 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
             expect(await claimShare(sealed, PASSWORD, deps)).toEqual({ kind: 'unreachable' });
             expect(reports(fake)).toEqual([]);
 
-            expect(await claimShare(sealed, PASSWORD, deps)).toEqual({ kind: 'gone', reason: 'claimed' });
+            expect(await claimShare(sealed, PASSWORD, deps)).toEqual({ kind: 'gone', reason: 'interrupted' });
             expect(await recorded(fake, fileId)).toBe(false);
         });
 

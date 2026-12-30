@@ -1603,3 +1603,13 @@ function browserResponse(response, url, redirected) {
     Object.defineProperty(response, 'redirected', { value: redirected });
     return response;
 }
+
+/** An answer whose body breaks off after its first byte. */
+export function brokenOff() {
+    return new Response(new ReadableStream({
+        start(controller) {
+            controller.enqueue(new Uint8Array([1]));
+            controller.error(new TypeError('network error'));
+        },
+    }));
+}

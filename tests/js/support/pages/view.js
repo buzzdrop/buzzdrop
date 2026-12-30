@@ -6,7 +6,7 @@
 import { expect } from 'vitest';
 import { bytesToHex } from '../../../../static/js/lib/hex.js';
 import { initView } from '../../../../static/js/pages/view/view-page.js';
-import { makeProtocolFake } from '../protocol-fake.js';
+import { brokenOff, makeProtocolFake } from '../protocol-fake.js';
 import { ATTEMPTS_WARNING, DEFAULT_PASSWORD, addressOf, cryptoFor, inLanguage, openPage, recordProgress, recordSavedFiles, replaceInFixture, typeable, waitUntil } from './page.js';
 
 export { DEFAULT_PASSWORD, screen } from './page.js';
@@ -225,16 +225,6 @@ export async function openShare({
         backend,
         fileId,
     };
-}
-
-/** An answer whose body breaks off after its first byte. */
-export function brokenOff() {
-    return new Response(new ReadableStream({
-        start(controller) {
-            controller.enqueue(new Uint8Array([1]));
-            controller.error(new TypeError('network error'));
-        },
-    }));
 }
 
 /**
