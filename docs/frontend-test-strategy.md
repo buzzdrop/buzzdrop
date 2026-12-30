@@ -265,14 +265,14 @@ From [Frontend tests: drive pages through user-behaviour helpers instead of setu
   | Module | Opens | Verbs (examples) |
   |---|---|---|
   | `page.js` | the core: a fixture in its own happy-dom window, Testing Library queries bound to it, a user-event session | `openPage`, `screen`, `waitUntil`, `typeable`, `answerConfirmation` |
-  | `upload.js` | `openUploadPage(options)` (index, logged in) | `switchToNote`, `writeNote`, `selectFile`, `dropFile`, `enterPassword`, `generatePassword`, `showPassword`, `hidePassword`, `copyPassword`, `setSendOptions`, `send`, `sendFile`, `sendNote`, `press`, `searchShares`, `sortSharesBy`, `nextSharesPage`, `copyShareLink`, `deleteShare`, `enterDropzonePassword`, `setDropzoneOptions`, `createDropzone`, `copyRequestLink`, `collectDropzone`, `deleteDropzone`, `dropzoneShown` |
+  | `upload.js` | `openUploadPage(options)` (index, logged in) | `switchToNote`, `writeNote`, `selectFile`, `dropFile`, `enterPassword`, `generatePassword`, `showPassword`, `hidePassword`, `copyPassword`, `setSendOptions`, `send`, `sendFile`, `sendNote`, `press`, `searchShares`, `sortSharesBy`, `nextSharesPage`, `copyShareLink`, `deleteShare`, `enterDropzonePassword`, `setDropzoneOptions`, `pasteMemo`, `createDropzone`, `copyRequestLink`, `collectDropzone`, `deleteDropzone`, `dropzoneShown` |
   | `success.js` | `openSuccessPage(options)` (`type: 'file' \| 'message'`, `language: 'en' \| 'pl'`) | `copyShareLink`, `copyOneClickLink`, `copyPassword`, `revealPassword`, `hidePassword` |
   | `confirm.js` | `openConfirmPage(options)` | `proceedToView` |
   | `view.js` | `openShare(options)` | `decryptWithPassword`, `decryptWithEnter`, `copyMessage`, `finishDownload` |
-  | `users.js` | `openUsersPage(options)` | `generateToken`, `startGeneratingToken`, `finishTokenRequest`, `copyToken`, `revokeToken` |
+  | `users.js` | `openUsersPage(options)` | `generateToken`, `pasteTokenLabel`, `startGeneratingToken`, `finishTokenRequest`, `copyToken`, `revokeToken` |
   | `respond.js` | `openRespondPage(options)` (`link`, `server`, `encryption`, `maxBytes`, `language`) | `selectFile`, `writeNote`, `submit`, `submitFile`, `submitNote`, `doubleSubmitFile`, `submitUnreadableFile` |
   | `collect.js` | `openCollectPage(options)` (`submission`, `zone`, `sealed`, `server`, `maxAttempts`, `language`) | `collectWith`, `collectWithEnter`, `pressCollect`, `copyNote` |
-  | `refusals.js` | through the drivers above, the page that calls a route (`PAGES`) | `whatThePageSays(refusal)`; `wordsAt()` reads the page strings |
+  | `refusals.js` | through the drivers above, the page that calls a route (`PAGES`) | `whatThePageSays(refusal)`; `wordsAt()` reads the page strings, a JSON island found by its id, since it has no role or label |
   | `login.js` | `openLoginPage(options)` (the login page, its fragment-scrubbing script started; `path` sets the address) | none; `language()`, `title()`, `url()` and `historyLength()` |
   | `script-free.js` | `openGonePage(options)` (a page with no script, in `language: 'pl'`) | none; `language()` and `title()` read `<html lang>` and the tab title |
   | `language-menu.js` | `openLanguageMenuPage(options)` (the header menu on the login page) | `openMenu`, `openMenuWithKey`, `press`, `pickLanguage`, `clickElsewhere` |

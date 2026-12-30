@@ -2,14 +2,14 @@
 // trim and count them, against the limit the server renders. The names and
 // expiries, whose rules are functions of lib/, are in ../parity.test.js.
 import { describe, expect, it } from 'vitest';
-import { ACCEPTED, PARITY, browserCases, browserOutcome, textOf } from '../support/parity.js';
+import { ACCEPTED, LABELS, MEMOS, browserCases, browserOutcome, textOf } from '../support/parity.js';
 import { openUploadPage, screen } from '../support/pages/upload.js';
 import { openUsersPage } from '../support/pages/users.js';
 
 const MEMO_REFUSED = (/** @type {number} */ limit) => `A memo can be at most ${limit} characters.`;
 
 describe('the shared cases (tests/parity/cases.json)', () => {
-    it.each(browserCases(PARITY.memos))('a drop\'s memo: $note', async (memoCase) => {
+    it.each(browserCases(MEMOS))('a drop\'s memo: $note', async (memoCase) => {
         const upload = openUploadPage();
         const limit = upload.sendMemoLimit();
         await upload.pasteMemo('send', textOf(memoCase, limit));
@@ -22,7 +22,7 @@ describe('the shared cases (tests/parity/cases.json)', () => {
     });
 
     // Its field is one line, which holds no line break.
-    it.each(browserCases(PARITY.memos).filter(({ before }) => !before?.includes('\n')))('a dropzone\'s memo: $note', async (memoCase) => {
+    it.each(browserCases(MEMOS).filter(({ before }) => !before?.includes('\n')))('a dropzone\'s memo: $note', async (memoCase) => {
         const upload = openUploadPage({ path: '/dropzones/new', account: 'no-shares' });
         const limit = upload.dropzoneMemoLimit();
         await upload.enterDropzonePassword({ strength: 'strong' });
@@ -35,7 +35,7 @@ describe('the shared cases (tests/parity/cases.json)', () => {
         expect(screen.queryAllByText(MEMO_REFUSED(limit))).toHaveLength(accepted ? 0 : 1);
     });
 
-    it.each(browserCases(PARITY.labels))('a token\'s label: $note', async (labelCase) => {
+    it.each(browserCases(LABELS))('a token\'s label: $note', async (labelCase) => {
         const users = openUsersPage();
         await users.pasteTokenLabel('testuser', textOf(labelCase, users.tokenLabelLimit('testuser')));
 

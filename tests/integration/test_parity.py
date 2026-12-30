@@ -25,10 +25,27 @@ ACCEPTED = 'accepted'
 REFUSED = 'refused'  # by the CLI, which has words and no codes
 
 
+# The code a memo or a label over its limit is refused with.
+TOO_LONG = {'memos': 'invalid_memo', 'labels': 'invalid_label'}
+
+
+def cases_of(kind):
+    """The cases of ``kind``, with those a memo and a label share."""
+    if kind not in TOO_LONG:
+        return PARITY[kind]
+
+    def outcome(shared):
+        return TOO_LONG[kind] if shared == 'too_long' else shared
+
+    return [{**case, 'outcome': outcome(case['outcome']),
+             'except': {part: outcome(other) for part, other in case.get('except', {}).items()}}
+            for case in PARITY['texts']] + PARITY[kind]
+
+
 def cases(kind):
     """The parameters of a test that runs each case of ``kind``, named by its note."""
     return pytest.mark.parametrize(
-        'case', [pytest.param(case, id=case['note']) for case in PARITY[kind]])
+        'case', [pytest.param(case, id=case['note']) for case in cases_of(kind)])
 
 
 def text_of(case, limit):
@@ -67,7 +84,7 @@ def create_dropzone(signed_in, csrf_headers):
 def test_the_server_has_no_exceptions():
     """The server is what the clients are held to: an exception is a client's."""
     for kind in ('names', 'memos', 'labels', 'expiries'):
-        for case in PARITY[kind]:
+        for case in cases_of(kind):
             assert set(case.get('except', {})) <= {'browser', 'cli'}, case['note']
 
 

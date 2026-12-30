@@ -1,9 +1,9 @@
 {
   "about": {
-    "all": "The codes each JSON route refuses with, and what the page that calls it says (docs/dev/client-parity.md, Keeping them in step). tests/unit/test_refusal_codes.py holds the list to app.py, tests/js/dom/refusals.test.js the pages to the list.",
+    "all": "The codes each JSON route refuses with, and what the page that calls it says (docs/dev/client-parity.md, Keeping them in step). tests/unit/test_refusal_codes.py holds the list to the server, tests/js/dom/refusals.test.js the pages to the list.",
     "unknown": "The page's words for a code it doesn't know, as a path in its page strings (templates/_*_strings.html).",
     "codes": "status, and one of: text, the page's own words for the code; generic, why the page answers it with the words of unknown; silent, why it says nothing. fields: what else the refusal's body has.",
-    "unshown": "Why no page shows any refusal of the route."
+    "unshown": "Why no page shows any refusal of the route; its codes have a status alone."
   },
   "any_route": {
     "generic": "from the error handlers, for what no route refuses itself; a page that has words for one lists it under the route",
@@ -68,7 +68,16 @@
         "rate_limited": {"status": 429, "text": "view.throttled"}
       }
     },
-    "POST /report_decryption/<file_id>": {"unshown": "no words for the answer: the drop is already open or lost, and after a lost download its status only tells the page which of the two endings of /download to show"},
+    "POST /report_decryption/<file_id>": {
+      "unshown": "no words for the answer: the drop is already open or lost, and after a lost download its status only tells the page which of the two endings of /download to show",
+      "codes": {
+        "invalid_request": {"status": 400},
+        "invalid_receipt": {"status": 403},
+        "invalid_ticket": {"status": 403},
+        "not_found": {"status": 404},
+        "rate_limited": {"status": 429}
+      }
+    },
     "POST /api/dropzones": {
       "unknown": "dropzones.refusals.create_failed",
       "codes": {
@@ -85,7 +94,13 @@
         "rate_limited": {"status": 429, "text": "dropzones.refusals.rate_limited"}
       }
     },
-    "GET /api/dropzones": {"unshown": "no page calls it: the index page is rendered with the dropzones"},
+    "GET /api/dropzones": {
+      "unshown": "no page calls it: the index page is rendered with the dropzones",
+      "codes": {
+        "login_required": {"status": 401},
+        "invalid_token": {"status": 401}
+      }
+    },
     "GET /api/dropzones/<dropzone_id>": {
       "unknown": "collect.gone.refused",
       "codes": {
@@ -139,7 +154,15 @@
         "expired": {"status": 410, "text": "collect.gone.missing"}
       }
     },
-    "POST /dropzones/<dropzone_id>/report": {"unshown": "the page doesn't wait for the answer: the submission is already open"},
+    "POST /dropzones/<dropzone_id>/report": {
+      "unshown": "the page doesn't wait for the answer: the submission is already open",
+      "codes": {
+        "invalid_request": {"status": 400},
+        "invalid_receipt": {"status": 403},
+        "not_found": {"status": 404},
+        "rate_limited": {"status": 429}
+      }
+    },
     "POST /dropzones/<dropzone_id>/delete": {
       "unknown": "dropzones.refusals.delete_failed",
       "codes": {
@@ -162,10 +185,43 @@
         "rate_limited": {"status": 429, "text": "users.refusals.rate_limited"}
       }
     },
-    "GET /api/tokens": {"unshown": "no page calls it: the users page is rendered with the tokens"},
-    "POST /api/tokens/<int:token_id>/revoke": {"unshown": "the users page posts a form, which gets a flash and a redirect"},
-    "GET /api/user/files/status": {"unshown": "a background refresh of the drop list: on a refusal the rows stay as they are"},
-    "GET /api/limits": {"unshown": "no page calls it: the limits are rendered into the pages"},
-    "POST /auth/session": {"unshown": "for a sign-in backend whose page exchanges a credential; no page of the App calls it"}
+    "GET /api/tokens": {
+      "unshown": "no page calls it: the users page is rendered with the tokens",
+      "codes": {
+        "admin_required": {"status": 403},
+        "unknown_user": {"status": 404}
+      }
+    },
+    "POST /api/tokens/<int:token_id>/revoke": {
+      "unshown": "the users page posts a form, which gets a flash and a redirect",
+      "codes": {
+        "admin_required": {"status": 403},
+        "csrf_failed": {"status": 403},
+        "not_found": {"status": 404}
+      }
+    },
+    "GET /api/user/files/status": {
+      "unshown": "a background refresh of the drop list: on a refusal the rows stay as they are",
+      "codes": {
+        "login_required": {"status": 401},
+        "too_many_ids": {"status": 400}
+      }
+    },
+    "GET /api/limits": {
+      "unshown": "no page calls it: the limits are rendered into the pages",
+      "codes": {
+        "login_required": {"status": 401},
+        "invalid_token": {"status": 401}
+      }
+    },
+    "POST /auth/session": {
+      "unshown": "for a sign-in backend whose page exchanges a credential; no page of the App calls it",
+      "codes": {
+        "not_found": {"status": 404},
+        "invalid_request": {"status": 400},
+        "auth_failed": {"status": 401},
+        "rate_limited": {"status": 429}
+      }
+    }
   }
 }

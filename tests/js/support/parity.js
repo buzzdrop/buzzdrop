@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
  * @typedef {object} ParityCases
  * @property {string[]} allowed_extensions
  * @property {NameCase[]} names
+ * @property {TextCase[]} texts
  * @property {TextCase[]} memos
  * @property {TextCase[]} labels
  * @property {string} now
@@ -38,6 +39,25 @@ const CASES_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'pa
 
 /** @type {ParityCases} */
 export const PARITY = JSON.parse(readFileSync(CASES_FILE, 'utf8'));
+
+/**
+ * The cases a memo and a label share, then those of one alone.
+ * @param {TextCase[]} own
+ * @param {string} tooLong - the code one over its limit is refused with
+ * @returns {TextCase[]}
+ */
+function textCases(own, tooLong) {
+    const outcomeOf = (/** @type {string} */ shared) => (shared === 'too_long' ? tooLong : shared);
+    const shared = PARITY.texts.map((textCase) => ({
+        ...textCase,
+        outcome: outcomeOf(textCase.outcome),
+        ...(textCase.except?.browser && { except: { browser: outcomeOf(textCase.except.browser) } }),
+    }));
+    return [...shared, ...own];
+}
+
+export const MEMOS = textCases(PARITY.memos, 'invalid_memo');
+export const LABELS = textCases(PARITY.labels, 'invalid_label');
 
 export const ACCEPTED = 'accepted';
 /** The browser can't be given this input: its field doesn't hold it. */

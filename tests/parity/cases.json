@@ -4,7 +4,8 @@
     "passwords": "The strength assessPassword (static/js/lib/passphrase.js) and assess_password (cli/buzz) give, and its bits to two decimals, so within bits_tolerance.",
     "outcome": "In every other list: accepted, or the code the server refuses with. except: the parts that give another outcome on purpose, each with its reason in the note; impossible: the part can't be given that input.",
     "names": "File names, on a server that allows allowed_extensions. extension: what a client reads from the name and sends as drop.<extension>.",
-    "text": "A memo or a label is text, or fill repeated (the limit + past_limit) times between before and after, so that no case holds a copy of the limit.",
+    "texts": "What a memo and a label are judged alike on. A memo or a label is text, or fill repeated (the limit + past_limit) times between before and after, so that no case holds a copy of the limit. too_long stands for the code of the one it is run as: invalid_memo or invalid_label.",
+    "memos, labels": "The cases of one alone, written the same way.",
     "expiries": "raw as an API client or --expiry gives it, judged at now. The browser's field holds the same moment as wall-clock time."
   },
   "bits_tolerance": 0.005,
@@ -468,7 +469,7 @@
       "note": "a dotfile named as an allowed extension: the CLI never sends a full name as an extension (#465)"
     }
   ],
-  "memos": [
+  "texts": [
     {
       "text": "",
       "outcome": "accepted",
@@ -493,7 +494,7 @@
     {
       "fill": "x",
       "past_limit": 1,
-      "outcome": "invalid_memo",
+      "outcome": "too_long",
       "note": "one character too long"
     },
     {
@@ -505,7 +506,7 @@
     {
       "fill": "ż",
       "past_limit": 1,
-      "outcome": "invalid_memo",
+      "outcome": "too_long",
       "note": "one letter of two bytes too long"
     },
     {
@@ -517,7 +518,7 @@
     {
       "fill": "🔑",
       "past_limit": 1,
-      "outcome": "invalid_memo",
+      "outcome": "too_long",
       "note": "one emoji too long"
     },
     {
@@ -531,7 +532,7 @@
       "fill": "x",
       "past_limit": -2,
       "after": "👨\u200d💻",
-      "outcome": "invalid_memo",
+      "outcome": "too_long",
       "note": "one character too long with a joined emoji"
     },
     {
@@ -545,7 +546,7 @@
       "fill": "x",
       "past_limit": -1,
       "after": "z\u0307",
-      "outcome": "invalid_memo",
+      "outcome": "too_long",
       "note": "one character too long with a combining accent"
     },
     {
@@ -556,6 +557,28 @@
       "outcome": "accepted",
       "note": "the longest, with spaces around it, which are not counted"
     },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "after": "\u0085",
+      "outcome": "accepted",
+      "except": {
+        "browser": "too_long"
+      },
+      "note": "a next-line character (U+0085) at the end of the longest: Python trims it and JavaScript does not, so the browser counts it"
+    },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "after": "\ufeff",
+      "outcome": "too_long",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "a byte order mark (U+FEFF) at the end of the longest: JavaScript trims it and Python does not, so the browser sends it without it"
+    }
+  ],
+  "memos": [
     {
       "fill": "x",
       "past_limit": -2,
@@ -569,136 +592,9 @@
       "before": "x\n",
       "outcome": "invalid_memo",
       "note": "one character too long with a line break"
-    },
-    {
-      "fill": "x",
-      "past_limit": 0,
-      "after": "\u0085",
-      "outcome": "accepted",
-      "except": {
-        "browser": "invalid_memo"
-      },
-      "note": "a next-line character (U+0085) at the end of the longest: Python trims it and JavaScript does not, so the browser counts it"
-    },
-    {
-      "fill": "x",
-      "past_limit": 0,
-      "after": "\ufeff",
-      "outcome": "invalid_memo",
-      "except": {
-        "browser": "accepted"
-      },
-      "note": "a byte order mark (U+FEFF) at the end of the longest: JavaScript trims it and Python does not, so the browser sends the memo without it"
     }
   ],
   "labels": [
-    {
-      "fill": "x",
-      "past_limit": 0,
-      "after": "\u0085",
-      "outcome": "accepted",
-      "except": {
-        "browser": "invalid_label"
-      },
-      "note": "a next-line character (U+0085) at the end of the longest: Python trims it and JavaScript does not, so the browser counts it"
-    },
-    {
-      "fill": "x",
-      "past_limit": 0,
-      "after": "\ufeff",
-      "outcome": "invalid_label",
-      "except": {
-        "browser": "accepted"
-      },
-      "note": "a byte order mark (U+FEFF) at the end of the longest: JavaScript trims it and Python does not, so the browser sends the label without it"
-    },
-    {
-      "text": "",
-      "outcome": "accepted",
-      "note": "empty"
-    },
-    {
-      "text": "   ",
-      "outcome": "accepted",
-      "note": "only spaces"
-    },
-    {
-      "text": "x",
-      "outcome": "accepted",
-      "note": "one character"
-    },
-    {
-      "fill": "x",
-      "past_limit": 0,
-      "outcome": "accepted",
-      "note": "the longest"
-    },
-    {
-      "fill": "x",
-      "past_limit": 1,
-      "outcome": "invalid_label",
-      "note": "one character too long"
-    },
-    {
-      "fill": "ż",
-      "past_limit": 0,
-      "outcome": "accepted",
-      "note": "the longest, in letters of two bytes"
-    },
-    {
-      "fill": "ż",
-      "past_limit": 1,
-      "outcome": "invalid_label",
-      "note": "one letter of two bytes too long"
-    },
-    {
-      "fill": "🔑",
-      "past_limit": 0,
-      "outcome": "accepted",
-      "note": "the longest, in emoji: two UTF-16 units each, one character"
-    },
-    {
-      "fill": "🔑",
-      "past_limit": 1,
-      "outcome": "invalid_label",
-      "note": "one emoji too long"
-    },
-    {
-      "fill": "x",
-      "past_limit": -3,
-      "after": "👨\u200d💻",
-      "outcome": "accepted",
-      "note": "the longest, an emoji joined from two counting each part and the joiner"
-    },
-    {
-      "fill": "x",
-      "past_limit": -2,
-      "after": "👨\u200d💻",
-      "outcome": "invalid_label",
-      "note": "one character too long with a joined emoji"
-    },
-    {
-      "fill": "x",
-      "past_limit": -2,
-      "after": "z\u0307",
-      "outcome": "accepted",
-      "note": "the longest, a combining accent counting as a character"
-    },
-    {
-      "fill": "x",
-      "past_limit": -1,
-      "after": "z\u0307",
-      "outcome": "invalid_label",
-      "note": "one character too long with a combining accent"
-    },
-    {
-      "fill": "x",
-      "past_limit": 0,
-      "before": "  ",
-      "after": "  ",
-      "outcome": "accepted",
-      "note": "the longest, with spaces around it, which are not counted"
-    },
     {
       "text": "laptop 👨\u200d💻",
       "outcome": "accepted",

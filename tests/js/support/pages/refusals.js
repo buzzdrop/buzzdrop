@@ -26,12 +26,12 @@ import { openShare, screen as viewScreen } from './view.js';
 // Paths, not URLs: under the happy-dom environment the global URL is happy-dom's.
 const LIST_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'parity', 'refusals.json');
 
-/** @type {{ routes: Record<string, { unknown: string, codes: Record<string, ListedCode> } | { unshown: string }> }} */
+/** @type {{ routes: Record<string, { unknown: string, codes: Record<string, ListedCode> } | { unshown: string, codes: Record<string, { status: number }> }> }} */
 const LIST = JSON.parse(readFileSync(LIST_FILE, 'utf8'));
 
 /** The routes whose refusals a page shows, each with its part of the list. */
 export const SHOWN_ROUTES = Object.entries(LIST.routes)
-    .flatMap(([route, listed]) => ('codes' in listed ? [{ route, ...listed }] : []));
+    .flatMap(([route, listed]) => ('unshown' in listed ? [] : [{ route, ...listed }]));
 
 /** The page's error regions that say something. @param {Screen} screen */
 const alerts = (screen) => screen.queryAllByRole('alert').map((alert) => alert.textContent?.trim()).filter(Boolean).join('\n');
