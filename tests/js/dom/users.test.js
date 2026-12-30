@@ -63,14 +63,14 @@ describe('users page', () => {
 
     // The page counts characters as the server does: '🔑' is one, though its
     // JS length is 2, and an accent typed after its letter is one of its own.
-    it.each(['x', 'ż', '🔑', '\u0301'])('a label of the most characters is sent whole (%j)', async (character) => {
+    it.each(['x', 'ż', '🔑', '\u0301'])('a label of the most characters is sent whole, trimmed (%j)', async (character) => {
         const users = openUsersPage();
         const label = character.repeat(users.tokenLabelLimit('testuser'));
 
         await users.pasteTokenLabel('testuser', ` ${label} `);
         await users.generateToken('testuser');
 
-        expect(users.requestsSent().map((request) => request.body)).toEqual([{ username: 'testuser', label: ` ${label} ` }]);
+        expect(users.requestsSent().map((request) => request.body)).toEqual([{ username: 'testuser', label }]);
         expect(card().queryByRole('alert')).toBeNull();
     });
 

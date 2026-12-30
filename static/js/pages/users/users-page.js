@@ -82,10 +82,11 @@ export function initUsers(root, deps) {
         const expires = required(card, '.token-expires', 'p');
         const error = required(card, '.token-error', 'p');
 
-        // Counted as the server counts, in code points: an emoji's `length`
-        // is 2 or more (#572). Which characters a label may hold is left to
-        // the server, whose refusal reads the same.
-        if ([...labelInput.value.trim()].length > Number(requiredData(labelInput, 'maxCharacters'))) {
+        const label = labelInput.value.trim();
+        // As the server counts: '🔑'.length is 2, [...'🔑'].length is 1 (#572).
+        const characterCount = [...label].length;
+        const maxCharacters = Number(requiredData(labelInput, 'maxCharacters'));
+        if (characterCount > maxCharacters) {
             result.hidden = false;
             error.hidden = false;
             error.textContent = refusal('invalid_label');
@@ -103,8 +104,8 @@ export function initUsers(root, deps) {
                     'Content-Type': 'application/json',
                     'X-CSRF-Token': csrf,
                 },
-                // A blank label is no label; the server trims it the same way.
-                body: JSON.stringify({ username: button.dataset.username, ...(labelInput.value.trim() && { label: labelInput.value }) }),
+                // A blank label is no label.
+                body: JSON.stringify({ username: button.dataset.username, ...(label && { label }) }),
             });
         } catch {
             // No answer at all (offline, server down). The browser's own
