@@ -13,7 +13,7 @@ Usage:
     buzz file.pdf
     buzz file.pdf -p my-passphrase
     buzz file.pdf --expiry 2030-12-31T23:59+01:00
-    buzz database.sqlite -z          # zip before upload (bypasses extension block)
+    buzz database.sqlite -z          # zip before upload; the server must allow .zip
 
 Dropzones (docs/adr/0001) — the reversed flow: you mint a one-time
 request link, a responder submits one file or note encrypted in their
@@ -1032,6 +1032,18 @@ _WORDS = [
 TOKEN_FILE = os.path.expanduser('~/.buzz_token')
 # The server's limit on a token label (TOKEN_LABEL_MAX_LENGTH in tokens.py).
 TOKEN_LABEL_MAX_LENGTH = 64
+# The characters the server refuses in one (tokens.py, #572): control
+# characters, line breaks and the characters that force a text direction.
+TOKEN_LABEL_REFUSED = re.compile('[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]')
+# A label made only of these looks empty, so the server takes it as none
+# (tokens.py).
+TOKEN_LABEL_INVISIBLE = re.compile(
+    r'[ \xa0\u00ad\u034f\u061c\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f'
+    r'\u202f\u205f-\u2065\u206a-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8'
+    r'\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]*')
+
+# The server's limit on a memo (MEMO_MAX_LENGTH in app.py, #571), in code points.
+MEMO_MAX_LENGTH = 200
 
 # ---------------------------------------------------------------------------
 # Crypto wire format (shared with static/js/lib/crypto.js).
@@ -1068,6 +1080,10 @@ _SALT_LEN = 16
 _IV_LEN = 12
 _TAG_LEN = 16  # what AES-GCM adds
 _H_LEN = 32
+# The shortest BKV3 blob: envelope magic, salt, iv, AES-GCM tag and an
+# empty plaintext (the browser's MIN_BLOB_LENGTH in static/js/lib/crypto.js).
+MIN_BLOB_LENGTH = (len(MAGIC_V3) + _SALT_LEN + _IV_LEN + _TAG_LEN
+                   + len(PLAINTEXT_MAGIC) + _RECEIPT_LEN + _NAME_LEN_BYTES)
 # HKDF-SHA256 domain separation labels (docs/true-one-time.md §6.2).
 _HKDF_INFO_ENC = b'enc'
 _HKDF_INFO_VER = b'ver'
@@ -1087,6 +1103,11 @@ _DZ_SECRET_LEN = 32
 _WRAPPED_KEY_LEN = _IV_LEN + _DZ_SECRET_LEN + _TAG_LEN
 # The shortest BKD1 submission: an envelope with nothing in it.
 _MIN_SUBMISSION_LEN = len(MAGIC_BKD1) + _IV_LEN + _TAG_LEN
+# Room in a drop's request for everything but the sealed drop, its file
+# part's name and the memo/email options: the other fields, multipart headers
+# and boundaries. It is deliberately conservative and kept in step with the
+# browser's DROP_FORM_BYTES in static/js/features/share-protocol/share-protocol.js.
+DROP_FORM_BYTES = 2048
 # An upload goes out in chunks of this many bytes, to draw its progress bar.
 UPLOAD_CHUNK_SIZE = 64 * 1024
 # The most of a submission read at a time, to draw its progress bar.
@@ -1123,6 +1144,11 @@ def _format_size(n: int) -> str:
         if float(text) < SIZE_STEP or unit == SIZE_UNITS[-1]:
             return f"{text} {unit}"
         size /= SIZE_STEP
+
+
+def _exact_size(n: int) -> str:
+    """Return a file size to the byte (e.g. '104,857,601 bytes')."""
+    return f"{n:,} bytes"
 
 
 def _render_progress(done: int, total: int, label: str = "") -> None:
@@ -1445,14 +1471,15 @@ NOT_UTF8_REFUSAL = ("Error: the password is not valid UTF-8 — "
                      "set your terminal to UTF-8 and type it again.")
 
 
-def _not_utf8(password: str) -> bool:
-    """True for a password from argv with bytes that aren't UTF-8 (Linux).
+def _not_utf8(text: str) -> bool:
+    """True for a password or a token label with bytes that aren't UTF-8 (Linux).
 
-    Python decodes them as surrogate escapes, which the key derivation
-    can't encode (#546), as with names (#552).
+    Python decodes them, from argv or typed at a prompt, as surrogate
+    escapes. The key derivation can't encode those (#546), as with names
+    (#552), and the server refuses them in a label (#572).
     """
     try:
-        password.encode('utf-8')
+        text.encode('utf-8')
     except UnicodeEncodeError:
         return True
     return False
@@ -1532,15 +1559,40 @@ def _csrf_token_from_page(page: str) -> str | None:
     return parser.token
 
 
-_NOT_JSON = object()
-
-
-def _error_field(resp, field: str, default=None):
-    """Return a field of a JSON error body, or _NOT_JSON if it has no such body."""
+def _error_body(resp) -> dict:
+    """A failed call's JSON body, or {} when it has none (an HTML page, a proxy's)."""
     try:
-        return resp.json().get(field, default)
-    except Exception:
-        return _NOT_JSON
+        body = resp.json()
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def _refusal_text(resp) -> str:
+    """What the server answered: its status, `error` and, for scripts, `code`."""
+    text = f"Server returned {resp.status_code}"
+    body = _error_body(resp)
+    if body.get('error'):
+        text += f": {body['error']}"
+    if body.get('code'):
+        text += f" ({body['code']})"
+    return text
+
+
+def label_refusal(label: str) -> str | None:
+    """Return why the server would refuse a trimmed token label, or None.
+
+    The same rule as normalize_token_label in tokens.py, which the tests
+    hold it to.
+    """
+    if len(label) > TOKEN_LABEL_MAX_LENGTH:
+        return f"Error: the label can be at most {TOKEN_LABEL_MAX_LENGTH} characters."
+    if TOKEN_LABEL_REFUSED.search(label):
+        return ("Error: the label can't contain control characters, line breaks "
+                "or text-direction controls.")
+    if _not_utf8(label):
+        return "Error: the label isn't valid UTF-8 text."
+    return None
 
 
 def setup_token(server_override: str = None,
@@ -1579,12 +1631,17 @@ def setup_token(server_override: str = None,
         sys.exit(1)
 
     # The label names the token on the users page, so its owner can tell
-    # which one to revoke (#368). Enter keeps one naming this machine. It is
-    # checked here, before logging in, so a long one costs no second run.
+    # which one to revoke (#368). Enter, or a label no one could see, keeps one
+    # naming this machine. It is checked here, so a refused one stops setup
+    # before it logs in; that includes an invisible one over the length limit,
+    # which the server refuses too, so the default doesn't replace it.
     default_label = f"buzz CLI on {socket.gethostname()}"[:TOKEN_LABEL_MAX_LENGTH]
-    label = input(f"Token label [{default_label}]: ").strip() or default_label
-    if len(label) > TOKEN_LABEL_MAX_LENGTH:
-        print(f"Error: the label can be at most {TOKEN_LABEL_MAX_LENGTH} characters.", file=sys.stderr)
+    label = input(f"Token label [{default_label}]: ").strip()
+    if TOKEN_LABEL_INVISIBLE.fullmatch(label) and not label_refusal(label):
+        label = default_label
+    refusal = label_refusal(label)
+    if refusal:
+        print(refusal, file=sys.stderr)
         sys.exit(1)
 
     session = requests.Session()
@@ -1646,7 +1703,7 @@ def setup_token(server_override: str = None,
         sys.exit(1)
 
     if resp.status_code == 403:
-        code = _error_field(resp, 'code')
+        code = _error_body(resp).get('code')
         if code == 'admin_required':
             print("Error: your account does not have permission to generate tokens.", file=sys.stderr)
             sys.exit(1)
@@ -1654,14 +1711,7 @@ def setup_token(server_override: str = None,
             print("Error: the server refused the token request (CSRF validation failed).", file=sys.stderr)
             sys.exit(1)
     if not resp.ok:
-        msg = f"Server returned {resp.status_code}"
-        error = _error_field(resp, 'error', '')
-        if error is not _NOT_JSON:
-            msg += f": {error}"
-        code = _error_field(resp, 'code')
-        if code is not _NOT_JSON and code:
-            msg += f" ({code})"
-        print(f"Error: {msg}", file=sys.stderr)
+        print(f"Error: {_refusal_text(resp)}", file=sys.stderr)
         sys.exit(1)
 
     token = resp.json().get('token')
@@ -1811,6 +1861,11 @@ def _derive_file_key(kp: bytes, h: bytes, salt: bytes) -> bytes:
     return _hkdf(kp + h, salt, _HKDF_INFO_FILE)
 
 
+def _payload_name_bytes(name: str) -> bytes:
+    """The filename as the payload carries it: utf-8, cut at the length field."""
+    return name.encode('utf-8')[:_MAX_NAME_BYTES]
+
+
 def encrypt_file(file_bytes: bytes, password: str, h: bytes,
                  name: str = '') -> tuple[bytes, str, str]:
     """
@@ -1838,7 +1893,7 @@ def encrypt_file(file_bytes: bytes, password: str, h: bytes,
     kp, v = derive_key_release_keys(password, salt)
     file_key = _derive_file_key(kp, h, salt)
 
-    name_bytes = name.encode('utf-8')[:_MAX_NAME_BYTES]
+    name_bytes = _payload_name_bytes(name)
     plaintext = (PLAINTEXT_MAGIC + receipt
                  + len(name_bytes).to_bytes(_NAME_LEN_BYTES, 'big')
                  + name_bytes + file_bytes)
@@ -1922,17 +1977,19 @@ _VERSION_HINT = (
     f"server — latest release: {_RELEASES_URL}")
 
 
+def _authentication_failed() -> None:
+    """Print what to do about a 401 and exit."""
+    print(
+        "Error: authentication failed — check your token in ~/.buzz_token "
+        "or generate a new one with /api/token if it predates the PBKDF2 rollout",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+
 def _server_refusal(resp) -> None:
     """Print an unexplained non-2xx reply plus the version hint; exit."""
-    msg = f"Server returned {resp.status_code}"
-    try:
-        body = resp.json()
-        msg += f": {body.get('error', '')}"
-        if body.get('code'):
-            msg += f" ({body['code']})"
-    except Exception:
-        pass
-    print(f"Error: {msg}\n{_VERSION_HINT}", file=sys.stderr)
+    print(f"Error: {_refusal_text(resp)}\n{_VERSION_HINT}", file=sys.stderr)
     sys.exit(1)
 
 
@@ -1948,6 +2005,127 @@ def _protocol_mismatch(server_protocol: str | None = None) -> None:
         file=sys.stderr,
     )
     sys.exit(1)
+
+
+def _file_extension(name: str) -> str:
+    """The extension the server checks: what follows the last dot, lowercased."""
+    return os.path.basename(name).rsplit('.', 1)[-1].lower()
+
+
+def _sealed_file_name(name: str) -> str:
+    """
+    The multipart filename: a neutral ``drop.<ext>`` carrying only the
+    extension the server's ALLOWED_EXTENSIONS gate checks. The name itself
+    stays inside the ciphertext (#246).
+    """
+    return f'drop.{_file_extension(name)}'
+
+
+def max_drop_file_bytes(max_request_bytes: int, name: str) -> int:
+    """
+    The longest file called ``name``, in bytes, that fits in one request of
+    ``max_request_bytes``: sealing adds an envelope and the encrypted name,
+    and the multipart file part is named ``drop.<ext>``. This mirrors the
+    browser's maxDropFileBytes for a drop without memo or notification email.
+    Below zero when not even an empty file fits.
+    """
+    return (max_request_bytes - DROP_FORM_BYTES - MIN_BLOB_LENGTH
+            - len(_payload_name_bytes(name))
+            - len(_sealed_file_name(name).encode('utf-8')))
+
+
+def server_limits(server: str, token: str) -> dict | None:
+    """
+    GET /api/limits: the server's extension and whole-request limits (#569).
+
+    Returns None on a 404, which is what an older server answers; the upload
+    then keeps its old behaviour and relies on the server's refusal. Other
+    failures abort before a key share is spent.
+    """
+    requests = _requests()
+    try:
+        resp = requests.get(
+            f"{server}/api/limits",
+            headers={
+                'Authorization': f'Bearer {token}',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            timeout=CALL_TIMEOUT,
+        )
+    except requests.ConnectionError:
+        print(f"Error: could not connect to {server}", file=sys.stderr)
+        sys.exit(1)
+    except requests.RequestException as exc:
+        print(f"Error: could not fetch the server's limits: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    if resp.status_code == 401:
+        _authentication_failed()
+    if resp.status_code == 404:
+        return None
+    if not resp.ok:
+        _server_refusal(resp)
+
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    extensions = body.get('allowed_extensions') if isinstance(body, dict) else None
+    max_request_bytes = body.get('max_request_bytes') if isinstance(body, dict) else None
+    if (not isinstance(extensions, list)
+            or not all(isinstance(extension, str) for extension in extensions)
+            or type(max_request_bytes) is not int
+            or max_request_bytes <= 0):
+        print(f"Error: malformed /api/limits response\n{_VERSION_HINT}",
+              file=sys.stderr)
+        sys.exit(1)
+    return body
+
+
+def _refuse_type_not_allowed(limits: dict | None, upload_name: str) -> None:
+    """Stop before work a file whose extension the server will refuse."""
+    if limits is None:
+        return
+    ext = _file_extension(upload_name)
+    allowed = set(limits['allowed_extensions'])
+    if ext not in allowed:
+        shown = ', '.join(sorted(limits['allowed_extensions'])) or 'none'
+        print(
+            f"Error: the server does not accept .{ext} files. "
+            f"Allowed extensions: {shown}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+
+def _refuse_file_too_large(limits: dict | None, upload_name: str,
+                           file_bytes: int) -> None:
+    """Stop before encryption when encryption plus multipart cannot fit."""
+    if limits is None:
+        return
+    base = os.path.basename(upload_name)
+    longest = max_drop_file_bytes(limits['max_request_bytes'], base)
+    if longest < 0:
+        print(
+            f"Error: even an empty file called {base} cannot fit in this server's "
+            f"{_format_size(limits['max_request_bytes'])} whole-request limit.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if file_bytes > longest:
+        # Just over the limit both sizes can round to the same text, which
+        # explains nothing: then every number is given to the byte.
+        size_text = _format_size
+        if size_text(file_bytes) == size_text(longest):
+            size_text = _exact_size
+        print(
+            f"Error: {base} is too large for this server — "
+            f"it is {size_text(file_bytes)} before encryption; at most "
+            f"{size_text(longest)} of file content fits, because the server "
+            f"limits the whole request to {size_text(limits['max_request_bytes'])}.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
 
 def upload_begin(server: str, token: str) -> dict | None:
@@ -1977,12 +2155,7 @@ def upload_begin(server: str, token: str) -> dict | None:
         sys.exit(1)
 
     if resp.status_code == 401:
-        print(
-            "Error: authentication failed — check your token in ~/.buzz_token "
-            "or generate a new one with /api/token if it predates the PBKDF2 rollout",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        _authentication_failed()
     if resp.status_code == 404:
         return None
     if resp.status_code == 400 and _response_code(resp) == 'protocol_mismatch':
@@ -2053,12 +2226,8 @@ def upload(server: str, token: str, filename: str, encrypted: bytes,
     """
     requests = _requests()
 
-    # The name stays inside the ciphertext: the multipart filename is a
-    # neutral "drop.<ext>" carrying only the extension the server's
-    # ALLOWED_EXTENSIONS gate checks (#246).
-    ext = os.path.basename(filename).rsplit('.', 1)[-1].lower()
     files = {
-        'file': (f'drop.{ext}', BytesIO(encrypted), 'application/octet-stream'),
+        'file': (_sealed_file_name(filename), BytesIO(encrypted), 'application/octet-stream'),
     }
     data = {
         'file_id': file_id,
@@ -2115,12 +2284,7 @@ def upload(server: str, token: str, filename: str, encrypted: bytes,
     print()  # newline after the progress bar
 
     if resp.status_code == 401:
-        print(
-            "Error: authentication failed — check your token in ~/.buzz_token "
-            "or generate a new one with /api/token if it predates the PBKDF2 rollout",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        _authentication_failed()
 
     if resp.status_code == 400 and _response_code(resp) == 'protocol_mismatch':
         _protocol_mismatch(_response_protocol(resp))
@@ -2244,12 +2408,7 @@ def _dropzone_request(method: str, server: str, token: str, path: str,
     except requests.RequestException as exc:
         fail(f"Error: {method} {path} failed: {exc}")
     if resp.status_code == 401:
-        print(
-            "Error: authentication failed — check your token in ~/.buzz_token "
-            "or generate a new one with /api/token if it predates the PBKDF2 rollout",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        _authentication_failed()
     return resp
 
 
@@ -2259,27 +2418,6 @@ _SUBMISSION_LOST = 'the submission is lost: it can be collected only once'
 
 # The `code` the server's rate limit puts on its 429 (app.py's 429 handler).
 _RATE_LIMITED_CODE = 'rate_limited'
-
-
-def _error_body(resp) -> dict:
-    """A failed call's JSON body, or {} when it has none (an HTML page, a proxy's)."""
-    try:
-        body = resp.json()
-    except ValueError:
-        return {}
-    return body if isinstance(body, dict) else {}
-
-
-def _dropzone_error(resp, prefix: str = "Error") -> None:
-    """Print the server's error/code body for a failed call and exit."""
-    msg = f"Server returned {resp.status_code}"
-    body = _error_body(resp)
-    if body:
-        msg += f": {body.get('error', '')}"
-        if body.get('code'):
-            msg += f" ({body['code']})"
-    print(f"{prefix}: {msg}\n{_VERSION_HINT}", file=sys.stderr)
-    sys.exit(1)
 
 
 def _exit_if_refused(refusal: str | None) -> None:
@@ -2350,6 +2488,12 @@ def cmd_dropzone_create(args) -> None:
     """`buzz dropzone create` — register a zone, print the request link."""
     # Before anything is sent, the token setup's login included.
     password = _new_dropzone_password(args.password)
+    # Counted as the server's _normalize_memo leaves it: a line break is one.
+    memo = (args.memo or '').replace('\r\n', '\n').strip()
+    if len(memo) > MEMO_MAX_LENGTH:
+        print(f"Error: the memo can be at most {MEMO_MAX_LENGTH} characters.",
+              file=sys.stderr)
+        sys.exit(1)
 
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
@@ -2364,13 +2508,13 @@ def cmd_dropzone_create(args) -> None:
     }
     if args.expiry:
         body['expiry'] = args.expiry
-    if args.memo:
-        body['memo'] = args.memo
+    if memo:
+        body['memo'] = memo
 
     resp = _dropzone_request(
         'POST', server, token, '/api/dropzones', json_body=body)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
 
     dropzone_id = resp.json().get('dropzone_id')
     request_link = f"{server}/dropzone/{dropzone_id}#s={secrets_d['s'].hex()}"
@@ -2396,6 +2540,15 @@ def _dropzone_state(zone: dict) -> str:
     return 'awaiting'
 
 
+# What `collect` says of a zone whose state leaves nothing to collect,
+# whether it learns that from the zone or from a later refusal.
+_COLLECTED = "this submission was already collected."
+_EXPIRED = "this dropzone has expired."
+_LOCKED = "too many incorrect passwords — this dropzone is locked."
+_UNCOLLECTABLE = {
+    'collected': _COLLECTED, 'expired': _EXPIRED, 'locked': _LOCKED}
+
+
 def cmd_dropzone_list(args) -> None:
     """`buzz dropzone list` — your zones: state, link, submission, memo."""
     token, server = read_token_file(
@@ -2403,7 +2556,7 @@ def cmd_dropzone_list(args) -> None:
 
     resp = _dropzone_request('GET', server, token, '/api/dropzones')
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
 
     zones = resp.json().get('dropzones', [])
     if not zones:
@@ -2438,20 +2591,14 @@ def cmd_dropzone_collect(args) -> None:
               file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
     zone = resp.json()
 
-    if zone.get('collected_at') is not None:
-        print("Error: this submission was already collected.", file=sys.stderr)
-        sys.exit(1)
-    if zone.get('status') == 'expired':
-        print("Error: this dropzone has expired.", file=sys.stderr)
-        sys.exit(1)
-    # The collect page shows a locked zone without a password field, so
-    # check before asking for one — a locked zone's passwords are spent.
-    if zone.get('attempts_remaining') == 0:
-        print("Error: too many incorrect passwords — this dropzone is "
-              "locked.", file=sys.stderr)
+    # Checked before asking for the password, as the collect page does: a
+    # zone in one of these states takes none.
+    refusal = _UNCOLLECTABLE.get(_dropzone_state(zone))
+    if refusal:
+        print(f"Error: {refusal}", file=sys.stderr)
         sys.exit(1)
     submission = zone.get('submission')
     if not submission:
@@ -2495,7 +2642,7 @@ def cmd_dropzone_collect(args) -> None:
     if resp.status_code == 410:
         code = _error_body(resp).get('code')
         if code == 'expired':
-            print("Error: this dropzone has expired.", file=sys.stderr)
+            print(f"Error: {_EXPIRED}", file=sys.stderr)
         elif code == 'released':
             print("Error: this dropzone was already released — its "
                   "submission can no longer be collected.", file=sys.stderr)
@@ -2511,11 +2658,10 @@ def cmd_dropzone_collect(args) -> None:
             print("Error: too many tries in a short time — wait a minute "
                   "and try again.", file=sys.stderr)
         else:
-            print("Error: too many attempts — this dropzone is locked.",
-                  file=sys.stderr)
+            print(f"Error: {_LOCKED}", file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
     try:
         ws = bytes.fromhex(resp.json().get('ws') or '')
     except ValueError:
@@ -2540,18 +2686,18 @@ def cmd_dropzone_collect(args) -> None:
     if resp.status_code == 410:
         code = _error_body(resp).get('code')
         if code == 'expired':
-            print("Error: this dropzone has expired.", file=sys.stderr)
+            print(f"Error: {_EXPIRED}", file=sys.stderr)
         elif code == 'claimed':
-            print("Error: the collect ticket is no longer valid — the "
-                  "submission was already collected or the release lapsed.",
+            # The server rules out `collected` and `expired` first, so the
+            # submission is still there.
+            print("Error: the server did not accept the collect ticket.",
                   file=sys.stderr)
         else:
             # `collected`, or a code this version doesn't know.
-            print("Error: this submission was already collected.",
-                  file=sys.stderr)
+            print(f"Error: {_COLLECTED}", file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
 
     total = int(resp.headers.get('Content-Length') or 0)
     chunks = []
@@ -2639,7 +2785,7 @@ def cmd_dropzone_delete(args) -> None:
               file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
 
     print(f"Dropzone {args.dropzone_id} deleted.")
 
@@ -2756,7 +2902,9 @@ def main():
     parser.add_argument(
         '-z', '--zip',
         action='store_true',
-        help='Zip the file before uploading (automatic for folders; useful for blocked extensions like .sqlite)',
+        help='Zip the file or folder before uploading (always on for '
+             'folders). Only works when the server allows the .zip '
+             'extension; buzz asks the server before it zips',
     )
     parser.add_argument(
         '--expiry',
@@ -2809,6 +2957,28 @@ def main():
         )
         sys.exit(1)
 
+    upload_name = _zip_name(args.file) if should_zip else args.file
+    if not should_zip:
+        # The multipart name is neutral — drop.<ext> — but for a dotless
+        # or dotted name the "extension" IS the name ('id_rsa' →
+        # 'drop.id_rsa'), leaking it to the server and any proxy logs
+        # before the server's extension gate rejects it (#465).
+        base = os.path.basename(upload_name)
+        if '.' not in base or base.startswith('.') or base.endswith('.'):
+            print(
+                f"Error: {base} has no real extension — refuse to send "
+                "the name as the extension. Rename it with an extension, "
+                "or zip it (-z) if the server allows .zip.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+    # Learn the server's limits before zipping, reading or encrypting:
+    # a drop it will refuse must not spend a key share (#569). An older
+    # server answers 404 and the checks fall back to its upload-time refusal.
+    limits = server_limits(server, token)
+    _refuse_type_not_allowed(limits, upload_name)
+
     # Zip or read the file
     if should_zip:
         orig_size = os.path.getsize(args.file) if not is_dir else sum(
@@ -2822,29 +2992,16 @@ def main():
             end=' ', flush=True,
         )
         file_bytes = _zip_path(args.file)
-        upload_name = _zip_name(args.file)
         print(f"done  →  {_format_size(len(file_bytes))}")
     else:
         try:
+            _refuse_file_too_large(limits, upload_name, os.path.getsize(args.file))
             with open(args.file, 'rb') as fh:
                 file_bytes = fh.read()
         except OSError as exc:
             print(f"Error: cannot read {args.file}: {exc}", file=sys.stderr)
             sys.exit(1)
-        upload_name = args.file
-        # The multipart name is neutral — drop.<ext> — but for a dotless
-        # or dotted name the "extension" IS the name ('id_rsa' →
-        # 'drop.id_rsa'), leaking it to the server and any proxy logs
-        # before the server's extension gate rejects it (#465).
-        base = os.path.basename(upload_name)
-        if '.' not in base or base.startswith('.') or base.endswith('.'):
-            print(
-                f"Error: {base} has no real extension — refuse to send "
-                "the name as the extension. Zip it first (-z) or rename "
-                "it with an extension.",
-                file=sys.stderr,
-            )
-            sys.exit(1)
+    _refuse_file_too_large(limits, upload_name, len(file_bytes))
 
     # Key-release handshake first: the file key needs the server share H
     # before we can encrypt.

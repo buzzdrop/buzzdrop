@@ -176,10 +176,10 @@ def test_a_wrong_password_says_how_many_attempts_are_left(monkeypatch, capsys, r
 
 # The server answers the release with 429 for two reasons (#548): its rate
 # limit, which carries code `rate_limited` and passes in a minute, and this
-# dropzone's lockout after too many wrong passwords, which has no code.
+# dropzone's lockout after too many wrong passwords (`locked`).
 # Anything but that code reads as the lockout, as in the browser.
 _NOT_JSON = object()
-_LOCKED = (r'this dropzone is locked', r'try again')
+_LOCKED = (r'too many incorrect passwords — this dropzone is locked', r'try again')
 
 
 @pytest.mark.parametrize('body, words, not_words', [
@@ -312,9 +312,10 @@ def test_a_submission_whose_answer_never_comes_says_it_is_lost_if_the_server_got
       'link_consumed_at': 'x'}, 'collected'),
     ({'status': 'active', 'collected_at': None, 'attempts_remaining': 0,
       'link_consumed_at': 'x'}, 'locked'),
-    ({'status': 'active', 'collected_at': None, 'attempts_remaining': 3,
+    # One attempt left: the other side of the lock (0, above).
+    ({'status': 'active', 'collected_at': None, 'attempts_remaining': 1,
       'link_consumed_at': 'x'}, 'ready'),
-    ({'status': 'active', 'collected_at': None, 'attempts_remaining': 3,
+    ({'status': 'active', 'collected_at': None, 'attempts_remaining': 1,
       'link_consumed_at': None}, 'awaiting'),
     # An older server names no attempts_remaining: no `locked`, as the
     # browser computes it (None is not 0).
@@ -358,7 +359,32 @@ def _collect_zone(monkeypatch, zone, password='pw'):
 
 def test_a_locked_dropzone_is_refused_before_the_password(monkeypatch, capsys):
     _collect_zone(monkeypatch, _zone(attempts_remaining=0), password=None)
-    assert 'this dropzone is locked' in capsys.readouterr().err
+    assert 'too many incorrect passwords — this dropzone is locked' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('zone', [{'attempts_remaining': 1}, {}])
+def test_a_dropzone_that_isnt_locked_goes_on_to_the_release(monkeypatch, zone):
+    """One attempt left, or an older server that doesn't say how many."""
+    class ReachedTheRelease(Exception):
+        pass
+
+    def respond(_method, _server, _token, path, **_kwargs):
+        if path.endswith('/release'):
+            raise ReachedTheRelease
+        return _Answer(_zone(**zone))
+
+    monkeypatch.setattr(buzz, '_dropzone_request', respond)
+    monkeypatch.setattr(buzz, 'read_token_file',
+                        lambda **_kwargs: ('token', 'https://buzz.example'))
+    with pytest.raises(ReachedTheRelease):
+        buzz.cmd_dropzone_collect(argparse.Namespace(
+            server=None, insecure=False, dropzone_id='dz-1',
+            password='pw', output=None))
+
+
+def test_an_expired_dropzone_says_so_before_the_password(monkeypatch, capsys):
+    _collect_zone(monkeypatch, _zone(status='expired'), password=None)
+    assert 'this dropzone has expired' in capsys.readouterr().err
 
 
 def test_a_collected_dropzone_says_so_before_the_password(monkeypatch, capsys):
@@ -394,7 +420,8 @@ def test_a_410_on_release_names_what_is_gone(monkeypatch, capsys, code, words):
 
 @pytest.mark.parametrize('code, words', [
     ('collected', r'this submission was already collected'),
-    ('claimed', r'collect ticket is no longer valid'),
+    # The submission is still there, so nothing says it was collected.
+    ('claimed', r'^Error: the server did not accept the collect ticket\.$'),
     ('expired', r'this dropzone has expired'),
     (None, r'this submission was already collected'),
 ])
@@ -447,3 +474,46 @@ def test_notify_help_says_where_the_email_goes(capsys):
     help_text = ' '.join(capsys.readouterr().out.split())
     assert '--email' not in help_text
     assert "Email you, at your account's address, when a submission lands" in help_text
+
+
+# --- `buzz dropzone create --memo` (#571) -----------------------------------
+#
+# The limit counts code points, as the server does: letters of one, two and
+# four bytes, a combining accent, and a line break, which is one character
+# also when it is written as CRLF.
+LONGEST_MEMOS = [
+    *(letter * buzz.MEMO_MAX_LENGTH for letter in ('x', 'ż', '🔑', '\u0301')),
+    'a\r\n' * (buzz.MEMO_MAX_LENGTH // 2 - 1) + 'ab',
+]
+
+
+def test_the_cli_memo_limit_matches_the_server():
+    from app import MEMO_MAX_LENGTH
+
+    assert buzz.MEMO_MAX_LENGTH == MEMO_MAX_LENGTH
+
+
+@pytest.mark.parametrize('memo', LONGEST_MEMOS)
+def test_create_sends_the_longest_memo(monkeypatch, memo):
+    [body] = _bodies_sent_by_create(monkeypatch, '--memo', f' {memo} ')
+    assert body['memo'] == memo.replace('\r\n', '\n')
+
+
+@pytest.mark.parametrize('memo', ['', '   '])
+def test_create_sends_no_blank_memo(monkeypatch, memo):
+    [body] = _bodies_sent_by_create(monkeypatch, '--memo', memo)
+    assert 'memo' not in body
+
+
+@pytest.mark.parametrize('memo', [memo + memo[-1] for memo in LONGEST_MEMOS])
+def test_create_refuses_a_longer_memo_before_it_reads_the_token(monkeypatch, capsys, memo):
+    """Without a token file, reading it logs in to the server."""
+    def fail(*_args, **_kwargs):
+        raise AssertionError('create went on with a memo that is too long')
+
+    monkeypatch.setattr(buzz, 'read_token_file', fail)
+    monkeypatch.setattr(buzz, '_dropzone_request', fail)
+    with pytest.raises(SystemExit) as exit_info:
+        buzz.dropzone_main(['create', '-p', ZONE_PASSWORD, '--memo', memo])
+    assert exit_info.value.code == 1
+    assert f'the memo can be at most {buzz.MEMO_MAX_LENGTH} characters' in capsys.readouterr().err

@@ -103,9 +103,9 @@ export const PASSWORDS = {
 /**
  * How the server meets the next upload, as the protocol fake records app.py
  * answering: busy (rate limit on /upload/begin), failing (a 500 with an HTML
- * body from /upload), too-large (413), rate-limited (429 on /upload),
- * signed-out (the session has expired).
- * @typedef {'ok' | 'busy' | 'failing' | 'too-large' | 'rate-limited' | 'signed-out'} UploadServer
+ * body from /upload), too-large (413), memo-refused (400 `invalid_memo`),
+ * rate-limited (429 on /upload), signed-out (the session has expired).
+ * @typedef {'ok' | 'busy' | 'failing' | 'too-large' | 'memo-refused' | 'rate-limited' | 'signed-out'} UploadServer
  */
 
 /**
@@ -130,6 +130,7 @@ const UPLOAD_SITUATIONS = {
     busy: (server) => server.failNext('/upload/begin', 429),
     failing: (server) => server.failNext('/upload', SERVER_ERROR_PAGE),
     'too-large': (server) => server.failNext('/upload', 413),
+    'memo-refused': (server) => server.failNext('/upload', { status: 400, body: { error: 'Memo too long', code: 'invalid_memo' } }),
     'rate-limited': (server) => server.failNext('/upload', 429),
     'signed-out': signOut,
 };
@@ -455,6 +456,8 @@ export function openUploadPage({
             if (memo !== undefined) await user.type(sendPanel().getByLabelText(/^Memo/), typeable(memo));
             if (notify) await user.click(screen.getByRole('checkbox', { name: /^Notify me when this is opened/ }));
         },
+        /** The most characters the New drop form's memo field says a memo may have. */
+        sendMemoLimit: () => Number(sendPanel().getByLabelText(/^Memo/).dataset.maxCharacters),
         /**
          * Press the send button and wait for the outcome: the page leaves for
          * the success page, or says why not inline (the server refused the
@@ -618,6 +621,9 @@ export function openUploadPage({
             }
             if (notify) await user.click(panel.getByRole('checkbox', { name: 'Email me when a submission lands' }));
         },
+        /** The most characters the New dropzone form's memo field says a memo may have. */
+        dropzoneMemoLimit: () => Number(within(screen.getByRole('tabpanel', { name: words.views.new_dropzone }))
+            .getByLabelText(/^Memo/).dataset.maxCharacters),
         /**
          * Press Create dropzone and wait for the outcome: the request link
          * is shown, or the form says why not.

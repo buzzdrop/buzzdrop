@@ -5,7 +5,7 @@ from flask import url_for, session
 
 import io
 from urllib.parse import urlparse
-from app import DROPZONE_MEMO_MAX_LENGTH, SHARE_PROTOCOL_VERSION
+from app import MEMO_MAX_LENGTH, SHARE_PROTOCOL_VERSION
 from tokens import TOKEN_LABEL_MAX_LENGTH
 from conftest import envelope
 # Fixtures: 'app', 'client', 'db_instance', 'files_store' from conftest.py
@@ -199,18 +199,22 @@ def test_a_collect_link_survives_the_login_hop(client):
     assert _view_panels(html)['new-dropzone'] == {'selected': True, 'hidden': False}
 
 
+# The page script checks these limits: maxlength counts UTF-16 units, so it
+# would stop at half as many emoji as the server takes (#571, #572).
 @pytest.mark.parametrize('path, label, longest', [
-    ('/dropzones/new', 'id="dz-memo"', DROPZONE_MEMO_MAX_LENGTH),
+    ('/drops/new', 'id="shared-private-note"', MEMO_MAX_LENGTH),
+    ('/dropzones/new', 'id="dz-memo"', MEMO_MAX_LENGTH),
     ('/users', 'aria-label="Token label"', TOKEN_LABEL_MAX_LENGTH),
 ])
 def test_a_field_takes_no_more_than_the_server_keeps(client, path, label, longest):
-    """The server's own limits: test_dropzones.py and test_api_token.py."""
+    """The server's own limits: test_files.py, test_dropzones.py and test_api_token.py."""
     login_user(client, 'adminuser', 'adminpass')
     html = client.get(path).get_data(as_text=True)
 
-    fields = [tag for tag in re.findall(r'<input\b[^>]*>', html) if label in tag]
+    fields = [tag for tag in re.findall(r'<(?:input|textarea)\b[^>]*>', html) if label in tag]
     assert fields
-    assert all(f'maxlength="{longest}"' in tag for tag in fields)
+    assert all(f'data-max-characters="{longest}"' in tag for tag in fields)
+    assert not any('maxlength' in tag for tag in fields)
 
 
 def test_login_ignores_a_next_that_leaves_the_site(client):

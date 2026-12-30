@@ -461,7 +461,7 @@ describe('in Polish', () => {
 
     it.each([
         ['forbidden', 'Token dla innego użytkownika może wygenerować tylko administrator.'],
-        ['badLabel', 'Skróć etykietę (limit znaków: 64) i zapisz ją w jednym wierszu.'],
+        ['badLabel', 'Popraw etykietę: limit znaków to 64, w jednym wierszu, bez znaków sterujących i zmieniających kierunek tekstu.'],
         ['unexplained', 'Nie udało się wygenerować tokenu. Spróbuj ponownie.'],
         ['signedOut', 'Sesja wygasła. Zaloguj się ponownie, aby wygenerować token.'],
     ])('says in Polish why a token was refused (%s)', async (server, message) => {

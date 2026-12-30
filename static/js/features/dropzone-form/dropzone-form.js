@@ -3,6 +3,7 @@
 // it shows once. The link carries the dropzone's secret, so the server can't
 // show it again.
 
+import { exceedsMaxCharacters } from '../../lib/count-characters.js';
 import { expiryOf } from '../../lib/format.js';
 import { bytesToHex } from '../../lib/hex.js';
 import { required } from '../../lib/required.js';
@@ -64,9 +65,13 @@ export function initDropzoneForm(root, { strings, passwordGate, create, respondB
             return;
         }
         const { expiry } = chosen;
+        const memo = memoInput.value.trim() || null;
+        if (memo !== null && exceedsMaxCharacters(memoInput, memo)) {
+            errorEl.textContent = refusals.text('invalid_memo');
+            return;
+        }
         createBtn.disabled = true;
         try {
-            const memo = memoInput.value || null;
             const { dropzoneId, s } = await create(password, { expiry, memo, notifyOnSubmission: notifyInput.checked });
             linkInput.value = respondBase + dropzoneId + '#s=' + bytesToHex(s);
             linkStatus.textContent = strings.text('created');

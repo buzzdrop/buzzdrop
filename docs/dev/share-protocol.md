@@ -10,6 +10,8 @@ Files are encrypted in the browser with the Web Crypto API (`static/js/lib/crypt
 
 ### Upload (always two-phase)
 
+Before the two phases, the CLI calls `GET /api/limits` → `{allowed_extensions, max_request_bytes, memo_max_length, token_label_max_length}` (#569); the two lengths count Unicode code points, as the server does. The browser already receives the same limits in its templates. `buzz` uses the extension list to refuse a type before zipping or reading, and the whole-request cap to refuse a too-large drop before encrypting or minting a share (a zip's size is known only after compression); a 404 means an older server, so it keeps the old behaviour and lets `/upload` refuse. The lookup mints no share and is outside the `UPLOAD_RATE_LIMIT` bucket.
+
 1. `POST /upload/begin` → server mints `file_id` and a random share `H`, returns `{file_id, h, protocol}` (H as hex; `protocol` is the share-format version it speaks, `SHARE_PROTOCOL_VERSION` in app.py). A client must declare the version it speaks in a `protocol` form field — the browser and the CLI both send `BKV3`; a missing or mismatched declaration is refused with 400 `protocol_mismatch` before a share mints, so an outdated client fails fast instead of uploading a dead drop (#346). `/upload` runs the same check.
 2. `master = PBKDF2-SHA256(NFC(password), salt, 600k)`; `Kp = HKDF(master, salt, 'enc')`, `V = HKDF(master, salt, 'ver')`
 3. `file_key = HKDF(Kp ‖ H, salt, 'file')`; plaintext is `BKP-FIL2 ‖ receipt(32B random) ‖ name_len(2B BE) ‖ name(utf-8) ‖ data` (the receipt is the decryption proof — the server stores only its SHA-256; the name is the original filename, which reaches the recipient only through the ciphertext, #246), then AES-GCM encrypted
@@ -29,13 +31,15 @@ The server renders the BKV3 envelope salt into the view page config, so nothing 
 
 ## Routes
 
+- `/api/limits` (GET): Returns the client-visible limits above to a Bearer token or session. It creates no share, drop or dropzone, so it has no CSRF gate (as with any Bearer call, token authentication may refresh the token’s `last_used_at`); it is deliberately outside the upload rate limit, since it is only a preflight and mints no key share.
 - `/upload/begin` (POST): Mints `file_id` + server share `H` for the two-phase key-release upload. Shares the `UPLOAD_RATE_LIMIT` bucket with `/upload`. Sends `Cache-Control: no-store`, since the response carries H. With neither a Bearer token nor a session, it and the other `@api_auth_required` routes answer 401 `login_required`. Refuses a request whose `protocol` form field is missing or names a version it doesn't speak (400 `protocol_mismatch`), before the share mints (#346).
 - `/upload` (POST): Completes the key-release upload. Runs the same declaration check, before the share binds.
   - Requires the `file_id`, `key_verifier` and `receipt_hash` form fields.
   - For a file, the multipart `file` part's filename is a neutral `drop.<ext>` (#246): only the extension is read, for the `ALLOWED_EXTENSIONS` check — the real name is inside the ciphertext, and the row stores the label `File`. A client that still sends a real name gets the same treatment: extension checked, name discarded.
   - Refuses to finish another account's share (403).
   - Refuses an `expiry` that isn't an ISO time with a zone, falls outside years 1 to 9999 in UTC, or has already come, now included (400 `invalid_expiry`, `timestamps.parse_upcoming_expiry`, #573): such a drop would be gone before anyone could open it. The check runs before the bind, so the share can retry. The browser sends `Date.toISOString()`.
-  - Refuses, with 400 `invalid_upload` and before the bind (so the share can retry): a note that isn't strict base64 (#549), a file or note that isn't a `BKV3` envelope with its whole salt (#577, no one could open it), and a request with no `file` part or an empty filename.
+  - Refuses a memo (`private_note`) over `MEMO_MAX_LENGTH` code points (400 `invalid_memo`, #571), before the bind, so the share can retry. Spaces around it are dropped and a line break, which a multipart form sends as CRLF, counts as one and is stored as LF (`_normalize_memo`).
+  - Refuses, with 400 `invalid_upload` and before the bind (so the share can retry): a note that isn't strict base64 (#549), a file or note that no one could open, because it isn't a `BKV3` envelope (#577) or is shorter than `MIN_BLOB_LENGTH` (#590; the magic, salt, IV, GCM tag and shortest plaintext, the same floor as `MIN_BLOB_LENGTH` in `lib/crypto.js`), and a request with no `file` part or an empty filename.
   - Binds V to the pending share atomically, stores the encrypted blob and returns the share link. On a storage or DB failure the pending share is burned.
   - Answers JSON to the page's XHR (`X-Requested-With`) and to a Bearer client; only a plain form post gets a flash and a redirect, its text chosen by `code` (`UPLOAD_REFUSAL_FLASHES`).
 - `/view/<file_id>` (GET): Shows the download confirmation page.
@@ -74,7 +78,7 @@ The reversed flow (`docs/adr/0001-dropzone-reverse-flow.md`): a requester create
 
 1. The browser draws a random dropzone secret `s` (32B) and a salt, then the BKV3 ladder from the dropzone password: `master = PBKDF2-SHA256(NFC(password), salt, 600k)`, `Kw = HKDF(master, salt, 'dz-wrap')`, `V = HKDF(master, salt, 'ver')`.
 2. `wS = AES-GCM(Kw, s)`; `SV = HKDF(s, 'submit')` — proof of request-link possession, one-way over a random secret so not offline-crackable like `V`.
-3. `POST /api/dropzones` `{salt, ws, v, sv, expiry, notify_on_submission, notification_email, memo}` → `{dropzone_id}`. The server stores those and never sees `s` or the password. It refuses an `expiry` by the same rule as `/upload` (400 `invalid_expiry`).
+3. `POST /api/dropzones` `{salt, ws, v, sv, expiry, notify_on_submission, notification_email, memo}` → `{dropzone_id}`. The server stores those and never sees `s` or the password. It refuses an `expiry` by the same rule as `/upload` (400 `invalid_expiry`), and likewise a `memo` that is too long (400 `invalid_memo`, #571).
 4. The browser assembles the request link `/dropzone/<id>#s=<hex>`: `s` rides in the fragment and never reaches the server. One zone, one link — a dead link means a new dropzone.
 
 ### Submission (responder)

@@ -26,6 +26,11 @@ msgstr ""
 msgid "Choose a valid expiry time."
 msgstr ""
 
+#: app.py templates/_composer_strings.html templates/_dropzones_strings.html
+#, python-format
+msgid "A memo can be at most %(max)s characters."
+msgstr ""
+
 #: app.py templates/_composer_strings.html templates/_respond_strings.html
 msgid "That file type is not allowed."
 msgstr ""
@@ -831,10 +836,13 @@ msgid ""
 msgstr ""
 
 #. why a new API token was refused; %(max)s is the most characters its label
-#. may have, e.g. "64".
+#. may have, e.g. "64". Text-direction characters are ones no one sees that
+#. force text to run right to left or left to right.
 #: templates/_users_strings.html
 #, python-format
-msgid "Use a label of at most %(max)s characters, on one line."
+msgid ""
+"Use a label of at most %(max)s characters, on one line, with no control "
+"or text-direction characters."
 msgstr ""
 
 #: templates/_users_strings.html

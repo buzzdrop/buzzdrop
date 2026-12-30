@@ -134,17 +134,32 @@ def _read_expiry(raw):
     except ValueError:
         return None, EXPIRY_NOT_A_MOMENT
 
+
+# The longest memo, a drop's (`private_note`) and a dropzone's alike (#571),
+# in Unicode code points. A longer one is refused, not cut.
+MEMO_MAX_LENGTH = 200
+
+
+def _normalize_memo(raw: str) -> str | None:
+    """A memo as it is counted and stored: no spaces around it, and each
+    line break as LF, since a multipart form sends it as CRLF and the page
+    counts it as one character. None when nothing is left."""
+    return raw.replace('\r\n', '\n').strip() or None
+
+
 # What /upload flashes for each refusal `code` when the request isn't the
 # page's XHR (#305). The JSON `error` stays English for API clients, while
 # these follow the glossary (CONTEXT.md) and match the composer's
 # `refusals` in templates/_composer_strings.html. A code missing here
-# falls back to the generic refusal, as the composer's does.
+# falls back to the generic refusal, as the composer's does. `%(max)s` is
+# MEMO_MAX_LENGTH, which `_fail` fills in.
 _DROP_NOT_ACCEPTED = i18n.gettext_noop('The server would not accept the drop. Please try again.')
 UPLOAD_REFUSAL_FLASHES = {
     'invalid_upload': _DROP_NOT_ACCEPTED,
     'share_unavailable': _DROP_NOT_ACCEPTED,
     'share_not_owned': _DROP_NOT_ACCEPTED,
     'invalid_expiry': i18n.gettext_noop('Choose a valid expiry time.'),
+    'invalid_memo': i18n.gettext_noop('A memo can be at most %(max)s characters.'),
     'type_not_allowed': i18n.gettext_noop('That file type is not allowed.'),
     'upload_failed': i18n.gettext_noop('Could not send the drop. Please try again.'),
     'notifications_unconfigured': i18n.gettext_noop('Open notifications are not configured on this server.'),
@@ -980,7 +995,26 @@ def _openable_drop(file_id):
 SHARE_PROTOCOL_VERSION = 'BKV3'
 
 _ENVELOPE_MAGIC = SHARE_PROTOCOL_VERSION.encode()
-_ENVELOPE_PREFIX_LENGTH = 20  # 'BKV3' + salt(16)
+_ENVELOPE_SALT_LENGTH = 16
+# What /view reads off a stored blob: the magic, then the salt.
+_ENVELOPE_PREFIX_LENGTH = len(_ENVELOPE_MAGIC) + _ENVELOPE_SALT_LENGTH
+# H, V, the receipt and the receipt hash are 32 bytes each.
+_KEY_MATERIAL_LENGTH = 32
+# The rest of a BKV3 blob, which the server never reads: AES-GCM's IV, then
+# the ciphertext of the 'BKP-FIL2' plaintext (its header, the receipt, the
+# name's length prefix, the name and the data), then the GCM tag. The sizes
+# are lib/crypto.js's and lib/bkp.js's, and the CLI's.
+_GCM_IV_LENGTH = 12
+_GCM_TAG_LENGTH = 16
+_PAYLOAD_HEADER = b'BKP-FIL2'
+_PAYLOAD_NAME_LENGTH_BYTES = 2
+_MIN_PLAINTEXT_LENGTH = (len(_PAYLOAD_HEADER) + _KEY_MATERIAL_LENGTH
+                         + _PAYLOAD_NAME_LENGTH_BYTES)
+# The shortest blob anyone could open — no name, no data. It is the
+# browser's MIN_BLOB_LENGTH: every client writes at least this much, and
+# /upload refuses anything shorter, which no one could ever open (#590).
+MIN_BLOB_LENGTH = (_ENVELOPE_PREFIX_LENGTH + _GCM_IV_LENGTH + _GCM_TAG_LENGTH
+                   + _MIN_PLAINTEXT_LENGTH)
 _NOT_AN_ENVELOPE = 'Not a BKV3 envelope'
 
 
@@ -997,6 +1031,16 @@ def _envelope_salt(prefix: bytes) -> Optional[str]:
             prefix[:len(_ENVELOPE_MAGIC)] == _ENVELOPE_MAGIC:
         return prefix[len(_ENVELOPE_MAGIC):_ENVELOPE_PREFIX_LENGTH].hex()
     return None
+
+
+def _openable_envelope_salt(head: bytes) -> Optional[str]:
+    """The salt of an uploaded blob's first ``MIN_BLOB_LENGTH`` bytes, or
+    None when the blob isn't a BKV3 envelope anyone could open: no magic,
+    or too short to hold the salt, IV, tag and shortest plaintext (#577,
+    #590)."""
+    if len(head) < MIN_BLOB_LENGTH:
+        return None
+    return _envelope_salt(head)
 
 
 def _drop_gone():
@@ -1124,7 +1168,7 @@ def _signed_in_page(view):
             user_dropzones=user_dropzones,
             allowed_extensions=sorted(current_app.config.get('ALLOWED_EXTENSIONS')),
             max_content_length=current_app.config.get('MAX_CONTENT_LENGTH'),
-            dropzone_memo_max_length=DROPZONE_MEMO_MAX_LENGTH,
+            memo_max_length=MEMO_MAX_LENGTH,
             configured_notification_email=current_user.get('email'),
             status_labels=status_labels(_),
             # Send or Collect (#410), then new or list within it (#491).
@@ -1514,7 +1558,26 @@ def set_security_headers(response):
     return response
 
 
-_KEY_MATERIAL_HEX_LENGTH = 64  # 32 bytes
+@app.route('/api/limits', methods=['GET'])
+@api_auth_required
+def api_limits():
+    """The limits the browser pages render, for CLI and API clients (#569).
+
+    ``max_request_bytes`` caps the whole multipart request, not the file
+    itself. The memo and label lengths describe the server-side fields
+    in Unicode code points; they let clients stop before a create call
+    instead of learning the limit from a refusal.
+    """
+    from tokens import TOKEN_LABEL_MAX_LENGTH
+    return {
+        'allowed_extensions': sorted(current_app.config['ALLOWED_EXTENSIONS']),
+        'max_request_bytes': current_app.config['MAX_CONTENT_LENGTH'],
+        'memo_max_length': MEMO_MAX_LENGTH,
+        'token_label_max_length': TOKEN_LABEL_MAX_LENGTH,
+    }
+
+
+_KEY_MATERIAL_HEX_LENGTH = 2 * _KEY_MATERIAL_LENGTH  # two hex characters to a byte
 
 
 def _is_valid_key_material(value) -> bool:
@@ -1575,7 +1638,7 @@ def upload_file():
     # Check if this is a text note upload
     note_text = request.form.get('note_text')
     upload_type = request.form.get('type', 'file')
-    private_note = (request.form.get('private_note') or '').strip() or None
+    private_note = _normalize_memo(request.form.get('private_note') or '')
     # The page's XHR and an API client both read JSON; only a plain form
     # post gets a flash and a redirect (#577).
     wants_json = (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -1599,7 +1662,7 @@ def upload_file():
     def _fail(error, code, status=400, **fields):
         if wants_json:
             return {'error': error, 'code': code, **fields}, status
-        flash(_(UPLOAD_REFUSAL_FLASHES.get(code, _DROP_NOT_ACCEPTED)))
+        flash(_(UPLOAD_REFUSAL_FLASHES.get(code, _DROP_NOT_ACCEPTED), max=MEMO_MAX_LENGTH))
         return redirect(url_for('index'))
 
     # Same check as /upload/begin (#346): a client whose declared (or
@@ -1607,6 +1670,10 @@ def upload_file():
     if _declared_protocol_mismatch():
         return _fail('Unsupported share protocol version', 'protocol_mismatch',
                      protocol=SHARE_PROTOCOL_VERSION)
+
+    # Before the bind, so the same share can be sent with a shorter one.
+    if private_note and len(private_note) > MEMO_MAX_LENGTH:
+        return _fail('Memo too long', 'invalid_memo')
 
     # The language the drop-opened email is written in (#293): the page's,
     # or the default for a Bearer client, which has no page language.
@@ -1665,8 +1732,9 @@ def upload_file():
 
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
-        # A note that isn't a BKV3 envelope could never be opened (#577).
-        salt_hex = _envelope_salt(text_bytes[:_ENVELOPE_PREFIX_LENGTH])
+        # A note that isn't a BKV3 envelope, or is too short to be a whole
+        # one, could never be opened (#577, #590).
+        salt_hex = _openable_envelope_salt(text_bytes[:MIN_BLOB_LENGTH])
         if salt_hex is None:
             return _fail(_NOT_AN_ENVELOPE, 'invalid_upload')
 
@@ -1726,13 +1794,14 @@ def upload_file():
     if file and allowed_file(file.filename):
         # The envelope salt rides on the share row so /view can hand it to
         # the client before it has proved the password (V needs the salt).
-        # A file that isn't a BKV3 envelope could never be opened (#577).
+        # A file that isn't a BKV3 envelope, or is too short to be a whole
+        # one, could never be opened (#577, #590).
         try:
-            head = file.stream.read(_ENVELOPE_PREFIX_LENGTH)
+            head = file.stream.read(MIN_BLOB_LENGTH)
             file.stream.seek(0)
         except Exception:
             return _fail('Could not read the file', 'invalid_upload')
-        salt_hex = _envelope_salt(head)
+        salt_hex = _openable_envelope_salt(head)
         if salt_hex is None:
             return _fail(_NOT_AN_ENVELOPE, 'invalid_upload')
 
@@ -2110,8 +2179,6 @@ _BKD1_MAGIC = b'BKD1'
 _DROPZONE_SALT_LENGTH = 32  # hex chars — 16 random bytes at zone creation
 # A wrapped key is iv(12) ‖ AES-GCM(32-byte key) = 60 bytes = 120 hex.
 _WRAPPED_KEY_HEX_LENGTH = 120
-# The memo is cut to this; the form's field allows no more.
-DROPZONE_MEMO_MAX_LENGTH = 200
 
 
 def _is_valid_wrapped_key(value) -> bool:
@@ -2361,7 +2428,9 @@ def create_dropzone():
     if memo_raw is not None:
         if _has_lone_surrogate(str(memo_raw)):  # #549
             return {'error': 'Invalid dropzone', 'code': 'invalid_dropzone'}, 400
-        memo = str(memo_raw).strip()[:DROPZONE_MEMO_MAX_LENGTH] or None
+        memo = _normalize_memo(str(memo_raw))
+        if memo and len(memo) > MEMO_MAX_LENGTH:
+            return {'error': 'Memo too long', 'code': 'invalid_memo'}, 400
 
     dropzone_id = file_repo.create_dropzone({
         'salt': salt,

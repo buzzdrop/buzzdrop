@@ -86,17 +86,18 @@ buzz file.pdf --expiry 2030-12-31T23:59+01:00   # expiry needs an explicit zone
 
 The CLI is released with the server, one version for both: use the CLI of the version your server runs, and see [CHANGELOG.md](CHANGELOG.md) for what changed. Each Release also carries `buzz.sha256` and a build-provenance attestation (`gh attestation verify ~/.local/bin/buzz -R buzzdrop/buzzdrop`).
 
-Get an API token with `POST /api/token` (see below) — it's shown once. `buzz` refuses plain `http://` servers outside localhost unless you pass `--insecure`, and it aborts against a server that doesn't answer `/upload/begin`.
+Get an API token with `POST /api/token` (see below) — it's shown once. Before encrypting, `buzz` asks `GET /api/limits` for the server's file-type and whole-request limits and refuses a drop they can't accept; a server too old to answer it is handled as before, with the refusal coming from `/upload`. `buzz` refuses plain `http://` servers outside localhost unless you pass `--insecure`, and it aborts against a server that doesn't answer `/upload/begin`.
 
 ## API tokens
 
 ```bash
+GET  /api/limits                # allowed extensions, request cap, memo and label lengths
 POST /api/token                  # any logged-in user for themselves; admins for anyone
 GET  /api/tokens                 # list your tokens
 POST /api/tokens/<id>/revoke
 ```
 
-Body: `{"username": "name", "expires_in_days": 30, "label": "backup job"}` → `{"token": "<64-hex>"}`, shown once. `expires_in_days` defaults to 30 and can be at most 365. `label` is optional (up to 64 printable characters on one line) and names the token on **Manage Users**; `buzz` asks for one when it sets up its token, offering one with the machine's hostname. The list answers each token with `id`, `username`, `label`, `created_at`, `last_used_at` and `expires_at`. Tokens are stored as PBKDF2-HMAC-SHA256 digests; the raw value is never persisted. In production `TOKEN_HASH_SECRET` is required and must differ from `FLASK_SECRET_KEY`. Admins can review and revoke tokens for any user on the **Manage Users** page.
+Body: `{"username": "name", "expires_in_days": 30, "label": "backup job"}` → `{"token": "<64-hex>"}`, shown once. `expires_in_days` defaults to 30 and can be at most 365. `label` is optional (up to 64 characters on one line, emoji included, with no control or text-direction characters; one made only of invisible characters counts as none) and names the token on **Manage Users**; `buzz` asks for one when it sets up its token, offering one with the machine's hostname. The list answers each token with `id`, `username`, `label`, `created_at`, `last_used_at` and `expires_at`. Tokens are stored as PBKDF2-HMAC-SHA256 digests; the raw value is never persisted. In production `TOKEN_HASH_SECRET` is required and must differ from `FLASK_SECRET_KEY`. Admins can review and revoke tokens for any user on the **Manage Users** page.
 
 ## Storage and database
 

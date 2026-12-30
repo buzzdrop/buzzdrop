@@ -7,6 +7,7 @@
 import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
 import { confirmBeforeSubmit, confirmDialog } from '../../features/confirm-dialog/index.js';
 import { csrfToken } from '../../features/csrf/index.js';
+import { exceedsMaxCharacters } from '../../lib/count-characters.js';
 import { fullTime, parseTimestamp } from '../../lib/format.js';
 import { required, requiredClosest, requiredData } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
@@ -82,6 +83,19 @@ export function initUsers(root, deps) {
         const expires = required(card, '.token-expires', 'p');
         const error = required(card, '.token-error', 'p');
 
+        /** @param {string | undefined} code - why there is no token, as for refusal() */
+        const showRefusal = (code) => {
+            result.hidden = false;
+            error.hidden = false;
+            error.textContent = refusal(code);
+        };
+
+        const label = labelInput.value.trim();
+        if (exceedsMaxCharacters(labelInput, label)) {
+            showRefusal('invalid_label');
+            return;
+        }
+
         button.disabled = true;
         error.hidden = true;
         /** @type {Response | null} */
@@ -93,8 +107,8 @@ export function initUsers(root, deps) {
                     'Content-Type': 'application/json',
                     'X-CSRF-Token': csrf,
                 },
-                // A blank label is no label; the server trims it the same way.
-                body: JSON.stringify({ username: button.dataset.username, ...(labelInput.value.trim() && { label: labelInput.value }) }),
+                // A blank label is no label.
+                body: JSON.stringify({ username: button.dataset.username, ...(label && { label }) }),
             });
         } catch {
             // No answer at all (offline, server down). The browser's own
@@ -103,16 +117,15 @@ export function initUsers(root, deps) {
         }
         /** @type {TokenResponse} */
         const body = resp ? await resp.json().catch(() => ({})) : {};
-        result.hidden = false;
         button.disabled = false;
         // A proxy in front of the app can answer 2xx with its own page.
         if (resp?.ok && body.token && body.expires_at) {
+            result.hidden = false;
             tokenInput.value = body.token;
             labelInput.value = '';
             expires.textContent = strings.text('expires', { time: inViewerZone(body.expires_at, body.expires_at) });
         } else {
-            error.hidden = false;
-            error.textContent = refusal(body.code);
+            showRefusal(body.code);
         }
     }
 

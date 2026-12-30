@@ -68,7 +68,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -137,7 +137,7 @@
             "headers": {
               "Content-Type": "application/octet-stream"
             },
-            "bodyBase64": "QktWMyBkdW1teSBjaXBoZXJ0ZXh0"
+            "bodyBase64": "QktWMyBkdW1teSBjaXBoZXJ0ZXh0Li4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u"
           }
         },
         {
@@ -284,7 +284,7 @@
               "X-CSRF-Token": "fixture-csrf-token"
             },
             "form": {
-              "note_text": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQ=",
+              "note_text": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQuLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u",
               "type": "text",
               "file_id": {
                 "$ref": "begin.file_id"
@@ -359,7 +359,7 @@
             "headers": {
               "Content-Type": "application/octet-stream"
             },
-            "bodyBase64": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQ="
+            "bodyBase64": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQuLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u"
           }
         },
         {
@@ -456,7 +456,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -625,7 +625,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -800,7 +800,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -975,7 +975,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -1120,7 +1120,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -1420,7 +1420,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -1585,7 +1585,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -1665,7 +1665,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2011,7 +2011,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2049,7 +2049,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2184,6 +2184,82 @@
           }
         },
         {
+          "name": "just-the-salt",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertex"
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Not a BKV3 envelope"
+            }
+          }
+        },
+        {
+          "name": "file-short-by-a-byte",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext...................................................................."
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Not a BKV3 envelope"
+            }
+          }
+        },
+        {
           "name": "plain-note",
           "as": "testuser",
           "request": {
@@ -2218,7 +2294,41 @@
           }
         },
         {
-          "name": "just-the-salt",
+          "name": "note-short-by-a-byte",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "note_text": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQuLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4=",
+              "type": "text",
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_upload",
+              "error": "Not a BKV3 envelope"
+            }
+          }
+        },
+        {
+          "name": "shortest-file",
           "as": "testuser",
           "request": {
             "method": "POST",
@@ -2240,7 +2350,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertex"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2253,6 +2363,83 @@
               "file_id": "<uuid>",
               "share_link": "http://localhost/view/<uuid>",
               "type": "file"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "upload-shortest-note",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "begin",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "h": "<hex64>",
+              "protocol": "BKV3"
+            }
+          }
+        },
+        {
+          "name": "shortest-note",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "note_text": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQuLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u",
+              "type": "text",
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "share_link": "http://localhost/view/<uuid>",
+              "type": "text"
             }
           }
         }
@@ -2354,7 +2541,7 @@
             "files": {
               "file": {
                 "filename": "",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2392,7 +2579,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2474,7 +2661,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2513,7 +2700,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2552,7 +2739,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2591,7 +2778,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2630,7 +2817,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2713,7 +2900,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2753,7 +2940,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2766,6 +2953,235 @@
               "file_id": "<uuid>",
               "share_link": "http://localhost/view/<uuid>",
               "type": "file"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "upload-memo-length",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "begin",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "h": "<hex64>",
+              "protocol": "BKV3"
+            }
+          }
+        },
+        {
+          "name": "too-long",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
+              "private_note": "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\r\n\ud83d\udd11x"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext....................................................................."
+              }
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_memo",
+              "error": "Memo too long"
+            }
+          }
+        },
+        {
+          "name": "upload",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3",
+              "private_note": " \ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\r\n\ud83d\udd11 "
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext....................................................................."
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "share_link": "http://localhost/view/<uuid>",
+              "type": "file"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "dropzone-memo-length",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "too-long",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "memo": "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\r\n\ud83d\udd11x"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_memo",
+              "error": "Memo too long"
+            }
+          }
+        },
+        {
+          "name": "create",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/api/dropzones"
+            ],
+            "headers": {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "json": {
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "ws": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "v": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "sv": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "memo": " \ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\r\n\ud83d\udd11 "
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "dropzone_id": "<uuid>"
+            }
+          }
+        },
+        {
+          "name": "get",
+          "as": "testuser",
+          "request": {
+            "method": "GET",
+            "path": [
+              "/api/dropzones/",
+              {
+                "$ref": "create.dropzone_id"
+              }
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "attempts_remaining": 3,
+              "collected_at": null,
+              "id": "<uuid>",
+              "link_consumed_at": null,
+              "memo": "\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\ud83d\udd11\n\ud83d\udd11",
+              "released_at": null,
+              "salt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "status": "active",
+              "submission": null
             }
           }
         }
@@ -2912,7 +3328,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -2993,7 +3409,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3074,7 +3490,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3103,7 +3519,7 @@
               "X-CSRF-Token": "fixture-csrf-token"
             },
             "form": {
-              "note_text": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQ=",
+              "note_text": "QktWMyBkdW1teSBub3RlIGNpcGhlcnRleHQuLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u",
               "type": "text",
               "file_id": {
                 "$ref": "begin.file_id"
@@ -3159,7 +3575,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3240,7 +3656,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3308,7 +3724,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3348,7 +3764,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3431,7 +3847,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3511,7 +3927,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3708,7 +4124,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -3830,7 +4246,7 @@
             "headers": {
               "Content-Type": "application/octet-stream"
             },
-            "bodyBase64": "QktWMyBkdW1teSBjaXBoZXJ0ZXh0"
+            "bodyBase64": "QktWMyBkdW1teSBjaXBoZXJ0ZXh0Li4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u"
           }
         },
         {
@@ -3927,7 +4343,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -4183,7 +4599,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -4326,7 +4742,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -4407,7 +4823,7 @@
             "files": {
               "file": {
                 "filename": "drop.exe",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -4559,7 +4975,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -4599,7 +5015,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -4680,7 +5096,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -4815,7 +5231,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -4961,7 +5377,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },
@@ -9329,7 +9745,7 @@
             "files": {
               "file": {
                 "filename": "drop.pdf",
-                "content": "BKV3 dummy ciphertext"
+                "content": "BKV3 dummy ciphertext....................................................................."
               }
             }
           },

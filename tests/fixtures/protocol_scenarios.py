@@ -37,7 +37,7 @@ The server never checks crypto, so verifiers and receipt hashes are fixed
 import base64
 import hashlib
 
-from app import SHARE_PROTOCOL_VERSION, _ENVELOPE_PREFIX_LENGTH
+from app import MEMO_MAX_LENGTH, MIN_BLOB_LENGTH, SHARE_PROTOCOL_VERSION, _ENVELOPE_PREFIX_LENGTH
 from fixture_env import CSRF_TOKEN
 
 V = '11' * 32
@@ -45,8 +45,10 @@ WRONG_V = '22' * 32
 RECEIPT = '33' * 32
 RECEIPT_HASH = hashlib.sha256(bytes.fromhex(RECEIPT)).hexdigest()
 WRONG_RECEIPT = '44' * 32
-FILE_CONTENT = 'BKV3 dummy ciphertext'
-NOTE_BYTES = b'BKV3 dummy note ciphertext'
+# The shortest blobs /upload stores (#590): the BKV3 magic, then dummy
+# bytes where the salt, the IV, the ciphertext and the GCM tag go.
+FILE_CONTENT = 'BKV3 dummy ciphertext'.ljust(MIN_BLOB_LENGTH, '.')
+NOTE_BYTES = b'BKV3 dummy note ciphertext'.ljust(MIN_BLOB_LENGTH, b'.')
 # An expiry is an exact moment: the page sends Date.toISOString() (#250).
 PAST_EXPIRY = '2000-01-01T00:00:00.000Z'
 # The server refuses an expiry that has come (#573), so a drop or dropzone
@@ -59,6 +61,9 @@ BEFORE_YEAR_1 = '0001-01-01T00:59:59.999+01:00'
 FIRST_EXPIRY = '0001-01-01T01:00:00.000+01:00'
 LAST_EXPIRY = '9999-12-31T22:59:59.999-01:00'
 AFTER_YEAR_9999 = '9999-12-31T23:00:00.000-01:00'
+# The longest memo (#571): emoji, two UTF-16 units each, and a line break as
+# a multipart form sends it, which counts as one character.
+LONGEST_MEMO = '🔑' * (MEMO_MAX_LENGTH - 2) + '\r\n🔑'
 MISSING_ID = '00000000-0000-4000-8000-00000000dead'
 
 # What the browser sends: features/share-protocol sets both on begin and on the
@@ -324,8 +329,11 @@ SCENARIOS = [
                       'receipt_hash': RECEIPT_HASH}}],
     },
     {
-        # A blob that isn't a BKV3 envelope with its whole salt could never
-        # be opened, so it is refused before the bind (#577).
+        # A blob that isn't a BKV3 envelope, or is shorter than the shortest
+        # one (MIN_BLOB_LENGTH: magic, salt, IV, GCM tag and the shortest
+        # plaintext), could never be opened, so it is refused before the
+        # bind (#577, #590). The browser's floor is the same number, so the
+        # fake refuses and stores exactly what the server does.
         'name': 'upload-not-an-envelope',
         'steps': [begin(),
                   {**upload_file('plain-file'),
@@ -333,10 +341,20 @@ SCENARIOS = [
                   {**upload_file('salt-short-by-a-byte'), 'files': {'file': {
                       'filename': 'drop.pdf',
                       'content': FILE_CONTENT[:_ENVELOPE_PREFIX_LENGTH - 1]}}},
-                  upload_note('plain-note', note_text=base64.b64encode(b'plain text').decode()),
                   {**upload_file('just-the-salt'), 'files': {'file': {
                       'filename': 'drop.pdf',
-                      'content': FILE_CONTENT[:_ENVELOPE_PREFIX_LENGTH]}}}],
+                      'content': FILE_CONTENT[:_ENVELOPE_PREFIX_LENGTH]}}},
+                  {**upload_file('file-short-by-a-byte'), 'files': {'file': {
+                      'filename': 'drop.pdf', 'content': FILE_CONTENT[:-1]}}},
+                  upload_note('plain-note', note_text=base64.b64encode(b'plain text').decode()),
+                  upload_note('note-short-by-a-byte',
+                              note_text=base64.b64encode(NOTE_BYTES[:-1]).decode()),
+                  upload_file('shortest-file')],
+    },
+    {
+        # The shortest note is stored too (#590).
+        'name': 'upload-shortest-note',
+        'steps': [begin(), upload_note('shortest-note')],
     },
     {
         # The page's XHR is answered JSON even with no file (#577).
@@ -364,6 +382,18 @@ SCENARIOS = [
         'name': 'upload-expiry-passed',
         'steps': [begin(), {**upload_file('at-expiry', expiry=PAST_EXPIRY), 'sent_at': PAST_EXPIRY},
                   {**upload_file(expiry=PAST_EXPIRY), 'sent_at': BEFORE_PAST_EXPIRY}],
+    },
+    {
+        # A memo over the limit is refused, not cut, before the share is
+        # bound, so the same share finishes with a shorter one (#571).
+        'name': 'upload-memo-length',
+        'steps': [begin(), upload_file('too-long', private_note=LONGEST_MEMO + 'x'),
+                  upload_file(private_note=f' {LONGEST_MEMO} ')],
+    },
+    {
+        'name': 'dropzone-memo-length',
+        'steps': [dz_create('too-long', memo=LONGEST_MEMO + 'x'),
+                  dz_create(memo=f' {LONGEST_MEMO} '), dz_get()],
     },
     {
         'name': 'dropzone-expiry-passed',

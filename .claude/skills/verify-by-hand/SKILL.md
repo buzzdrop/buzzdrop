@@ -1,6 +1,7 @@
 ---
 name: verify-by-hand
-description: Walk a PR's "How to verify" steps the way a reviewer would, on the real thing built from the code: start the App from the working tree (or a PR's branch), click through it in the browser, type the `buzz` CLI in a terminal, send the API calls, and report each step as passed or failed, with what the behaviour was before. Not E2E tests. Use when the user asks to verify, check by hand, walk through or try out a change or a PR, and before opening a PR whose description has a How to verify section.
+description: >-
+  Walk a PR's "How to verify" steps the way a reviewer would, on the real thing built from the code: start the App from the working tree (or a PR's branch), click through it in the browser, type the `buzz` CLI in a terminal, send the API calls, and report each step as passed or failed, with what the behaviour was before. Not E2E tests. Use when the user asks to verify, check by hand, walk through or try out a change or a PR, and before opening a PR whose description has a How to verify section.
 argument-hint: "[PR number | branch | worktree path]  (default: the change in the current checkout)"
 ---
 

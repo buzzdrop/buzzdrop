@@ -1,13 +1,16 @@
 // The send settings under the composer: expiry, memo and open notifications.
 
+import { exceedsMaxCharacters } from '../../lib/count-characters.js';
 import { expiryOf, timeZoneName } from '../../lib/format.js';
 import { required } from '../../lib/required.js';
 
 /**
- * The settings as they stand. `ok` is false when the expiry can't go out
- * (`lib/format.js` expiryOf, #573); `options` then still carries the memo
- * and the email, with no expiry, so the drop's room can be worked out.
- * @typedef {{ ok: boolean, options: import('../../features/share-protocol/index.js').ShareOptions }} SettingsRead
+ * The settings as they stand. `refusal` says why they can't go out, null when
+ * they can: an expiry that names no moment to come (`lib/format.js` expiryOf,
+ * #573), or a memo over the server's limit (#571). `options` still carries the
+ * memo and the email then, with no expiry when that is what was refused, so
+ * the drop's room can be worked out.
+ * @typedef {{ refusal: 'invalid_expiry' | 'invalid_memo' | null, options: import('../../features/share-protocol/index.js').ShareOptions }} SettingsRead
  */
 
 /**
@@ -37,11 +40,16 @@ export function initSendSettings(root, strings) {
     return {
         read: (now) => {
             const chosen = expiryOf(expiry, now);
+            const privateNote = memo.value.trim();
+            /** @type {SettingsRead['refusal']} */
+            let refusal = null;
+            if (!chosen.ok) refusal = 'invalid_expiry';
+            else if (exceedsMaxCharacters(memo, privateNote)) refusal = 'invalid_memo';
             return {
-                ok: chosen.ok,
+                refusal,
                 options: {
                     expiry: (chosen.ok && chosen.expiry) || '',
-                    privateNote: memo.value.trim(),
+                    privateNote,
                     notifyOnOpen: notify.checked,
                     notificationEmail: /** @type {HTMLInputElement | null} */ (
                         root.getElementById('notification-email'))?.value.trim() ?? '',
