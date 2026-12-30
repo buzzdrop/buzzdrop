@@ -221,6 +221,15 @@ def test_users_page_shows_a_dash_for_an_invisible_label_stored_before(app, admin
     assert 'data-token-label=""' in page
 
 
+def test_token_list_answers_null_for_an_invisible_label_stored_before(user_client, db_instance):
+    resp = user_client.post('/api/token', headers=_csrf_headers(user_client), json={'label': 'backup job'})
+    assert resp.status_code == 201
+    token_id = db_instance.tokens.all()[0]['doc_id']
+    db_instance.tokens.update_fields(token_id, {'label': '\u3164'})
+
+    assert _created_token_labels(user_client) == [None]
+
+
 # The limit counts characters, not bytes, so each of these has the most: in
 # one byte each, two, four, and as letters with a combining accent of their own.
 LONGEST_LABELS = [

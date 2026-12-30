@@ -1607,7 +1607,8 @@ def setup_token(server_override: str = None,
     # The label names the token on the users page, so its owner can tell
     # which one to revoke (#368). Enter, or a label no one could see, keeps one
     # naming this machine. It is checked here, so a refused one stops setup
-    # before it logs in.
+    # before it logs in; that includes an invisible one over the length limit,
+    # which the server refuses too, so the default doesn't replace it.
     default_label = f"buzz CLI on {socket.gethostname()}"[:TOKEN_LABEL_MAX_LENGTH]
     label = input(f"Token label [{default_label}]: ").strip()
     if TOKEN_LABEL_INVISIBLE.fullmatch(label) and not label_refusal(label):
