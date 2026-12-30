@@ -95,7 +95,13 @@ jobs:
           # The password estimate runs on the bundled regex package (#546):
           # a weak -p is refused, before the token is read. The weakest it
           # must refuse is the strongest weak one in the shared list.
-          WEAK=$(jq -r '[.passwords[] | select(.strength == "weak")] | max_by(.bits) | .password' tests/parity/cases.json)
+          # Read by Python, since jq refuses the whole file for the half an
+          # emoji (a lone surrogate) that one of its labels holds (#579).
+          WEAK=$(python -c '
+          import json
+          weak = [case for case in json.load(open("tests/parity/cases.json", encoding="utf-8"))["passwords"]
+                  if case["strength"] == "weak"]
+          print(max(weak, key=lambda case: case["bits"])["password"])')
           if ./dist/buzz README.md -p "$WEAK" 2> "$RUNNER_TEMP/weak.txt"; then exit 1; fi
           grep -q 'too weak' "$RUNNER_TEMP/weak.txt"
 

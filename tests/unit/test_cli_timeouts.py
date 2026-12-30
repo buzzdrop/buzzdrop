@@ -10,6 +10,7 @@ import pytest
 from conftest import import_buzz
 
 requests = pytest.importorskip('requests')
+urllib3 = pytest.importorskip('urllib3')
 
 buzz = import_buzz()
 
@@ -58,6 +59,8 @@ def send(monkeypatch):
         def fake(_session, prepared, **kwargs):
             timeouts.append(kwargs['timeout'])
             outcome = outcomes[min(len(timeouts), len(outcomes)) - 1]
+            if isinstance(outcome, Exception):
+                raise outcome
             if isinstance(outcome, type) and issubclass(outcome, Exception):
                 raise outcome('too slow')
             return outcome
@@ -113,9 +116,7 @@ def test_setup_that_times_out_halfway_saves_no_token(send, capsys, answers, mess
     assert not buzz.os.path.exists(buzz.TOKEN_FILE)
 
 
-# _begin names no server yet: it says "upload begin failed" with requests'
-# own text (#559).
-@pytest.mark.parametrize('call', [_limits, _upload, _dropzone_call, _setup])
+@pytest.mark.parametrize('call', [_limits, _begin, _upload, _dropzone_call, _setup])
 def test_a_server_that_cannot_be_reached_in_time_is_named(send, capsys, call):
     send(requests.ConnectTimeout)
 
@@ -123,6 +124,33 @@ def test_a_server_that_cannot_be_reached_in_time_is_named(send, capsys, call):
         call()
 
     assert f'could not connect to {SERVER}' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('call', [_limits, _begin, _upload, _dropzone_call, _setup])
+@pytest.mark.parametrize('failure, cause', [
+    (requests.exceptions.SSLError, 'TLS failed: too slow'),
+    (requests.exceptions.ProxyError, 'the proxy failed'),
+])
+def test_a_connection_that_fails_on_tls_or_a_proxy_says_so(send, capsys, call, failure, cause):
+    """requests raises both as a ConnectionError, and neither is a wrong address."""
+    send(failure)
+
+    with pytest.raises(SystemExit):
+        call()
+
+    assert f'could not connect to {SERVER}: {cause}' in capsys.readouterr().err
+
+
+def test_a_tls_failure_gives_the_reason_without_the_connection_pool(send, capsys):
+    pool_error = urllib3.exceptions.MaxRetryError(
+        None, '/upload/begin', reason='certificate has expired')
+    send(requests.exceptions.SSLError(pool_error))
+
+    with pytest.raises(SystemExit):
+        _begin()
+
+    assert capsys.readouterr().err == (
+        f'Error: could not connect to {SERVER}: TLS failed: certificate has expired\n')
 
 
 def test_a_report_that_times_out_is_dropped(send, capsys):
