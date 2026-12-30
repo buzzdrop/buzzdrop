@@ -69,6 +69,7 @@ Status labels agree with *przesyłka*, so they are feminine.
 | Active | **Aktywna** | |
 | Opened | **Otwarta** | |
 | Decrypted | **Odszyfrowana** | |
+| Reported as failed | **Zgłoszona jako nieudana** | Downloaded but not decrypted: „przesyłkę otwarto, ale nie udało się jej odszyfrować". |
 | Locked | **Zablokowana** | In everyday Polish a block can be lifted; this one can't. Wherever the copy explains a lock, say so: „Przesyłka zablokowana na stałe". |
 | Expired | **Wygasła** | |
 | Deleted | **Usunięta** | |

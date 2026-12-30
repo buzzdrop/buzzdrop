@@ -160,9 +160,9 @@ def test_status_display_lockout_with_or_without_download():
 
 
 def test_status_display_reported_failed():
-    """A receipt-backed success=false report is a lying recipient — the
-    receipt only exists in the plaintext. Flagged decryption_reported by
-    record_decryption_result, it shows 'Reported as failed' (#465)."""
+    """A failure the recipient's browser reported (#578), not a lockout.
+    Flagged decryption_reported by record_decryption_result, it shows
+    'Reported as failed' (#465)."""
     f = {'status': 'active',
          'downloaded_at': '2026-10-04T21:21:08',
          'decryption_success': False,

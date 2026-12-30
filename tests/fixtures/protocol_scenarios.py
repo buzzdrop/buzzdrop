@@ -156,6 +156,13 @@ def report(name='report', share='begin', **body):
             'json': {'success': True, 'receipt': RECEIPT, **body}}
 
 
+def report_failure(name='report-failure', share='begin', **body):
+    """A failed decryption, proven by the download ticket (#578)."""
+    return {'name': name, 'method': 'POST', 'as': None, 'headers': JSON,
+            'path': ['/report_decryption/', file_id(share)],
+            'json': {'success': False, **body}}
+
+
 def collect_ticket_of(release_step):
     """The X-Collect-Ticket a dropzone release mints — HKDF of the
     released wS, derived by the recorder exactly as the client derives
@@ -253,8 +260,21 @@ SCENARIOS = [
     },
     {
         'name': 'report-first-valid-wins',
-        'steps': [begin(), upload_file(), release(), report(),
-                  report('report-again', success=False)],
+        'steps': [begin(), upload_file(), release(),
+                  download(ticket=ticket_of('release')), report(),
+                  report_failure('report-again', ticket=ticket_of('release'))],
+    },
+    {
+        # The ticket proves a failure once it has downloaded, not before.
+        'name': 'report-failure',
+        'steps': [begin(), upload_file(), release(),
+                  report_failure('not-downloaded', ticket=ticket_of('release')),
+                  download(ticket=ticket_of('release')),
+                  report_failure('no-ticket'),
+                  report_failure('receipt-is-no-ticket', receipt=RECEIPT),
+                  report_failure('wrong-ticket', ticket=WRONG_RECEIPT),
+                  report_failure(ticket=ticket_of('release')),
+                  report('success-after')],
     },
 
     # --- Release: wrong password, lockout, expiry, missing -----------------

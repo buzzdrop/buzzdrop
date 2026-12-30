@@ -223,7 +223,7 @@ def test_report_decryption_rate_limit_is_per_file_id(client, app, restore_rate_l
     so it gets the same per-file_id rate limiting as /release."""
     app.config['REPORT_DECRYPTION_RATE_LIMIT'] = '1 per minute'
 
-    report = {'success': False, 'receipt': 'ab' * 32}
+    report = {'success': True, 'receipt': 'ab' * 32}
     url = url_for('report_decryption', file_id='missing-id')
     first = client.post(url, json=report)
     assert first.status_code == 404

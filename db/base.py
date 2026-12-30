@@ -120,7 +120,7 @@ class FileStore(ABC):
         Dict shape: ``{file_id, h, v, salt, ticket_hash, attempts,
         released_at, created_at, created_by}``. ``v is None`` marks a
         pending (unfinished) share. ``ticket_hash`` is the SHA-256 of the
-        download ticket minted at release; it is consumed by the claim.
+        download ticket minted at release; the claim moves it to the files row.
         """
 
     @abstractmethod
@@ -180,7 +180,9 @@ class FileStore(ABC):
         digest — never the raw ticket. A successful claim stamps
         ``downloaded_at``/``downloaded_by_ip`` with the
         ``downloaded_at IS NULL`` guard AND consumes the stored ticket
-        digest in the same transaction.
+        digest in the same transaction: the digest moves from the share
+        row to the files row's ``spent_ticket_hash``, which a failure
+        report must match and which outlives the share row (#578).
 
         The ticket check MUST run before any state is told apart: a
         missing drop, an unreleased share and a wrong or spent ticket all

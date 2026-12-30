@@ -67,7 +67,8 @@ import { hkdf, pbkdf2Master } from './kdf.js';
  * spending another release.
  * @typedef {object} SealedShare
  * @property {(password: string) => Promise<Attempt>} unlock
- * @property {{ h: Bytes, finish: Attempt['finish'] }} [claim]
+ * @property {{ h: Bytes, finish: Attempt['finish'], downloadLost: boolean }} [claim] -
+ *   downloadLost: a download got no answer, so it may have spent the ticket
  */
 
 /**

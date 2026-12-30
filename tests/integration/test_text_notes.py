@@ -329,22 +329,26 @@ def test_report_decryption_for_text_note_sends_failed_notification(client, app, 
 
     response = upload_note(client, files_store, data={'notify_on_open': 'true'})
     note_id = response.get_json()['file_id']
-    receipt = response.receipt
 
     from conftest import ticket_headers
+    ticket = claim_ticket(note_id)
     client.get(url_for('download_file', file_id=note_id),
-               headers=ticket_headers(claim_ticket(note_id)))
+               headers=ticket_headers(ticket))
 
-    response = client.post(
-        url_for('report_decryption', file_id=note_id),
-        json={'success': False, 'receipt': receipt}
-    )
-    assert response.status_code == 200
+    for _ in range(2):
+        response = client.post(
+            url_for('report_decryption', file_id=note_id),
+            json={'success': False, 'ticket': ticket}
+        )
+        assert response.status_code == 200
 
     assert len(sent_messages) == 1
     assert sent_messages[0][0] == 'testuser@example.com'
     assert sent_messages[0][1] == 'Buzzdrop note opened'
-    assert 'Decryption status: failed' in sent_messages[0][2]
+    body = sent_messages[0][2]
+    assert 'Your drop was opened, but it could not be decrypted.' in body
+    assert 'send the drop again' in body
+    assert 'Decryption status: failed' in body
 
 
 def test_text_note_notifications_can_use_verified_account_email(client, app, files_store, monkeypatch, claim_ticket):

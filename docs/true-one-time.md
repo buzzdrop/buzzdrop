@@ -474,11 +474,13 @@ runtime toggle.
   a wrong verifier 403; lockout 429; missing, pending or burned shares
   all answer a uniform 404.
 - Decryption proof: the receipt is only reachable inside the
-  ciphertext, so `POST /report_decryption {success, receipt}` cannot be
+  ciphertext, so `POST /report_decryption {success: true, receipt}` cannot be
   forged with the file_id alone — the server compares
   `SHA-256(receipt)` against the stored hash (constant-time) and the
   `decryption_success` write is NULL-guarded: first valid report wins,
-  later reports return 200 but change nothing.
+  later reports return 200 but change nothing. A failure has no receipt,
+  so `{success: false, ticket}` is proven by the spent download ticket
+  instead (#578).
 - Key material lives in a `file_keys` table (H, V, attempts,
   released_at, created_by), not on `files`: the share must exist before
   the file record (two-phase upload), and burning the share is a row

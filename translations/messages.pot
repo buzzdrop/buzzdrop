@@ -83,6 +83,17 @@ msgid "Buzzdrop file opened"
 msgstr ""
 
 #: app.py
+msgid "Your drop was opened, but it could not be decrypted."
+msgstr ""
+
+#. Translators: in the drop-opened email, after a decryption that failed.
+#: app.py
+msgid ""
+"It arrived damaged or incomplete, and its link no longer works. If the "
+"recipient still needs it, send the drop again."
+msgstr ""
+
+#: app.py
 msgid "Your drop was opened."
 msgstr ""
 
@@ -884,6 +895,12 @@ msgstr ""
 
 #: templates/_view_strings.html
 msgid "Incorrect password or corrupted drop. Ask the sender to send it again."
+msgstr ""
+
+#: templates/_view_strings.html
+msgid ""
+"The download broke off, so this drop can no longer be opened. Ask the "
+"sender to send it again."
 msgstr ""
 
 #: templates/_website_links.html

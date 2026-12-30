@@ -110,7 +110,7 @@ From [What does the JS-integration layer's protocol fake look like?](https://git
   - the format of `file_id`, `key_verifier` and `receipt_hash`
   - the V match on release
   - one-time release, then a one-time download that needs the ticket derived from the released H (`X-Download-Ticket`)
-  - the receipt on `/report_decryption`
+  - the receipt of a success and the spent ticket of a failure on `/report_decryption`
 
   A failed check returns **the server's own status and body**. It never throws.
 

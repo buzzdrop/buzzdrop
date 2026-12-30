@@ -70,7 +70,7 @@ FILE_TEXT_COLUMNS = frozenset({
     'id', 'original_name', 'path', 'created_at', 'downloaded_at',
     'downloaded_by_ip', 'expiry_at', 'uploaded_by', 'status', 'type',
     'private_note', 'notification_email', 'notification_sent_at',
-    'notification_claimed_at', 'receipt_hash',
+    'notification_claimed_at', 'receipt_hash', 'spent_ticket_hash',
 })
 FILE_COLUMNS = FILE_BOOL_COLUMNS | FILE_JSON_COLUMNS | FILE_TEXT_COLUMNS
 
@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS files (
     notification_sent_at TEXT,
     notification_claimed_at TEXT,
     receipt_hash TEXT,
+    spent_ticket_hash TEXT,
     extra TEXT
 )
 """
@@ -804,7 +805,9 @@ class SQLiteFileStore(_SQLiteStoreBase, FileStore):
                                  download_ttl_seconds old (share row
                                  destroyed; ``path`` for blob cleanup)
           'ok'                 — ticket matched; downloaded_at stamped and
-                                 ticket_hash consumed
+                                 ticket_hash consumed: it moves to the
+                                 files row as spent_ticket_hash, which a
+                                 failure report must match (#578)
         """
         conn = self._conn()
         destroyed = False
@@ -849,9 +852,9 @@ class SQLiteFileStore(_SQLiteStoreBase, FileStore):
                 now = now_iso()
                 cursor = conn.execute(
                     'UPDATE files SET downloaded_at = ?, '
-                    'downloaded_by_ip = ? '
+                    'downloaded_by_ip = ?, spent_ticket_hash = ? '
                     'WHERE id = ? AND downloaded_at IS NULL',
-                    (now, ip_address, file_id),
+                    (now, ip_address, row['ticket_hash'], file_id),
                 )
                 if cursor.rowcount:
                     conn.execute(

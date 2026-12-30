@@ -152,6 +152,8 @@ describe('view page', () => {
             'Could not reach the server — check the connection and try again.'],
         ['a decryption failure without a message', { share: /** @type {const} */ ('corrupted') }, DEFAULT_PASSWORD,
             'Incorrect password or corrupted drop. Ask the sender to send it again.'],
+        ['a download that broke off', { download: /** @type {const} */ ('breaks-off') }, DEFAULT_PASSWORD,
+            'The download broke off, so this drop can no longer be opened. Ask the sender to send it again.'],
     ])('%s shows its message', async (_, options, password, message) => {
         const share = await openShare(options);
 
@@ -209,14 +211,23 @@ describe('view page', () => {
         expect(passwordField()).not.toHaveAccessibleDescription();
     });
 
-    it('a failed decryption is reported to the server', async () => {
+    it('a drop someone else opened is not reported as failed', async () => {
         const share = await openShare({ server: 'claimed' });
+
+        await share.decryptWithPassword(DEFAULT_PASSWORD);
+
+        expect(share.reportsSent()).toEqual([]);
+    });
+
+    it('a failed decryption is reported to the server', async () => {
+        const share = await openShare({ share: 'corrupted' });
 
         await share.decryptWithPassword(DEFAULT_PASSWORD);
 
         expect(passwordField()).toBeDisabled();
         expect(decryptButton()).toBeDisabled();
-        expect(share.reportsSent()).toEqual([{ success: false, receipt: null }]);
+        expect(share.reportsSent()).toEqual([{ success: false, ticket: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
+        expect(await share.decryptionRecorded()).toBe(false);
     });
 
     it('an unsupported share format disables the form', async () => {

@@ -633,10 +633,112 @@ def test_report_decryption_requires_json_body(client, app, files_store, request_
     assert res.status_code == 400
 
 
-def test_report_decryption_file_not_found(client):
-    res = client.post(url_for('report_decryption', file_id='missing'),
-                      json={'success': False, 'receipt': 'ab' * 32})
+@pytest.mark.parametrize('body', [
+    {'success': True, 'receipt': 'ab' * 32},
+    {'success': False, 'ticket': 'ab' * 32},
+])
+def test_report_decryption_file_not_found(client, body):
+    res = client.post(url_for('report_decryption', file_id='missing'), json=body)
     assert res.status_code == 404
+
+
+# --- A failure, proven by the download ticket (#578) ---
+
+@pytest.fixture
+def released_drop(client, app, files_store, claim_ticket):
+    """``(file_id, receipt, ticket)`` of a drop released, not yet downloaded."""
+    login_user(client, 'testuser', 'password')
+    file_id, receipt = upload_file_for_user(
+        client, app, files_store, 'damaged.txt', 'content', 'testuser')
+    return file_id, receipt, claim_ticket(file_id)
+
+
+def _download(client, file_id, ticket):
+    from conftest import ticket_headers
+    response = client.get(url_for('download_file', file_id=file_id),
+                          headers=ticket_headers(ticket))
+    assert response.status_code == 200
+
+
+def _report(client, file_id, **body):
+    return client.post(url_for('report_decryption', file_id=file_id), json=body)
+
+
+def test_a_failure_is_recorded_for_the_ticket_that_downloaded(client, files_store, released_drop):
+    file_id, _receipt, ticket = released_drop
+    _download(client, file_id, ticket)
+
+    # Canonicalized like every other hex credential.
+    res = _report(client, file_id, success=False, ticket=f' {ticket.upper()} ')
+    assert res.status_code == 200
+    assert res.get_json() == {'status': 'recorded'}
+    assert files_store.get_by_id(file_id)['decryption_success'] is False
+    # The sender's list says so, and doesn't call the drop locked.
+    status = client.get(url_for('user_file_statuses', id=file_id)).get_json()
+    assert 'Reported as failed' in str(status)
+
+
+def test_a_failure_needs_the_ticket_spent(client, files_store, released_drop):
+    """Until the ciphertext went out, nobody can have failed to decrypt it."""
+    file_id, _receipt, ticket = released_drop
+
+    res = _report(client, file_id, success=False, ticket=ticket)
+    assert res.status_code == 403
+    assert res.get_json() == {'error': 'Invalid ticket', 'code': 'invalid_ticket'}
+    assert files_store.get_by_id(file_id)['decryption_success'] is None
+
+    # The refused report didn't spend the ticket.
+    _download(client, file_id, ticket)
+
+
+def test_a_failure_with_another_ticket_is_refused(client, files_store, released_drop):
+    file_id, receipt, ticket = released_drop
+    _download(client, file_id, ticket)
+
+    for wrong in ('ff' * 32, receipt):
+        res = _report(client, file_id, success=False, ticket=wrong)
+        assert res.status_code == 403
+    assert files_store.get_by_id(file_id)['decryption_success'] is None
+
+
+def test_each_outcome_takes_its_own_proof(client, files_store, released_drop):
+    """The ticket never proves a decryption, and the receipt, which only a
+    decryption gives, never proves a failure."""
+    file_id, receipt, ticket = released_drop
+    _download(client, file_id, ticket)
+
+    assert _report(client, file_id, success=True, ticket=ticket).status_code == 400
+    assert _report(client, file_id, success=False, receipt=receipt).status_code == 400
+    assert _report(client, file_id, success=True, receipt=ticket).status_code == 403
+    assert files_store.get_by_id(file_id)['decryption_success'] is None
+
+
+@pytest.mark.parametrize('ticket', [None, '', 7, 'zz' * 32, 'ab' * 31 + 'a', 'ab' * 32 + 'a'])
+def test_a_failure_with_a_malformed_ticket_is_invalid(client, released_drop, ticket):
+    file_id, _receipt, _ticket = released_drop
+    assert _report(client, file_id, success=False, ticket=ticket).status_code == 400
+
+
+@pytest.mark.parametrize('first', [True, False])
+def test_the_first_report_wins(client, files_store, released_drop, first):
+    file_id, receipt, ticket = released_drop
+    _download(client, file_id, ticket)
+    proofs = {True: {'receipt': receipt}, False: {'ticket': ticket}}
+
+    assert _report(client, file_id, success=first, **proofs[first]).status_code == 200
+    assert _report(client, file_id, success=not first, **proofs[not first]).status_code == 200
+    assert files_store.get_by_id(file_id)['decryption_success'] is first
+
+
+def test_a_failure_is_recorded_after_the_drop_expired(client, files_store, released_drop):
+    """A download can outlast the expiry, which burns the key share."""
+    file_id, _receipt, ticket = released_drop
+    _download(client, file_id, ticket)
+    files_store.burn_key_share(file_id)
+    files_store.update_fields(file_id, {'status': 'expired'})
+
+    assert _report(client, file_id, success=False, ticket=ticket).status_code == 200
+    assert files_store.get_by_id(file_id)['decryption_success'] is False
 
 
 def test_head_on_download_is_refused_before_the_ticket(client):

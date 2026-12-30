@@ -38,10 +38,12 @@ def sent_messages(app, monkeypatch):
 def open_drop(client, claim_ticket):
     """Open a drop and report its decryption, which sends the email."""
     def _open(file_id, receipt, success=True):
+        ticket = claim_ticket(file_id)
         client.get(url_for('download_file', file_id=file_id),
-                   headers=ticket_headers(claim_ticket(file_id)))
+                   headers=ticket_headers(ticket))
+        proof = {'receipt': receipt} if success else {'ticket': ticket}
         response = client.post(url_for('report_decryption', file_id=file_id),
-                               json={'success': success, 'receipt': receipt})
+                               json={'success': success, **proof})
         assert response.status_code == 200
     return _open
 
@@ -73,6 +75,20 @@ def test_polish_upload_gets_a_polish_email(client, files_store, sent_messages,
     assert any(month in opened for month in (
         'sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'))
     assert 'Opened at' not in body
+
+
+def test_a_failure_is_told_in_the_senders_language(client, files_store, sent_messages,
+                                                   key_release_upload, open_drop):
+    login_user(client)
+    file_id, _h, receipt, _response = key_release_upload(
+        data=_notify_form(),
+        headers={'X-Requested-With': 'XMLHttpRequest', 'Accept-Language': 'pl'})
+
+    open_drop(file_id, receipt, success=False)
+
+    [(_recipient, _subject, body)] = sent_messages
+    assert 'Twoją przesyłkę otwarto, ale nie udało się jej odszyfrować.' in body
+    assert 'Odszyfrowanie: nieudane' in body
 
 
 def test_language_menu_choice_wins_over_accept_language(client, files_store, sent_messages,

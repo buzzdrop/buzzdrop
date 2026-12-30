@@ -34,7 +34,7 @@ def _dropzone_call():
 
 
 def _report():
-    buzz._report_dropzone_result(SERVER, 'token', 'dz-1', True, b'r' * 32)
+    buzz._report_dropzone_decrypted(SERVER, 'token', 'dz-1', b'r' * 32)
 
 
 def _setup():

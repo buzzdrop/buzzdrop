@@ -339,8 +339,17 @@ def _open_notification_text(file_info: dict):
     # logs) — and the server has no filename to leak anywhere now (#246).
     subject = _('Buzzdrop note opened') if is_note else _('Buzzdrop file opened')
     opened_at = parse_timestamp(file_info.get('downloaded_at')) or utcnow()
+    if decryption_success is False:
+        opening = [
+            _('Your drop was opened, but it could not be decrypted.'),
+            # Translators: in the drop-opened email, after a decryption that failed.
+            _('It arrived damaged or incomplete, and its link no longer works. '
+              'If the recipient still needs it, send the drop again.'),
+        ]
+    else:
+        opening = [_('Your drop was opened.')]
     lines = [
-        _('Your drop was opened.'),
+        *opening,
         '',
         _('Type: %(type)s', type=_('Note') if is_note else _('File')),
     ]
@@ -939,6 +948,7 @@ _FORBIDDEN = {'error': 'Forbidden', 'code': 'forbidden'}
 _NOT_FOUND = {'error': 'Not found', 'code': 'not_found'}
 _INVALID_REQUEST = {'error': 'Invalid request', 'code': 'invalid_request'}
 _INVALID_RECEIPT = {'error': 'Invalid receipt', 'code': 'invalid_receipt'}
+_INVALID_TICKET = {'error': 'Invalid ticket', 'code': 'invalid_ticket'}
 _RELEASED = {'error': 'Already released', 'code': 'released'}
 # The attempt that locks a share or a dropzone. Unlike the rate limit's 429
 # (`rate_limited`), waiting won't lift it.
@@ -960,17 +970,29 @@ def _release_proof():
 
 
 def _decryption_report():
-    """``(success, receipt_hex)`` from a report's JSON body, else None."""
+    """
+    ``(success, proof_hex)`` from a report's JSON body, else None.
+
+    Each outcome has its own proof: a success the receipt, which only a
+    decryption gives, and a failure the download ticket (#578).
+    """
     data = request.get_json(silent=True)
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or not isinstance(data.get('success'), bool):
         return None
-    receipt_hex = data.get('receipt')
-    if isinstance(receipt_hex, str):
-        receipt_hex = receipt_hex.strip().lower()
-    if (not isinstance(data.get('success'), bool)
-            or not _is_valid_key_material(receipt_hex)):
+    proof_hex = data.get('receipt' if data['success'] else 'ticket')
+    if isinstance(proof_hex, str):
+        proof_hex = proof_hex.strip().lower()
+    if not _is_valid_key_material(proof_hex):
         return None
-    return data['success'], receipt_hex
+    return data['success'], proof_hex
+
+
+def _proof_matches(proof_hex: str, stored_hash: Optional[str]) -> bool:
+    """Whether ``proof_hex`` is what the stored SHA-256 was made from."""
+    if not stored_hash:
+        return False
+    return secrets.compare_digest(
+        stored_hash, hashlib.sha256(bytes.fromhex(proof_hex)).hexdigest())
 
 
 def _openable_drop(file_id):
@@ -2135,26 +2157,28 @@ def report_decryption(file_id):
     """
     Record whether the downloaded file was decrypted successfully.
 
-    Proof-of-decryption: the client must return the 32-byte receipt that
-    was encrypted INSIDE the ciphertext — the server stores only its
-    SHA-256 hash, so the report is unforgeable from the link/UUID alone.
-    The endpoint is unauthenticated (the receipt is the credential), so
-    it is rate-limited per file_id like /release.
+    A success is proven by the 32-byte receipt that was encrypted INSIDE
+    the ciphertext, a failure by the ticket that downloaded it (#578),
+    which only the release winner could derive. The server stores only
+    their SHA-256 hashes, so neither can be forged from the link/UUID
+    alone. The endpoint is unauthenticated (the proof is the credential),
+    so it is rate-limited per file_id like /release.
     """
     report = _decryption_report()
     if report is None:
         return _INVALID_REQUEST, 400
-    success, receipt_hex = report
+    success, proof_hex = report
 
     file_info = file_repo.get_by_id(file_id)
     if not file_info:
         return _NOT_FOUND, 404
 
-    stored_hash = file_info.get('receipt_hash')
-    candidate_hash = hashlib.sha256(bytes.fromhex(receipt_hex)).hexdigest()
-    if not stored_hash or not secrets.compare_digest(
-            stored_hash, candidate_hash):
-        return _INVALID_RECEIPT, 403
+    if success:
+        if not _proof_matches(proof_hex, file_info.get('receipt_hash')):
+            return _INVALID_RECEIPT, 403
+    # Set only by the download, so a drop nobody fetched can't have failed.
+    elif not _proof_matches(proof_hex, file_info.get('spent_ticket_hash')):
+        return _INVALID_TICKET, 403
 
     if file_repo.record_decryption_result(file_id, success):
         file_info['decryption_success'] = success
@@ -2682,10 +2706,12 @@ def report_dropzone_decryption(dropzone_id):
     """
     Proof-of-decryption for a submission — the dropzone mirror of
     /report_decryption: the receipt lived inside the ciphertext, so a
-    valid report can't be forged from the zone id alone.
+    valid report can't be forged from the zone id alone. A failure isn't
+    recorded: the requester, who would read it, is the one it happened
+    to (#578).
     """
     report = _decryption_report()
-    if report is None:
+    if report is None or not report[0]:
         return _INVALID_REQUEST, 400
     success, receipt_hex = report
 
@@ -2693,10 +2719,7 @@ def report_dropzone_decryption(dropzone_id):
     if not sub:
         return _NOT_FOUND, 404
 
-    stored_hash = sub.get('receipt_hash')
-    candidate_hash = hashlib.sha256(bytes.fromhex(receipt_hex)).hexdigest()
-    if not stored_hash or not secrets.compare_digest(
-            stored_hash, candidate_hash):
+    if not _proof_matches(receipt_hex, sub.get('receipt_hash')):
         return _INVALID_RECEIPT, 403
 
     file_repo.record_dropzone_decryption(dropzone_id, success)

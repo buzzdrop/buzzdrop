@@ -1159,6 +1159,11 @@ def test_report_needs_a_submission(client):
     {'success': True, 'receipt': RECEIPT[:-1]},
     {'success': True, 'receipt': RECEIPT + '0'},
     {'success': True},
+    # A failure isn't recorded: the requester collects and reads the list,
+    # so they saw it themselves (#578).
+    {'success': False, 'receipt': RECEIPT},
+    {'success': False, 'receipt': None},
+    {'success': False, 'ticket': RECEIPT},
     ['not', 'a', 'dict'],
 ])
 def test_report_requires_valid_body(client, body):
@@ -1170,15 +1175,15 @@ def test_report_requires_valid_body(client, body):
     assert response.status_code == 400
 
 
-def test_report_first_write_wins(client, files_store):
+def test_a_repeated_report_changes_nothing(client, files_store):
     login_user(client)
     dropzone_id = _submitted_zone(client)
-    report = lambda success: client.post(
+    report = lambda: client.post(
         url_for('report_dropzone_decryption', dropzone_id=dropzone_id),
-        json={'success': success, 'receipt': RECEIPT})
+        json={'success': True, 'receipt': RECEIPT})
 
-    assert report(True).status_code == 200
-    assert report(False).status_code == 200
+    assert report().status_code == 200
+    assert report().status_code == 200
     assert files_store.get_dropzone_submission(
         dropzone_id)['decryption_success'] is True
 

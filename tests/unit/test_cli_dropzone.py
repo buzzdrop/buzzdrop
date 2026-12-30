@@ -113,6 +113,14 @@ ENVELOPE_BYTES = (buzz._MIN_SUBMISSION_LEN + len(buzz.PLAINTEXT_MAGIC) + buzz._R
                   + buzz._NAME_LEN_BYTES + len(NAME))
 
 
+def _record_reports(monkeypatch):
+    """The ``(url, body)`` of each decryption report the CLI sends."""
+    requests = pytest.importorskip('requests')
+    reports = []
+    monkeypatch.setattr(requests, 'post', lambda url, **kwargs: reports.append((url, kwargs['json'])))
+    return reports
+
+
 @pytest.mark.parametrize('says_its_length', [True, False])
 @pytest.mark.parametrize('size, chunks', [
     (0, [ENVELOPE_BYTES]),
@@ -140,13 +148,15 @@ def test_a_submission_is_saved_whole_whatever_its_chunks(
             'wk': (iv + AESGCM(password_zone['s']).encrypt(iv, key, None)).hex(), 'type': 'file'}})
 
     monkeypatch.setattr(buzz, '_dropzone_request', respond)
-    monkeypatch.setattr(buzz, '_report_dropzone_result', lambda *_args, **_kwargs: None)
+    reports = _record_reports(monkeypatch)
     monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
     buzz.cmd_dropzone_collect(argparse.Namespace(
         server=None, insecure=False, dropzone_id='dz-1', password='pw', output=str(tmp_path)))
 
     assert answer.chunk_sizes == chunks
     assert (tmp_path / NAME).read_bytes() == data
+    assert reports == [('https://buzz.example/dropzones/dz-1/report',
+                        {'success': True, 'receipt': (b'r' * buzz._RECEIPT_LEN).hex()})]
 
 
 # "1 attempts" was #559; #576 gives the singular its own form, as the
@@ -232,11 +242,13 @@ def _collect_answered_with(monkeypatch, output, submission):
         return _Answer({'salt': SALT, 'status': 'active', 'submission': {'wk': WK, 'type': 'file'}})
 
     monkeypatch.setattr(buzz, '_dropzone_request', respond)
-    monkeypatch.setattr(buzz, '_report_dropzone_result', lambda *_args, **_kwargs: None)
+    reports = _record_reports(monkeypatch)
     monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
     with pytest.raises(SystemExit):
         buzz.cmd_dropzone_collect(argparse.Namespace(
             server=None, insecure=False, dropzone_id='dz-1', password='pw', output=output))
+    # Whoever collects sees the failure here, so none is reported (#578).
+    assert reports == []
 
 
 @pytest.mark.parametrize('error', [

@@ -2457,13 +2457,13 @@ def _existing_dropzone_password(provided: str | None) -> str:
     return password
 
 
-def _report_dropzone_result(server: str, token: str, dropzone_id: str,
-                            success: bool, receipt: bytes = None) -> None:
+def _report_dropzone_decrypted(server: str, token: str, dropzone_id: str,
+                               receipt: bytes) -> None:
     """
     Fire-and-forget POST /dropzones/<id>/report — the dropzone mirror of
     /report_decryption: the raw receipt goes on the wire (the server
-    stores only its SHA-256). Failure reports carry no valid receipt —
-    only a successful decryption produces one.
+    stores only its SHA-256). A failure is not reported: whoever collects
+    is the one who would read it (#578).
     """
     requests = _requests()
     try:
@@ -2472,12 +2472,8 @@ def _report_dropzone_result(server: str, token: str, dropzone_id: str,
             headers={
                 'Authorization': f'Bearer {token}',
                 'X-Requested-With': 'XMLHttpRequest',
-                
             },
-            json={
-                'success': bool(success),
-                'receipt': receipt.hex() if receipt else None,
-            },
+            json={'success': True, 'receipt': receipt.hex()},
             timeout=CALL_TIMEOUT,
         )
     except requests.RequestException:
@@ -2733,8 +2729,6 @@ def cmd_dropzone_collect(args) -> None:
         k = _unwrap_dropzone_key(s, wk)
         data, receipt, name = decrypt_dropzone_submission(blob, k)
     except Exception as exc:
-        _report_dropzone_result(
-            server, token, dropzone_id, success=False, receipt=None)
         # The server deleted the submission as it sent it, so this is
         # final too, whether the bytes were cut off or damaged.
         print(f"Error: decryption failed: {exc}. "
@@ -2742,8 +2736,7 @@ def cmd_dropzone_collect(args) -> None:
         sys.exit(1)
 
     if submission.get('type') == 'text' and not args.output:
-        _report_dropzone_result(
-            server, token, dropzone_id, success=True, receipt=receipt)
+        _report_dropzone_decrypted(server, token, dropzone_id, receipt)
         print(data.decode('utf-8', errors='replace'))
         return
 
@@ -2766,8 +2759,7 @@ def cmd_dropzone_collect(args) -> None:
     with os.fdopen(fd, 'wb') as fh:
         fh.write(data)
 
-    _report_dropzone_result(
-        server, token, dropzone_id, success=True, receipt=receipt)
+    _report_dropzone_decrypted(server, token, dropzone_id, receipt)
 
     print(f"Collected {submission.get('type') or 'file'} submission"
           f"  →  {out_path}  ({_format_size(len(data))})")

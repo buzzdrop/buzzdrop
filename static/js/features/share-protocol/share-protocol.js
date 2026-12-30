@@ -7,7 +7,8 @@
 // the verifier and stores the blob. Claiming one proves the password's
 // verifier to /release, which hands H out once; the client derives the
 // download ticket /download requires from H (HKDF), fetches the ciphertext
-// with it — only after the password held — then reports the receipt.
+// with it — only after the password held — then reports the receipt, or,
+// when the drop was spent without opening, the failure.
 
 import { bytesInBase64Chars } from '../../lib/base64.js';
 import { encodeName } from '../../lib/bkp.js';
@@ -84,12 +85,13 @@ import { bytesToHex, hexToBytes } from '../../lib/hex.js';
  * be made again later; `gone`
  * means the share can no longer be opened: claimed by someone already,
  * locked by this attempt, missing (deleted, expired or burned before this
- * attempt), refused by a failing server, or corrupted (the server released
- * its share, but the blob didn't decrypt with it).
+ * attempt), refused by a failing server, interrupted (the download broke off
+ * after it spent the ticket), or corrupted (the server released its share,
+ * but the blob didn't decrypt with it).
  * @typedef {{ kind: 'opened', data: Bytes, receipt: Bytes, name: string }
  *   | { kind: 'retry', remaining: number | null }
  *   | { kind: 'throttled' }
- *   | { kind: 'gone', reason: 'claimed' | 'locked' | 'missing' | 'refused' | 'corrupted' }
+ *   | { kind: 'gone', reason: 'claimed' | 'locked' | 'missing' | 'refused' | 'interrupted' | 'corrupted' }
  *   | { kind: 'unreachable' }} ClaimResult
  */
 
@@ -284,10 +286,11 @@ export async function createShare(payload, password, options, deps) {
 /**
  * Prove `password` to /release, fetch the ciphertext with the ticket the
  * release minted, decrypt with the server share, and report the outcome to
- * /report_decryption: the receipt when it opened, a failure when the share
- * is gone or out of reach. A wrong password with attempts left, or a
- * request the rate limit turned away, reports nothing. A share that already released — earlier attempt's download
- * failed — reuses the released material instead of spending another
+ * /report_decryption: the receipt when it opened, or a failure, proven by
+ * the ticket, when this claim spent the download and has nothing to show for
+ * it (#578). Any other ending reports nothing: the drop may still open, here
+ * or for someone else. A share that already released — earlier attempt's
+ * download failed — reuses the released material instead of spending another
  * release; the ticket recomputes from H.
  * @param {SealedShare} sealed - from openSalted(); mutated with `claim`
  * @param {string} password
@@ -295,19 +298,6 @@ export async function createShare(payload, password, options, deps) {
  * @returns {Promise<ClaimResult>}
  */
 export async function claimShare(sealed, password, deps) {
-    const result = await claim(sealed, password, deps);
-    if (result.kind === 'opened') report(deps, result.receipt);
-    else if (result.kind !== 'retry' && result.kind !== 'throttled') report(deps, null);
-    return result;
-}
-
-/**
- * @param {SealedShare} sealed
- * @param {string} password
- * @param {ClaimDeps} deps
- * @returns {Promise<ClaimResult>}
- */
-async function claim(sealed, password, deps) {
     let claim = sealed.claim;
     if (!claim) {
         deps.onStep?.('unlocking');
@@ -316,23 +306,44 @@ async function claim(sealed, password, deps) {
         const released = await release(attempt.verifier, deps);
         if (released.kind !== 'released') return released;
         // The ticket is a pure function of H — keep only that.
-        claim = { h: released.h, finish: attempt.finish };
+        claim = { h: released.h, finish: attempt.finish, downloadLost: false };
         sealed.claim = claim;
     }
     const ticket = await downloadTicket(claim.h);
 
     deps.onStep?.('downloading');
     const download = await fetchBlob(deps.urls.download, ticket, deps);
-    if (download.kind !== 'blob') return download;
+    if (download.kind !== 'blob') {
+        if (download.kind === 'unreachable') claim.downloadLost = true;
+        if (download.kind === 'gone' && isFailedDownload(download.reason, claim.downloadLost)) {
+            report(deps, { success: false, ticket });
+        }
+        return download;
+    }
 
     deps.onStep?.('decrypting');
+    let opened;
     try {
-        const { data, receipt, name } = await claim.finish(claim.h, download.blob);
-        return { kind: 'opened', data, receipt, name };
+        opened = await claim.finish(claim.h, download.blob);
     } catch {
         // H is spent: the share can't be tried again.
+        report(deps, { success: false, ticket });
         return { kind: 'gone', reason: 'corrupted' };
     }
+    const { data, receipt, name } = opened;
+    report(deps, { success: true, receipt: bytesToHex(receipt) });
+    return { kind: 'opened', data, receipt, name };
+}
+
+/**
+ * Whether a download that can't be made again failed, rather than found the
+ * drop opened or expired. The server records it only if the ticket was spent.
+ * @param {Extract<ClaimResult, { kind: 'gone' }>['reason']} reason
+ * @param {boolean} downloadLost - an earlier download got no answer. Only
+ *   this page holds the ticket, so if it is spent now, that download spent it.
+ */
+function isFailedDownload(reason, downloadLost) {
+    return reason === 'interrupted' || reason === 'refused' || (reason === 'claimed' && downloadLost);
 }
 
 /**
@@ -425,7 +436,8 @@ async function fetchBlob(url, ticket, deps) {
         const blob = await readBody(response, deps.onProgress);
         return { kind: 'blob', blob };
     } catch {
-        return { kind: 'unreachable' };
+        // The server spent the ticket before the first byte.
+        return { kind: 'gone', reason: 'interrupted' };
     }
 }
 
@@ -463,16 +475,17 @@ async function readBody(response, onProgress) {
 }
 
 /**
- * Fire-and-forget: the receipt lives inside the ciphertext, so only a
- * successful decryption can produce it; the server stores its SHA-256.
+ * Fire-and-forget. The receipt lives inside the ciphertext, so only a
+ * successful decryption can produce it, and only the release winner has the
+ * ticket, which proves a failure (#578). The server stores their SHA-256.
  * @param {ClaimDeps} deps
- * @param {Bytes | null} receipt
+ * @param {{ success: true, receipt: string } | { success: false, ticket: string }} outcome - the proofs in hex
  */
-function report(deps, receipt) {
+function report(deps, outcome) {
     deps.fetch(deps.urls.report, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ success: receipt !== null, receipt: receipt && bytesToHex(receipt) }),
+        body: JSON.stringify(outcome),
     }).catch(() => {});
 }
 
