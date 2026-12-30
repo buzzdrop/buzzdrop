@@ -16,6 +16,10 @@ buzz = import_buzz()
 SERVER = 'https://buzz.example'
 
 
+def _limits():
+    buzz.server_limits(SERVER, 'token')
+
+
 def _begin():
     buzz.upload_begin(SERVER, 'token')
 
@@ -76,6 +80,7 @@ LOGIN_PAGE, HOME_PAGE = _page(f'{SERVER}/login'), _page(f'{SERVER}/drops/new')
 
 
 @pytest.mark.parametrize('call, timeout, message', [
+    (_limits, buzz.CALL_TIMEOUT, "could not fetch the server's limits"),
     (_begin, buzz.CALL_TIMEOUT, 'upload begin failed'),
     (_upload, buzz.TRANSFER_TIMEOUT, 'upload timed out'),
     (_dropzone_call, buzz.TRANSFER_TIMEOUT, 'GET /api/dropzones failed'),
@@ -110,7 +115,7 @@ def test_setup_that_times_out_halfway_saves_no_token(send, capsys, answers, mess
 
 # _begin names no server yet: it says "upload begin failed" with requests'
 # own text (#559).
-@pytest.mark.parametrize('call', [_upload, _dropzone_call, _setup])
+@pytest.mark.parametrize('call', [_limits, _upload, _dropzone_call, _setup])
 def test_a_server_that_cannot_be_reached_in_time_is_named(send, capsys, call):
     send(requests.ConnectTimeout)
 

@@ -65,11 +65,11 @@ The public unauthenticated POSTs (`/release`, `/report_decryption`) intentionall
 
 `GET /healthz` is public on purpose as well: the image's `HEALTHCHECK` and hosts' health checks call it without a session. It has no rate limit and no CSRF gate (it is a GET that changes nothing). So that anyone may call it, it reveals only whether the database answers: `ok`, or 503 `unavailable`, with no version, config or error detail in the body. The failure is logged server-side.
 
-The remaining dropzone routes are `@api_auth_required` (Bearer token or session cookie): `GET /api/dropzones`, `GET /api/dropzones/<id>` and `GET /dropzones/<id>/submission`. All of them, and the mutating dropzone routes above, answer 404 unless the zone's `created_by` is the caller.
+`GET /api/limits` is `@api_auth_required` (Bearer token or session cookie). The remaining dropzone routes use the same decorator: `GET /api/dropzones`, `GET /api/dropzones/<id>` and `GET /dropzones/<id>/submission`. All of them, and the mutating dropzone routes above, answer 404 unless the zone's `created_by` is the caller.
 
 ## API tokens (`tokens.py`)
 
-- `generate_api_token(username, label=…)` stores a PBKDF2-HMAC-SHA256 fingerprint in the `api_tokens` table and returns the raw 64-character token, which is shown once. The optional label (`normalize_token_label`, which `generate_api_token` applies: trimmed, at most 64 characters, no control characters, else `InvalidTokenLabel`, which `/api/token` answers with `400 invalid_label`) is user data: the users page escapes it and marks it `translate="no"`.
+- `generate_api_token(username, label=…)` stores a PBKDF2-HMAC-SHA256 fingerprint in the `api_tokens` table and returns the raw 64-character token, which is shown once. The optional label (`normalize_token_label`, which `generate_api_token` applies: trimmed, at most 64 code points, no control characters, line breaks, text-direction controls (`TOKEN_LABEL_REFUSED`) or lone surrogates, else `InvalidTokenLabel`, which `/api/token` answers with `400 invalid_label`; one made only of invisible characters, `TOKEN_LABEL_INVISIBLE`, counts as no label, also when an older version stored it) is user data: the users page escapes it and marks it `translate="no"`.
 - `/api/token` refuses an `expires_in_days` over `MAX_TOKEN_EXPIRY_DAYS` (365) with `400 invalid_expiry_days`, and `generate_api_token` raises `ValueError` for a later `expires_at`, so no other caller can pass the limit. Tokens issued before the limit existed keep the expiry they were given.
 - `validate_api_token(raw_token)` returns the username or None, and updates `last_used_at`.
 - `revoke_api_token(raw_token)` removes the entry.

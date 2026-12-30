@@ -115,6 +115,11 @@ def test_a_gcm_tag_is_16_bytes():
     assert import_buzz()._TAG_LEN == 16
 
 
+def test_the_shortest_blob_is_90_bytes():
+    """Envelope magic (4), salt (16), iv (12), tag (16) and the shortest plaintext (42)."""
+    assert import_buzz().MIN_BLOB_LENGTH == 90
+
+
 def test_a_dropzones_secret_is_32_bytes():
     assert import_buzz()._DZ_SECRET_LEN == 32
 
