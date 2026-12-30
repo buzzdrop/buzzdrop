@@ -333,14 +333,14 @@ describe('decryption result', () => {
     /**
      * @param {ReturnType<typeof makeProtocolFake>} fake
      * @param {string} fileId
-     * @param {boolean} success
+     * @param {{ success: true, receipt: string } | { success: false, ticket: string }} outcome
      */
-    function report(fake, fileId, success) {
+    function report(fake, fileId, outcome) {
         return fake.handle({
             method: 'POST',
             url: `/report_decryption/${fileId}`,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ success, receipt: RECEIPT }),
+            body: JSON.stringify(outcome),
         });
     }
 
@@ -348,8 +348,17 @@ describe('decryption result', () => {
         const fake = makeProtocolFake();
         const fileId = await uploadShare(fake);
 
-        expect((await report(fake, fileId, true)).status).toBe(200);
-        expect((await report(fake, fileId, false)).status).toBe(200);
+        const release = await fake.handle({
+            method: 'POST',
+            url: `/release/${fileId}`,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ v: V }),
+        });
+        const ticket = await shareCrypto.downloadTicket(hexToBytes(JSON.parse(String(release.body)).h));
+        await fake.handle({ method: 'GET', url: `/download/${fileId}`, headers: { 'X-Download-Ticket': ticket } });
+
+        expect((await report(fake, fileId, { success: true, receipt: RECEIPT })).status).toBe(200);
+        expect((await report(fake, fileId, { success: false, ticket })).status).toBe(200);
         expect(fake.state.files.get(fileId)?.decryptionSuccess).toBe(true);
     });
 
@@ -366,7 +375,7 @@ describe('decryption result', () => {
         expect(locked.status).toBe(429);
         expect(fake.state.files.get(fileId)?.decryptionSuccess).toBe(false);
 
-        expect((await report(fake, fileId, true)).status).toBe(200);
+        expect((await report(fake, fileId, { success: true, receipt: RECEIPT })).status).toBe(200);
         expect(fake.state.files.get(fileId)?.decryptionSuccess).toBe(false);
     });
 });

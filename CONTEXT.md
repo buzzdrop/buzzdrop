@@ -132,6 +132,10 @@ _Avoid_: downloaded, claimed, released
 The recipient's browser confirmed it decrypted the drop.
 _Avoid_: read, viewed
 
+**Reported as failed**:
+The recipient's browser downloaded the drop but couldn't decrypt it, because it arrived damaged or incomplete. The drop can't be opened again, so the sender has to send it again.
+_Avoid_: corrupted, broken, error
+
 **Locked**:
 Too many wrong passwords were tried. The drop can never be opened.
 _Avoid_: burned, locked out, destroyed

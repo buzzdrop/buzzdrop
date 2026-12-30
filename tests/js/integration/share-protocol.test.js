@@ -6,7 +6,7 @@ import { BASE64_CHUNK_BYTES, claimShare, createShare, DROP_FORM_BYTES, maxDropFi
 import { BASE64_GROUP_BYTES, BASE64_GROUP_CHARS } from '../../../static/js/lib/base64.js';
 import { MAX_NAME_BYTES } from '../../../static/js/lib/bkp.js';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
-import { makeProtocolFake } from '../support/protocol-fake.js';
+import { brokenOff, makeProtocolFake } from '../support/protocol-fake.js';
 
 const PASSWORD = 'abacus-abdomen-abdominal-abide-abiding-ability';
 const CSRF_TOKEN = 'fixture-csrf-token';
@@ -179,23 +179,158 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
         const again = await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
 
         expect(again).toEqual({ kind: 'gone', reason: 'claimed' });
-        expect(fake.log.at(-2)?.url).toContain('/download/');
+        expect(fake.log.at(-1)?.url).toContain('/download/');
     });
 
-    it('a download someone else claimed is already opened', async () => {
+    it.each([
+        // The sweep of releases nobody downloaded in time (#240).
+        ['expired', (/** @type {ReturnType<typeof makeProtocolFake>} */ fake, /** @type {string} */ fileId) => {
+            fake.state.keys.delete(fileId);
+            const file = fake.state.files.get(fileId);
+            if (file) file.status = 'expired';
+        }],
+        ['was deleted', (/** @type {ReturnType<typeof makeProtocolFake>} */ fake, /** @type {string} */ fileId) => {
+            fake.state.keys.delete(fileId);
+            fake.state.files.delete(fileId);
+        }],
+    ])('a retry of a download that never arrived, once the drop %s, finds no drop', async (_, lose) => {
         const fake = makeProtocolFake();
         const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
         const sealed = saltedShare(fake, fileId);
         fake.failNext('/download', 'network');
         await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
-        // Another release won: the server now honours only its ticket.
-        const key = fake.state.keys.get(fileId);
-        if (key) key.ticketHash = '00'.repeat(32);
+        lose(fake, fileId);
 
         const again = await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
 
-        expect(again).toEqual({ kind: 'gone', reason: 'claimed' });
-        expect(fake.log.at(-2)?.url).toContain('/download/');
+        expect(again).toEqual({ kind: 'gone', reason: 'missing' });
+        expect(fake.state.files.get(fileId)?.decryptionSuccess ?? null).toBeNull();
+    });
+
+    describe('reports a failure', () => {
+        /**
+         * What the server recorded, once every request so far is answered.
+         * @param {ReturnType<typeof makeProtocolFake>} fake
+         * @param {string} fileId
+         */
+        const recorded = (fake, fileId) => vi.waitFor(() => {
+            const outcome = fake.state.files.get(fileId)?.decryptionSuccess;
+            expect(outcome).not.toBeNull();
+            return outcome;
+        });
+        /** @param {ReturnType<typeof makeProtocolFake>} fake */
+        const reports = (fake) => fake.log.filter((request) => request.url.includes('/report_decryption/'));
+
+        /**
+         * Claim deps whose first download reaches the server, which spends the
+         * ticket, and is then lost as `lose` says.
+         * @param {ReturnType<typeof makeProtocolFake>} fake
+         * @param {string} fileId
+         * @param {(response: Response) => Promise<Response>} lose
+         */
+        const losingDownload = (fake, fileId, lose) => {
+            const deps = claimDeps(fake, fileId);
+            let lost = false;
+            /** @type {typeof globalThis.fetch} */
+            const fetch = async (input, init) => {
+                const response = await fake.fetch(input, init);
+                if (lost || !String(input).startsWith('/download/')) return response;
+                lost = true;
+                return lose(response);
+            };
+            return { ...deps, fetch };
+        };
+
+        it('of a drop that arrived damaged', async () => {
+            const fake = makeProtocolFake();
+            const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
+            const sealed = saltedShare(fake, fileId);
+            const blob = fake.state.files.get(fileId)?.blob;
+            if (blob) blob[blob.length - 1] ^= 1;
+
+            const result = await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
+
+            expect(result).toEqual({ kind: 'gone', reason: 'corrupted' });
+            expect(await recorded(fake, fileId)).toBe(false);
+        });
+
+        it('of a download that broke off, which can\'t be made again', async () => {
+            const fake = makeProtocolFake();
+            const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
+            const deps = losingDownload(fake, fileId, async () => brokenOff());
+
+            const result = await claimShare(saltedShare(fake, fileId), PASSWORD, deps);
+
+            expect(result).toEqual({ kind: 'gone', reason: 'interrupted' });
+            expect(await recorded(fake, fileId)).toBe(false);
+        });
+
+        it('of a download that a failing server answered after it spent the ticket', async () => {
+            const fake = makeProtocolFake();
+            const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
+            const deps = losingDownload(fake, fileId, async () => new Response('Bad gateway', { status: 502 }));
+
+            const result = await claimShare(saltedShare(fake, fileId), PASSWORD, deps);
+
+            expect(result).toEqual({ kind: 'gone', reason: 'interrupted' });
+            expect(await recorded(fake, fileId)).toBe(false);
+        });
+
+        it('of a download whose answer never came, once a retry finds the ticket spent', async () => {
+            const fake = makeProtocolFake();
+            const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
+            const sealed = saltedShare(fake, fileId);
+            const deps = losingDownload(fake, fileId, async () => { throw new TypeError('Failed to fetch'); });
+
+            // It may never have reached the server, so nothing is final yet.
+            expect(await claimShare(sealed, PASSWORD, deps)).toEqual({ kind: 'unreachable' });
+            expect(reports(fake)).toEqual([]);
+
+            expect(await claimShare(sealed, PASSWORD, deps)).toEqual({ kind: 'gone', reason: 'interrupted' });
+            expect(await recorded(fake, fileId)).toBe(false);
+        });
+
+        it('of a lost download, and says so even when the report gets no answer', async () => {
+            const fake = makeProtocolFake();
+            const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
+            const sealed = saltedShare(fake, fileId);
+            const deps = losingDownload(fake, fileId, async () => { throw new TypeError('Failed to fetch'); });
+            await claimShare(sealed, PASSWORD, deps);
+            fake.failNext('/report_decryption', 'network');
+
+            expect(await claimShare(sealed, PASSWORD, deps)).toEqual({ kind: 'gone', reason: 'interrupted' });
+        });
+
+        it('never after it opened', async () => {
+            const fake = makeProtocolFake();
+            const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
+            const sealed = saltedShare(fake, fileId);
+            await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
+
+            await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
+
+            expect(reports(fake)).toHaveLength(1);
+            expect(await recorded(fake, fileId)).toBe(true);
+        });
+
+        // Someone else may be opening the drop right now, or this try can
+        // still be made again.
+        it.each([
+            ['a wrong password that locks the drop', undefined, 'wrong'],
+            ['a release already spent', { status: 410, body: { error: 'Already released', code: 'released' } }, PASSWORD],
+            ['a drop that is gone', { status: 404, body: { error: 'Not found', code: 'not_found' } }, PASSWORD],
+            ['a failing server', { status: 500, body: { error: 'Internal error' } }, PASSWORD],
+            ['no answer', /** @type {const} */ ('network'), PASSWORD],
+        ])('never for a release that ended in %s', async (_, failure, password) => {
+            const fake = makeProtocolFake({ maxAttempts: 1 });
+            const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
+            if (failure) fake.failNext('/release', failure);
+
+            const result = await claimShare(saltedShare(fake, fileId), password, claimDeps(fake, fileId));
+
+            expect(['gone', 'unreachable']).toContain(result.kind);
+            expect(reports(fake)).toEqual([]);
+        });
     });
 
     it('names each step of a claim as it starts; a retry skips to the download', async () => {

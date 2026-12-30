@@ -4,7 +4,7 @@ The user-facing account of what happens when you share a file or a note with Buz
 
 The design behind it, and the reasoning for each choice, is in [`true-one-time.md`](true-one-time.md) (§3 for what no design can fix, §6.3–6.7 for the key-release protocol). This doc doesn't argue the design; it describes it.
 
-<!-- how-it-works-fingerprint: sha256:160b206002c1d8f6d15aa1f07299f2759a1bf99ad49a33a3eae99ef897ed1d84 -->
+<!-- how-it-works-fingerprint: sha256:81a900402024e883a27493c9e21a5a77343902c9eb0d516c0f49eacbdc45b188 -->
 
 > **Keeping this true.** The fingerprint above is a hash of the code that defines the flow: the recorded protocol contract, the browser crypto (drops and dropzone submissions), the `buzz` CLI's crypto, upload and passphrase code, the web app's passphrase length, the database schema, the key-release and dropzone defaults, and the server code that releases, serves, expires and deletes a drop or a dropzone submission (the `app.py` routes and `db/sqlite_backend.py` transactions behind each step). `tests/unit/test_how_it_works_fingerprint.py` recomputes it and fails when that code changes. When it fails, re-read this doc against the change, fix what is now wrong (and, if a claim the Website's explainer makes has changed, open an issue in `buzzdrop/website`), and only then paste the new fingerprint from the test's message. The `CLAUDE.md` note "Explainer — keep in step" says the same for reviewers.
 
@@ -102,7 +102,7 @@ The recipient's side (steps 5–7) always runs in a browser, whichever sender wa
 - **What crosses the wire:** `GET /download/<id>` with the ticket in `X-Download-Ticket`. The server streams the ciphertext back.
 - **What the server sees:** the ticket, and the recipient's IP address, which it stores with the time of the download.
 - **Never sees:** the content, and who the recipient is beyond an IP address.
-- **Then:** the ticket is used up before the first byte goes out, and the ciphertext is deleted from storage once the stream ends, even if it broke off. A released drop nobody downloads within 10 minutes (`KEY_RELEASE_DOWNLOAD_TTL_SECONDS`) expires the same way.
+- **Then:** the ticket is used up before the first byte goes out (its hash stays with the drop's record, to check a failure report against), and the ciphertext is deleted from storage once the stream ends, even if it broke off. A released drop nobody downloads within 10 minutes (`KEY_RELEASE_DOWNLOAD_TTL_SECONDS`) expires the same way.
 - **Why:** only the browser that won the release can claim the ciphertext, and there is no second copy to come back for.
 
 <a id="step-decrypt"></a>
@@ -110,8 +110,9 @@ The recipient's side (steps 5–7) always runs in a browser, whichever sender wa
 ### 7. Decrypt in the browser
 
 - **Who acts:** the recipient's browser, then the server.
-- **What happens:** the browser derives the file key from `Kp` (from the password) and `H`, decrypts, and takes out the receipt. It posts the receipt to `POST /report_decryption/<id>`, so the sender's list shows the drop as opened (and, if the sender asked, emails them — with the sender's own memo when one was set, so the sender can tell which drop it was).
-- **What the server sees:** the receipt, which only matches its stored hash if the drop was really decrypted. It learns that decryption worked, never the content.
+- **What happens:** the browser derives the file key from `Kp` (from the password) and `H`, decrypts, and takes out the receipt. It posts the receipt to `POST /report_decryption/<id>`, so the sender's list shows the drop as decrypted (and, if the sender asked, emails them — with the sender's own memo when one was set, so the sender can tell which drop it was).
+- **If it fails:** when the ciphertext arrived damaged, or the download broke off, there is no receipt and no second copy. The browser then posts the download ticket from step 6 to the same address, so the sender's list and email say that the drop couldn't be decrypted and has to be sent again. A recipient who has lost their connection altogether may not get that report out; the list then shows the drop as opened, not decrypted.
+- **What the server sees:** the receipt, which only matches its stored hash if the drop was really decrypted, or the ticket, which only matches if this browser is the one that downloaded it. It learns whether decryption worked, never the content. The ticket proves who reports a failure, not that it happened.
 - **Never sees:** the content and the file key.
 - **Content switch:** a file is saved as a download. A text note is shown on the page with a Copy button.
 
@@ -168,7 +169,7 @@ The same guarantees, direction reversed: a requester creates a one-time dropzone
 - **What crosses the wire:** `GET /dropzones/<id>/submission`, signed in as the zone's owner, with a collect ticket in `X-Collect-Ticket` — derived from the released `wS` (`HKDF` info `buzzdrop-collect-ticket`), the same one-shot ticket trick the drop download uses. The server streams the ciphertext back, once.
 - **What the server sees:** the collection, which it stores with the time and the requester's IP address.
 - **Never sees:** `s`, `K` and the content.
-- **Then:** the ciphertext is deleted from storage once the stream ends, even if it broke off. A released zone nobody collects within 10 minutes (`DROPZONE_COLLECT_TTL_SECONDS`) expires the same way. The browser unwraps `s` from `wS`, unwraps `K` from `wK`, decrypts and posts the receipt to `POST /dropzones/<id>/report`, so the requester's list shows whether decryption worked.
+- **Then:** the ciphertext is deleted from storage once the stream ends, even if it broke off. A released zone nobody collects within 10 minutes (`DROPZONE_COLLECT_TTL_SECONDS`) expires the same way. The browser unwraps `s` from `wS`, unwraps `K` from `wK`, decrypts and posts the receipt to `POST /dropzones/<id>/report`, so the submission's record says it was decrypted. A failed decryption isn't reported: the requester, who would read it, sees it on the page.
 
 <a id="step-dz-expiry"></a>
 
@@ -196,8 +197,8 @@ The same guarantees, direction reversed: a requester creates a one-time dropzone
 
 - **The ciphertext:** until it is downloaded, it expires, or the sender deletes it. Then it is deleted from storage.
 - **`H` and `V`:** until the release succeeds, the drop locks, it expires, or it is deleted. Whichever comes first destroys them. With `KEY_RELEASE_BURN_ON_LOCKOUT` off, a locked drop keeps them (refusing every attempt) until it expires or is deleted.
-- **The drop's record:** a neutral label ("File" or "Secret Note"), the sender's account, when it was created, its expiry, when it was opened and from which IP address, whether decryption worked, the receipt's hash, and the sender's optional private note and notification address; also the language it was sent in, which the notification is written in. Beside it stays what is left of the key share once `H` and `V` are gone (its `file_keys` row): the password's salt, the sending account, the count of wrong attempts and when it was released. All of it stays in the sender's list until the sender deletes it; there is no automatic purge.
-- **The dropzone's record:** the requester's account, when it was created, its expiry, when the request link was consumed, when it was released and collected and from which IP address, the count of wrong attempts, the password's salt, and the requester's optional memo, notification address and language. The submission's record keeps its kind (file or note), `wK`, the receipt's hash, the responder's IP and whether decryption worked. `wS`, `V` and `SV` are wiped as each step lands — on release or lockout burn, or on expiry only while the link is still unspent (a landed submission outlives the request link's deadline; expiry bounds submission, not collection). All of it stays in the requester's list until they delete the zone.
+- **The drop's record:** a neutral label ("File" or "Secret Note"), the sender's account, when it was created, its expiry, when it was opened and from which IP address, whether decryption worked, the receipt's hash, the used download ticket's hash, and the sender's optional memo and notification address; also the language it was sent in, which the notification is written in. Beside it stays what is left of the key share once `H` and `V` are gone (its `file_keys` row): the password's salt, the sending account, the count of wrong attempts and when it was released. All of it stays in the sender's list until the sender deletes it; there is no automatic purge.
+- **The dropzone's record:** the requester's account, when it was created, its expiry, when the request link was consumed, when it was released and collected and from which IP address, the count of wrong attempts, the password's salt, and the requester's optional memo, notification address and language. The submission's record keeps its kind (file or note), `wK`, the receipt's hash, the responder's IP and that it was decrypted, once it was. `wS`, `V` and `SV` are wiped as each step lands — on release or lockout burn, or on expiry only while the link is still unspent (a landed submission outlives the request link's deadline; expiry bounds submission, not collection). All of it stays in the requester's list until they delete the zone.
 - **Server logs:** every successful or wrong release attempt is logged with the requester's IP address. How long logs are kept is up to whoever runs the server.
 
 <a id="limits"></a>

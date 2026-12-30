@@ -6,7 +6,7 @@
 import { expect } from 'vitest';
 import { bytesToHex } from '../../../../static/js/lib/hex.js';
 import { initView } from '../../../../static/js/pages/view/view-page.js';
-import { makeProtocolFake } from '../protocol-fake.js';
+import { brokenOff, makeProtocolFake } from '../protocol-fake.js';
 import { ATTEMPTS_WARNING, DEFAULT_PASSWORD, addressOf, cryptoFor, inLanguage, openPage, recordProgress, recordSavedFiles, replaceInFixture, typeable, waitUntil } from './page.js';
 
 export { DEFAULT_PASSWORD, screen } from './page.js';
@@ -61,8 +61,10 @@ const WRONG_VERIFIER = 'f'.repeat(64);
  * @property {string} [password] - the share's password
  * @property {string | Bytes} [content] - what was shared
  * @property {string} [name] - the filename sealed inside the share
- * @property {'done' | 'in-progress'} [download] - in-progress holds the
- *   download until finishDownload()
+ * @property {'done' | 'in-progress' | 'breaks-off' | 'fails'} [download] - in-progress
+ *   holds the download until finishDownload(); breaks-off loses the
+ *   connection after the server started sending; fails has a proxy answer
+ *   502 after the server started sending
  * @property {'ok' | 'unsupported-format' | 'corrupted'} [share] - DOM layer only
  * @property {'ok' | 'claimed' | 'burned' | 'expired' | 'rate-limited' | 'error' | 'unreachable'} [server] -
  *   claimed: someone already decrypted it; burned: someone's wrong guesses
@@ -92,7 +94,7 @@ const WRONG_VERIFIER = 'f'.repeat(64);
  * @property {() => Promise<void>} copyMessage
  * @property {() => Promise<void>} finishDownload - let a held download arrive
  * @property {() => Promise<SavedFile>} savedFile - the one file the page saved
- * @property {() => Array<{ success: boolean, receipt: string | null }>} reportsSent - decryption reports, as sent
+ * @property {() => Array<{ success: boolean, receipt?: string, ticket?: string }>} reportsSent - decryption reports, as sent
  * @property {() => Promise<boolean | null>} decryptionRecorded - what the server recorded, once the report lands
  * @property {() => LoggedRequest[]} requestsSent - what the page sent, in order
  * @property {() => string[]} progressShown - every step and percentage the bar showed, in order
@@ -153,11 +155,14 @@ export async function openShare({
     /** @type {() => void} */
     let finishDownload = () => {};
     const downloaded = new Promise((resolve) => { finishDownload = () => resolve(undefined); });
-    if (download === 'done') finishDownload();
+    if (download !== 'in-progress') finishDownload();
     /** @type {typeof globalThis.fetch} */
     const fetch = async (input, init) => {
-        if (String(input).startsWith('/download/')) await downloaded;
-        return backend.fetch(input, init);
+        if (!String(input).startsWith('/download/')) return backend.fetch(input, init);
+        await downloaded;
+        const response = await backend.fetch(input, init);
+        if (download === 'breaks-off') return brokenOff();
+        return download === 'fails' ? new Response('Bad gateway', { status: 502 }) : response;
     };
 
     const savedFile = recordSavedFiles(page);

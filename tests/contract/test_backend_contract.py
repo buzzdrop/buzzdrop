@@ -308,6 +308,7 @@ def test_claim_download_with_ticket(backend):
     result = backend.files.claim_download_with_ticket('f1', 'ee' * 32, '1.2.3.4')
     assert result['status'] == 'forbidden'
     assert backend.files.get_by_id('f1')['downloaded_at'] is None
+    assert backend.files.get_by_id('f1')['spent_ticket_hash'] is None
     result = backend.files.claim_download_with_ticket('f1', None, '1.2.3.4')
     assert result['status'] == 'forbidden'
 
@@ -316,8 +317,11 @@ def test_claim_download_with_ticket(backend):
     stored = backend.files.get_by_id('f1')
     assert stored['downloaded_at'] is not None
     assert stored['downloaded_by_ip'] == '1.2.3.4'
-    # The claim consumed the ticket digest.
+    # The claim consumed the ticket digest: it moved to the drop's record,
+    # where it proves a failure report comes from whoever downloaded (#578).
     assert backend.files.get_key_share('f1')['ticket_hash'] is None
+    assert stored['spent_ticket_hash'] == hashlib.sha256(
+        bytes.fromhex(ticket)).hexdigest()
 
     # The spent ticket gets the same 'forbidden' as a wrong one — its
     # holder is indistinguishable once the digest is consumed (#240).
@@ -1271,14 +1275,14 @@ def test_expire_uncollected_dropzone_releases(backend):
     assert backend.files.expire_uncollected_dropzone_releases(0) == []
 
 
-def test_record_dropzone_decryption_first_write_wins(backend):
-    """The NULL-guarded conditional write — racing reports resolve to one."""
+def test_record_dropzone_decryption_writes_once(backend):
+    """The NULL-guarded conditional write — only the first report writes."""
     _consumed_zone(backend)
-    assert backend.files.record_dropzone_decryption('dz-1', True) is True
-    assert backend.files.record_dropzone_decryption('dz-1', False) is False
+    assert backend.files.record_dropzone_decryption('dz-1') is True
+    assert backend.files.record_dropzone_decryption('dz-1') is False
     assert backend.files.get_dropzone_submission(
         'dz-1')['decryption_success'] is True
-    assert backend.files.record_dropzone_decryption('nope', True) is False
+    assert backend.files.record_dropzone_decryption('nope') is False
 
 
 def test_claim_dropzone_notification_send_once(backend):

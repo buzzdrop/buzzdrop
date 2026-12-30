@@ -61,7 +61,7 @@ These routes call `_is_valid_csrf_token()` directly, with no `Authorization` exe
 - `/api/tokens/<id>/revoke`
 - `/language` (see `docs/dev/i18n.md`)
 
-The public unauthenticated POSTs (`/release`, `/report_decryption`) intentionally have no CSRF gate. The dropzone's public POSTs get the same treatment: `/dropzone/<id>/submit` (the responder needs no session; its credential is the request link's `sv` verifier) and `/dropzones/<id>/report` (its credential is the plaintext receipt, as on `/report_decryption`). Both are rate-limited per `dropzone_id` for the same reason `/release` is per `file_id` — a cross-site POST can do no more than the public flow already allows.
+The public unauthenticated POSTs (`/release`, `/report_decryption`) intentionally have no CSRF gate. The dropzone's public POSTs get the same treatment: `/dropzone/<id>/submit` (the responder needs no session; its credential is the request link's `sv` verifier) and `/dropzones/<id>/report` (its credential is the plaintext receipt, as for a success on `/report_decryption`; a failure there is proven by the download ticket, #578). Both are rate-limited per `dropzone_id` for the same reason `/release` is per `file_id` — a cross-site POST can do no more than the public flow already allows.
 
 `GET /healthz` is public on purpose as well: the image's `HEALTHCHECK` and hosts' health checks call it without a session. It has no rate limit and no CSRF gate (it is a GET that changes nothing). So that anyone may call it, it reveals only whether the database answers: `ok`, or 503 `unavailable`, with no version, config or error detail in the body. The failure is logged server-side.
 

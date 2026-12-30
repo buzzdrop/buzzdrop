@@ -57,6 +57,7 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
  *   status: 'active' | 'expired',
  *   downloaded: boolean,
  *   receiptHash: string,
+ *   spentTicketHash: string | null,
  *   decryptionSuccess: boolean | null,
  * }} FileRecord - a files row plus its stored blob (null once deleted)
  * @typedef {{
@@ -174,6 +175,7 @@ const FORBIDDEN = { error: 'Forbidden', code: 'forbidden' };
 const NOT_FOUND = { error: 'Not found', code: 'not_found' };
 const INVALID_REQUEST = { error: 'Invalid request', code: 'invalid_request' };
 const INVALID_RECEIPT = { error: 'Invalid receipt', code: 'invalid_receipt' };
+const INVALID_TICKET = { error: 'Invalid ticket', code: 'invalid_ticket' };
 const MEMO_TOO_LONG = { error: 'Memo too long', code: 'invalid_memo' };
 const RELEASED = { error: 'Already released', code: 'released' };
 const LOCKED = { error: 'Too many attempts', code: 'locked' };
@@ -530,6 +532,7 @@ export function makeProtocolFake(opts = {}) {
             status: 'active',
             downloaded: false,
             receiptHash,
+            spentTicketHash: null,
             decryptionSuccess: null,
         });
     }
@@ -650,15 +653,14 @@ export function makeProtocolFake(opts = {}) {
     /**
      * @param {Record<string, string>} headers
      * @param {FakeRequest['body']} body
-     * @returns {{ success: boolean, receipt: string } | null}
+     * @returns {{ success: boolean, proof: string } | null} - proof: the
+     *   receipt of a success, the download ticket of a failure
      */
     function decryptionReport(headers, body) {
         const report = jsonObject(headers, body);
-        const receipt = canonicalHex(report?.receipt);
-        if (typeof report?.success !== 'boolean' || !isKeyMaterial(receipt)) {
-            return null;
-        }
-        return { success: report.success, receipt };
+        if (typeof report?.success !== 'boolean') return null;
+        const proof = canonicalHex(report.success ? report.receipt : report.ticket);
+        return isKeyMaterial(proof) ? { success: report.success, proof } : null;
     }
 
     /**
@@ -837,6 +839,7 @@ export function makeProtocolFake(opts = {}) {
         const blob = file.blob ?? new Uint8Array();
         file.downloaded = true;
         file.blob = null;
+        file.spentTicketHash = key.ticketHash;
         key.ticketHash = null;
         return {
             status: 200,
@@ -924,15 +927,17 @@ export function makeProtocolFake(opts = {}) {
         if (report === null) {
             return json(400, INVALID_REQUEST);
         }
-        const { success, receipt } = report;
+        const { success, proof } = report;
         const file = state.files.get(fileId);
         if (!file) {
             return json(404, NOT_FOUND);
         }
-        const receiptBytes = Uint8Array.from(receipt.match(/../g) ?? [], (byte) => parseInt(byte, 16));
-        const digest = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', receiptBytes)));
-        if (digest !== file.receiptHash) {
+        const digest = await sha256Hex(proof);
+        if (success && digest !== file.receiptHash) {
             return json(403, INVALID_RECEIPT);
+        }
+        if (!success && digest !== file.spentTicketHash) {
+            return json(403, INVALID_TICKET);
         }
         if (file.decryptionSuccess === null) {
             file.decryptionSuccess = success;
@@ -1334,20 +1339,20 @@ export function makeProtocolFake(opts = {}) {
      */
     async function dropzoneReport(dropzoneId, headers, body) {
         const report = decryptionReport(headers, body);
-        if (report === null) {
+        // A failure isn't recorded for a dropzone (#578).
+        if (report === null || !report.success) {
             return json(400, INVALID_REQUEST);
         }
-        const { success, receipt } = report;
         const sub = state.submissions.get(dropzoneId);
         if (!sub) {
             return json(404, NOT_FOUND);
         }
         if (sub.receiptHash === null
-                || await sha256Hex(receipt) !== sub.receiptHash) {
+                || await sha256Hex(report.proof) !== sub.receiptHash) {
             return json(403, INVALID_RECEIPT);
         }
         if (sub.decryptionSuccess === null) {
-            sub.decryptionSuccess = success;
+            sub.decryptionSuccess = true;
         }
         return json(200, { status: 'recorded' });
     }
@@ -1597,4 +1602,14 @@ function browserResponse(response, url, redirected) {
     Object.defineProperty(response, 'url', { value: url });
     Object.defineProperty(response, 'redirected', { value: redirected });
     return response;
+}
+
+/** An answer whose body breaks off after its first byte. */
+export function brokenOff() {
+    return new Response(new ReadableStream({
+        start(controller) {
+            controller.enqueue(new Uint8Array([1]));
+            controller.error(new TypeError('network error'));
+        },
+    }));
 }

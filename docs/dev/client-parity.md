@@ -93,7 +93,7 @@ When a change touches a rule below, update its row in the same PR.
 | Envelope magic | `/dropzone/<id>/submit` refuses a blob that isn't `BKD1`, `/upload` one that isn't `BKV3` or is shorter than `MIN_BLOB_LENGTH`, the shortest either client writes (400 `invalid_upload`) | Fixed by #577, #590 |
 | No file | `/upload` answers 400 `invalid_upload` to the page's XHR and to a Bearer client; only a plain form post is redirected with a flash | Fixed by #577 |
 | Refusals without a `code` | Each refusal of `/release`, `/download`, `/report_decryption` and the dropzone routes now carries a `code` (`docs/dev/share-protocol.md`). The uniform answers (#240: `/download`'s 403 `forbidden`, `/release`'s 404 `not_found`) keep one fixed body each. Both clients still read the status; the lock's 429 `locked` and the rate limit's `rate_limited` are told apart as before | Fixed by #577 |
-| Failure reports | The browser's drop flow (`report(deps, null)`) and the CLI's dropzone collect send `{"success": false, "receipt": null}` when decryption fails. The server requires a valid receipt, so it always answers 400 (_tried_) and `decryption_success` is never `false`. The browser's dropzone flow sends no failure report | **Bug** #578: decide whether a failure is recorded. If not, stop sending it from both clients |
+| Failure reports | `/report_decryption` records a failed decryption proven by the download ticket (`{"success": false, "ticket": …}`), and the browser sends one when a download was spent and didn't open; `buzz` doesn't open drops. `/dropzones/<id>/report` takes only a success, and neither client sends it a failure: the requester who would read it is the one who collected | Fixed by #578 |
 
 ## Wording
 

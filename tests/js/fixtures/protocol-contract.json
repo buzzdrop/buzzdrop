@@ -503,6 +503,32 @@
           }
         },
         {
+          "name": "download",
+          "as": null,
+          "request": {
+            "method": "GET",
+            "path": [
+              "/download/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-Download-Ticket": {
+                "$ticket": "release"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/octet-stream"
+            },
+            "bodyBase64": "QktWMyBkdW1teSBjaXBoZXJ0ZXh0Li4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u"
+          }
+        },
+        {
           "name": "report",
           "as": null,
           "request": {
@@ -547,6 +573,326 @@
             },
             "json": {
               "success": false,
+              "ticket": {
+                "$ticket": "release"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "status": "recorded"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "report-failure",
+      "config": {
+        "KEY_RELEASE_MAX_ATTEMPTS": 1,
+        "KEY_RELEASE_BURN_ON_LOCKOUT": true,
+        "KEY_RELEASE_DOWNLOAD_TTL_SECONDS": 600,
+        "DROPZONE_MAX_ATTEMPTS": 3,
+        "DROPZONE_BURN_ON_LOCKOUT": false,
+        "DROPZONE_COLLECT_TTL_SECONDS": 600,
+        "NOTIFICATIONS_CONFIGURED": true
+      },
+      "steps": [
+        {
+          "name": "begin",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload/begin"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "protocol": "BKV3"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "h": "<hex64>",
+              "protocol": "BKV3"
+            }
+          }
+        },
+        {
+          "name": "upload",
+          "as": "testuser",
+          "request": {
+            "method": "POST",
+            "path": [
+              "/upload"
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-CSRF-Token": "fixture-csrf-token"
+            },
+            "form": {
+              "file_id": {
+                "$ref": "begin.file_id"
+              },
+              "key_verifier": "1111111111111111111111111111111111111111111111111111111111111111",
+              "receipt_hash": "deb0e38ced1e41de6f92e70e80c418d2d356afaaa99e26f5939dbc7d3ef4772a",
+              "protocol": "BKV3"
+            },
+            "files": {
+              "file": {
+                "filename": "drop.pdf",
+                "content": "BKV3 dummy ciphertext....................................................................."
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "file_id": "<uuid>",
+              "share_link": "http://localhost/view/<uuid>",
+              "type": "file"
+            }
+          }
+        },
+        {
+          "name": "release",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/release/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "v": "1111111111111111111111111111111111111111111111111111111111111111"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store"
+            },
+            "json": {
+              "h": "<hex64>"
+            }
+          }
+        },
+        {
+          "name": "not-downloaded",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/report_decryption/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": false,
+              "ticket": {
+                "$ticket": "release"
+              }
+            }
+          },
+          "response": {
+            "status": 403,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_ticket",
+              "error": "Invalid ticket"
+            }
+          }
+        },
+        {
+          "name": "download",
+          "as": null,
+          "request": {
+            "method": "GET",
+            "path": [
+              "/download/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "X-Requested-With": "XMLHttpRequest",
+              "X-Download-Ticket": {
+                "$ticket": "release"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/octet-stream"
+            },
+            "bodyBase64": "QktWMyBkdW1teSBjaXBoZXJ0ZXh0Li4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4u"
+          }
+        },
+        {
+          "name": "no-ticket",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/report_decryption/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": false
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
+            }
+          }
+        },
+        {
+          "name": "receipt-is-no-ticket",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/report_decryption/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": false,
+              "receipt": "3333333333333333333333333333333333333333333333333333333333333333"
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_request",
+              "error": "Invalid request"
+            }
+          }
+        },
+        {
+          "name": "wrong-ticket",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/report_decryption/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": false,
+              "ticket": "4444444444444444444444444444444444444444444444444444444444444444"
+            }
+          },
+          "response": {
+            "status": 403,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "code": "invalid_ticket",
+              "error": "Invalid ticket"
+            }
+          }
+        },
+        {
+          "name": "report-failure",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/report_decryption/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": false,
+              "ticket": {
+                "$ticket": "release"
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "status": "recorded"
+            }
+          }
+        },
+        {
+          "name": "success-after",
+          "as": null,
+          "request": {
+            "method": "POST",
+            "path": [
+              "/report_decryption/",
+              {
+                "$ref": "begin.file_id"
+              }
+            ],
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "json": {
+              "success": true,
               "receipt": "3333333333333333333333333333333333333333333333333333333333333333"
             }
           },
@@ -6082,12 +6428,13 @@
             }
           },
           "response": {
-            "status": 200,
+            "status": 400,
             "headers": {
               "Content-Type": "application/json"
             },
             "json": {
-              "status": "recorded"
+              "code": "invalid_request",
+              "error": "Invalid request"
             }
           }
         },

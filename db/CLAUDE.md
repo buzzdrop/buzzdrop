@@ -20,9 +20,10 @@ Every stored time is a UTC string from `timestamps.py` (root `CLAUDE.md`, *Times
 - `created_at`, `downloaded_at`, `expiry_at`
 - `uploaded_by` (username), `status` (active/expired), `downloaded_by_ip`
 - `decryption_success`: a bool, NULL-guarded and written once. Whichever lands first wins:
-  - a receipt-backed `record_decryption_result` report;
+  - a `record_decryption_result` report, `True` proven by the receipt or `False` by the spent ticket;
   - `False`, stamped by key-release lockout, which is a terminal never-decrypted outcome.
-- `receipt_hash`: SHA-256 of the in-plaintext decryption receipt. `/report_decryption` must present a matching receipt.
+- `receipt_hash`: SHA-256 of the in-plaintext decryption receipt. `/report_decryption` must present a matching receipt to report a success.
+- `spent_ticket_hash`: SHA-256 of the download ticket, moved here from `file_keys.ticket_hash` by the claim. `/report_decryption` must present a matching ticket to report a failure (#578). It is on this row so that it outlives the share, which an expiry burns.
 
 ## `api_tokens`
 
@@ -42,7 +43,7 @@ The server-held key-release material, one row per share (protocol: `docs/dev/sha
 - `attempts`: the failed-release counter
 - `released_at`: set once by the atomic `attempt_key_release` transaction, which also wipes `h` and `v`
 - `created_at`
-- `ticket_hash`: SHA-256 of the download ticket derived from H. Set by the winning release and consumed by `claim_download_with_ticket`; the ticket itself is never stored.
+- `ticket_hash`: SHA-256 of the download ticket derived from H. Set by the winning release and consumed by `claim_download_with_ticket`, which moves it to `files.spent_ticket_hash`; the ticket itself is never stored.
 
 How a row goes away:
 - `FileRepository.delete()` drops the row together with the file.
@@ -79,7 +80,7 @@ At most one row per zone (`dropzone_id UNIQUE`) — the responder's ciphertext p
 - `wk`: the submission key wrapped under `s`, hex (`iv ‖ AES-GCM ct`). Served to the owner with the zone metadata before collection.
 - `receipt_hash`: SHA-256 of the in-plaintext decryption receipt. `/dropzones/<id>/report` must present a matching receipt.
 - `submitted_by_ip`: the responder's IP at consume time — the requester's audit mirror of `downloaded_by_ip`
-- `decryption_success`: a bool, NULL-guarded and written once by `record_dropzone_decryption`.
+- `decryption_success`: `True` or NULL, NULL-guarded and written once by `record_dropzone_decryption`. A failure isn't recorded (#578).
 - `created_at`
 
 How rows and secrets go away:

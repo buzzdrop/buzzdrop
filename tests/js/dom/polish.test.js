@@ -387,6 +387,8 @@ describe('in Polish', () => {
             'Serwer odmówił otwarcia tej przesyłki.'],
         ['a corrupted drop', { share: /** @type {const} */ ('corrupted') },
             'Nieprawidłowe hasło albo uszkodzona przesyłka. Poproś nadawcę o ponowne wysłanie.'],
+        ['a download that broke off', { download: /** @type {const} */ ('breaks-off') },
+            'Pobieranie zostało przerwane, więc tej przesyłki nie da się już otworzyć. Poproś nadawcę o ponowne wysłanie.'],
         ['an unreachable server', { server: /** @type {const} */ ('unreachable') },
             'Nie udało się połączyć z serwerem – sprawdź połączenie i spróbuj ponownie.'],
         ['a rate-limited release', { server: /** @type {const} */ ('rate-limited') },

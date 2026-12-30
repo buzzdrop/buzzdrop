@@ -185,10 +185,9 @@ def enhance_file_display(file_dict: dict, tz_name: str = WEB_TIMEZONE,
     # decryption report (e.g. wrong password, share burned) must not fall
     # through to Active. decryption_success=False has two writers: the
     # key-release lockout (a terminal never-decrypted outcome) and a
-    # receipt-backed report, which also sets extra.decryption_reported
-    # (db/). The receipt only exists inside the ciphertext, so a reported
-    # False means the recipient decrypted, then claimed failure — show
-    # that as "reported as failed", not "Locked" (#465).
+    # report, which also sets extra.decryption_reported (db/). A reported
+    # False comes from whoever downloaded the drop and couldn't decrypt it
+    # (#578) — show that as "reported as failed", not "Locked" (#465).
     if file_dict.get('decryption_success') is True:
         status_key = 'decrypted'
     elif file_dict.get('decryption_success') is False:
