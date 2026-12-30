@@ -875,8 +875,8 @@ msgstr ""
 "korzysta, przestanie działać."
 
 #. why a new API token was refused; %(max)s is the most characters its label
-#. may have, e.g. "64". Text-direction characters are invisible ones that force
-#. text to run right to left or left to right.
+#. may have, e.g. "64". Text-direction characters are ones no one sees that
+#. force text to run right to left or left to right.
 #: templates/_users_strings.html
 #, python-format
 msgid ""
