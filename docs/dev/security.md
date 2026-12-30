@@ -65,7 +65,7 @@ The public unauthenticated POSTs (`/release`, `/report_decryption`) intentionall
 
 `GET /healthz` is public on purpose as well: the image's `HEALTHCHECK` and hosts' health checks call it without a session. It has no rate limit and no CSRF gate (it is a GET that changes nothing). So that anyone may call it, it reveals only whether the database answers: `ok`, or 503 `unavailable`, with no version, config or error detail in the body. The failure is logged server-side.
 
-The remaining dropzone routes are `@api_auth_required` (Bearer token or session cookie): `GET /api/dropzones`, `GET /api/dropzones/<id>` and `GET /dropzones/<id>/submission`. All of them, and the mutating dropzone routes above, answer 404 unless the zone's `created_by` is the caller.
+`GET /api/limits` is `@api_auth_required` (Bearer token or session cookie). The remaining dropzone routes use the same decorator: `GET /api/dropzones`, `GET /api/dropzones/<id>` and `GET /dropzones/<id>/submission`. All of them, and the mutating dropzone routes above, answer 404 unless the zone's `created_by` is the caller.
 
 ## API tokens (`tokens.py`)
 

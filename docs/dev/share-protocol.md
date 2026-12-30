@@ -10,6 +10,8 @@ Files are encrypted in the browser with the Web Crypto API (`static/js/lib/crypt
 
 ### Upload (always two-phase)
 
+Before the two phases, the CLI calls `GET /api/limits` → `{allowed_extensions, max_request_bytes, dropzone_memo_max_length, token_label_max_length}` (#569); the two lengths count Unicode code points, as the server does. The browser already receives the same limits in its templates. `buzz` uses the extension list to refuse a type before zipping or reading, and the whole-request cap to refuse a too-large drop before encrypting or minting a share (a zip's size is known only after compression); a 404 means an older server, so it keeps the old behaviour and lets `/upload` refuse. The lookup mints no share and is outside the `UPLOAD_RATE_LIMIT` bucket.
+
 1. `POST /upload/begin` → server mints `file_id` and a random share `H`, returns `{file_id, h, protocol}` (H as hex; `protocol` is the share-format version it speaks, `SHARE_PROTOCOL_VERSION` in app.py). A client must declare the version it speaks in a `protocol` form field — the browser and the CLI both send `BKV3`; a missing or mismatched declaration is refused with 400 `protocol_mismatch` before a share mints, so an outdated client fails fast instead of uploading a dead drop (#346). `/upload` runs the same check.
 2. `master = PBKDF2-SHA256(NFC(password), salt, 600k)`; `Kp = HKDF(master, salt, 'enc')`, `V = HKDF(master, salt, 'ver')`
 3. `file_key = HKDF(Kp ‖ H, salt, 'file')`; plaintext is `BKP-FIL2 ‖ receipt(32B random) ‖ name_len(2B BE) ‖ name(utf-8) ‖ data` (the receipt is the decryption proof — the server stores only its SHA-256; the name is the original filename, which reaches the recipient only through the ciphertext, #246), then AES-GCM encrypted
@@ -29,6 +31,7 @@ The server renders the BKV3 envelope salt into the view page config, so nothing 
 
 ## Routes
 
+- `/api/limits` (GET): Returns the client-visible limits above to a Bearer token or session. It creates no share, drop or dropzone, so it has no CSRF gate (as with any Bearer call, token authentication may refresh the token’s `last_used_at`); it is deliberately outside the upload rate limit, since it is only a preflight and mints no key share.
 - `/upload/begin` (POST): Mints `file_id` + server share `H` for the two-phase key-release upload. Shares the `UPLOAD_RATE_LIMIT` bucket with `/upload`. Sends `Cache-Control: no-store`, since the response carries H. With neither a Bearer token nor a session, it and the other `@api_auth_required` routes answer 401 `login_required`. Refuses a request whose `protocol` form field is missing or names a version it doesn't speak (400 `protocol_mismatch`), before the share mints (#346).
 - `/upload` (POST): Completes the key-release upload. Runs the same declaration check, before the share binds.
   - Requires the `file_id`, `key_verifier` and `receipt_hash` form fields.

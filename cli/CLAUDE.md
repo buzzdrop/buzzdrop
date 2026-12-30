@@ -14,7 +14,7 @@ A drop's `-p` and a new dropzone's password pass the browser's strength gate bef
 
 Where the CLI and the browser differ (a check, a limit, a text), and whether that is intended, is `docs/dev/client-parity.md`. A change that makes them differ, or makes them agree, updates its row.
 
-It encrypts with the same `BKV3` format as the browser and runs the same two-phase upload (`/upload/begin` → `/upload`; see `docs/dev/share-protocol.md`), with Bearer token auth. It aborts if `/upload/begin` answers 404, i.e. the server doesn't speak the key-release protocol.
+It encrypts with the same `BKV3` format as the browser and runs the same two-phase upload (`/upload/begin` → `/upload`; see `docs/dev/share-protocol.md`), with Bearer token auth. Before that it asks `GET /api/limits` for the server's extension and whole-request limits and refuses a disallowed type before zipping or reading, and a too-large drop before encrypting or minting a share (a zip's size is known only after compression, #569); a 404 means an older server and keeps the old upload-time refusal. It aborts if `/upload/begin` answers 404, i.e. the server doesn't speak the key-release protocol.
 
 Its crypto, upload and passphrase functions are part of the `docs/how-it-works.md` fingerprint; the exact list is the `'cli/buzz'` entry of `FUNCTIONS` in `tests/unit/test_how_it_works_fingerprint.py`.
 

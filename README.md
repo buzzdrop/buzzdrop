@@ -86,11 +86,12 @@ buzz file.pdf --expiry 2030-12-31T23:59+01:00   # expiry needs an explicit zone
 
 The CLI is released with the server, one version for both: use the CLI of the version your server runs, and see [CHANGELOG.md](CHANGELOG.md) for what changed. Each Release also carries `buzz.sha256` and a build-provenance attestation (`gh attestation verify ~/.local/bin/buzz -R buzzdrop/buzzdrop`).
 
-Get an API token with `POST /api/token` (see below) — it's shown once. `buzz` refuses plain `http://` servers outside localhost unless you pass `--insecure`, and it aborts against a server that doesn't answer `/upload/begin`.
+Get an API token with `POST /api/token` (see below) — it's shown once. Before encrypting, `buzz` asks `GET /api/limits` for the server's file-type and whole-request limits and refuses a drop they can't accept; a server too old to answer it is handled as before, with the refusal coming from `/upload`. `buzz` refuses plain `http://` servers outside localhost unless you pass `--insecure`, and it aborts against a server that doesn't answer `/upload/begin`.
 
 ## API tokens
 
 ```bash
+GET  /api/limits                # allowed extensions, request cap, memo and label lengths
 POST /api/token                  # any logged-in user for themselves; admins for anyone
 GET  /api/tokens                 # list your tokens
 POST /api/tokens/<id>/revoke

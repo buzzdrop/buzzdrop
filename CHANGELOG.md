@@ -24,6 +24,7 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 ### Added
 
+- **`GET /api/limits` tells API clients the server's limits, and `buzz` checks them before encrypting** (#569). The answer carries the allowed extensions, the whole-request byte cap, and the dropzone-memo and token-label lengths. `buzz` now refuses a file type the server won't take before zipping or reading it, and a file too large to fit after encryption and multipart overhead before encrypting or minting a key share (a zip's size is known only after compression); against a server too old to answer the route it keeps the old behaviour and learns from `/upload`.
 - **Buzzdrop shows its logo in new-tab tiles and home-screen shortcuts** (#534). Pages declared only a tiny favicon, so tile-style start pages (such as Speed Dial) showed a plain letter. The App now ships an SVG icon, a touch icon, 192/512 px icons and a web manifest.
 
 ### Fixed
