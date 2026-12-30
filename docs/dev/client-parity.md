@@ -42,7 +42,7 @@ When a change touches a rule below, update its row in the same PR.
 |---|---|---|---|---|
 | Dropzone memo | `maxlength=200`, counted in UTF-16 units | Cut to 200 code points without saying so | Sent as given, no warning (_tried_: 250 characters stored as 200) | **Bug** #571: refuse an over-long memo (`invalid_memo`) instead of cutting it, and check it in the CLI |
 | Drop memo | No limit on the field | No limit: a 5,000-character memo is stored (_tried_) | No `--memo` for drops | **Bug** #571: a drop's memo needs the dropzone memo's limit |
-| Counting | UTF-16 units: 200 units hold 100 emoji | Code points: 200 emoji | – | Part of the memo bug: count the same way (code points) in both |
+| Counting | UTF-16 units: 200 units hold 100 emoji | Code points: 200 emoji | – | Part of the memo bug: count the same way (code points) in both. In the browser that is `countCharacters` (`static/js/lib/count-characters.js`), as for token labels |
 
 ### Expiry
 
@@ -64,8 +64,9 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Label length | `maxlength=64` (UTF-16 units: 32 emoji) | 64 code points (64 emoji accepted, _tried_) | 64 code points, checked before login | Agree on 64; the browser counts UTF-16 units, as for memos |
-| Label characters | Explains `invalid_label` as "at most 64 characters, on one line" | Refuses anything `str.isprintable()` refuses, which is more than control characters: a ZWJ emoji (`👨‍💻`) or a non-breaking space is refused with the text "label must not contain control characters" (_tried_) | Checks only the length, so a refused label fails after login, with the server's text | **Bug** #572: decide which characters a label may hold (allow format characters such as ZWJ), word the refusal for what it refuses, and check it in the CLI before logging in |
+| Label length | 64 code points, checked before sending | 64 code points (64 emoji accepted, _tried_) | 64 code points, checked before login | Agree since #572 |
+| Label characters | Leaves them to the server; its text for `invalid_label` names the rule, except for lone surrogates, which are next to impossible to type or paste | Refuses control characters, line breaks, text-direction controls (`TOKEN_LABEL_REFUSED`) and lone surrogates (`invalid_label`). Allows the rest, such as the joiner in `👨‍💻` or a non-breaking space | The same rule (`label_refusal`), checked before login; a test compares the two for every code point | Fixed by #572. **Intended:** the browser doesn't check the characters itself. The server's refusal comes back at once and the label stays in the field, while in `buzz` it would come only after logging in |
+| Label of only invisible characters | Leaves it to the server, which stores no label | No label (`TOKEN_LABEL_INVISIBLE`): the users page shows "—" | Keeps the default label, as Enter does; a test compares the two sets for every code point | **Intended:** no label in both, and `buzz` has a default to fall back on |
 
 ### Dropzones
 
@@ -90,7 +91,7 @@ When a change touches a rule below, update its row in the same PR.
 | What | Where | Verdict |
 |---|---|---|
 | Note text that isn't valid base64 | Both decode strictly (`b64decode(validate=True)`) and refuse it: `/upload` 400 `invalid_upload`, `/dropzone/<id>/submit` 400 `invalid_submission` | Fixed by #577 |
-| Envelope magic | `/dropzone/<id>/submit` refuses a blob that isn't `BKD1`, `/upload` one that isn't `BKV3` with its whole salt (400 `invalid_upload`) | Fixed by #577 |
+| Envelope magic | `/dropzone/<id>/submit` refuses a blob that isn't `BKD1`, `/upload` one that isn't `BKV3` or is shorter than `MIN_BLOB_LENGTH`, the shortest either client writes (400 `invalid_upload`) | Fixed by #577, #590 |
 | No file | `/upload` answers 400 `invalid_upload` to the page's XHR and to a Bearer client; only a plain form post is redirected with a flash | Fixed by #577 |
 | Refusals without a `code` | Each refusal of `/release`, `/download`, `/report_decryption` and the dropzone routes now carries a `code` (`docs/dev/share-protocol.md`). The uniform answers (#240: `/download`'s 403 `forbidden`, `/release`'s 404 `not_found`) keep one fixed body each. Both clients still read the status; the lock's 429 `locked` and the rate limit's `rate_limited` are told apart as before | Fixed by #577 |
 | Failure reports | The browser's drop flow (`report(deps, null)`) and the CLI's dropzone collect send `{"success": false, "receipt": null}` when decryption fails. The server requires a valid receipt, so it always answers 400 (_tried_) and `decryption_success` is never `false`. The browser's dropzone flow sends no failure report | **Bug** #578: decide whether a failure is recorded. If not, stop sending it from both clients |

@@ -1032,6 +1032,15 @@ _WORDS = [
 TOKEN_FILE = os.path.expanduser('~/.buzz_token')
 # The server's limit on a token label (TOKEN_LABEL_MAX_LENGTH in tokens.py).
 TOKEN_LABEL_MAX_LENGTH = 64
+# The characters the server refuses in one (tokens.py, #572): control
+# characters, line breaks and the characters that force a text direction.
+TOKEN_LABEL_REFUSED = re.compile('[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]')
+# A label made only of these looks empty, so the server takes it as none
+# (tokens.py).
+TOKEN_LABEL_INVISIBLE = re.compile(
+    r'[ \xa0\u00ad\u034f\u061c\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f'
+    r'\u202f\u205f-\u2065\u206a-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8'
+    r'\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]*')
 
 # ---------------------------------------------------------------------------
 # Crypto wire format (shared with static/js/lib/crypto.js).
@@ -1454,14 +1463,15 @@ NOT_UTF8_REFUSAL = ("Error: the password is not valid UTF-8 — "
                      "set your terminal to UTF-8 and type it again.")
 
 
-def _not_utf8(password: str) -> bool:
-    """True for a password from argv with bytes that aren't UTF-8 (Linux).
+def _not_utf8(text: str) -> bool:
+    """True for a password or a token label with bytes that aren't UTF-8 (Linux).
 
-    Python decodes them as surrogate escapes, which the key derivation
-    can't encode (#546), as with names (#552).
+    Python decodes them, from argv or typed at a prompt, as surrogate
+    escapes. The key derivation can't encode those (#546), as with names
+    (#552), and the server refuses them in a label (#572).
     """
     try:
-        password.encode('utf-8')
+        text.encode('utf-8')
     except UnicodeEncodeError:
         return True
     return False
@@ -1552,6 +1562,22 @@ def _error_field(resp, field: str, default=None):
         return _NOT_JSON
 
 
+def label_refusal(label: str) -> str | None:
+    """Return why the server would refuse a trimmed token label, or None.
+
+    The same rule as normalize_token_label in tokens.py, which the tests
+    hold it to.
+    """
+    if len(label) > TOKEN_LABEL_MAX_LENGTH:
+        return f"Error: the label can be at most {TOKEN_LABEL_MAX_LENGTH} characters."
+    if TOKEN_LABEL_REFUSED.search(label):
+        return ("Error: the label can't contain control characters, line breaks "
+                "or text-direction controls.")
+    if _not_utf8(label):
+        return "Error: the label isn't valid UTF-8 text."
+    return None
+
+
 def setup_token(server_override: str = None,
                 insecure: bool = False) -> tuple[str, str]:
     """
@@ -1588,12 +1614,17 @@ def setup_token(server_override: str = None,
         sys.exit(1)
 
     # The label names the token on the users page, so its owner can tell
-    # which one to revoke (#368). Enter keeps one naming this machine. It is
-    # checked here, before logging in, so a long one costs no second run.
+    # which one to revoke (#368). Enter, or a label no one could see, keeps one
+    # naming this machine. It is checked here, so a refused one stops setup
+    # before it logs in; that includes an invisible one over the length limit,
+    # which the server refuses too, so the default doesn't replace it.
     default_label = f"buzz CLI on {socket.gethostname()}"[:TOKEN_LABEL_MAX_LENGTH]
-    label = input(f"Token label [{default_label}]: ").strip() or default_label
-    if len(label) > TOKEN_LABEL_MAX_LENGTH:
-        print(f"Error: the label can be at most {TOKEN_LABEL_MAX_LENGTH} characters.", file=sys.stderr)
+    label = input(f"Token label [{default_label}]: ").strip()
+    if TOKEN_LABEL_INVISIBLE.fullmatch(label) and not label_refusal(label):
+        label = default_label
+    refusal = label_refusal(label)
+    if refusal:
+        print(refusal, file=sys.stderr)
         sys.exit(1)
 
     session = requests.Session()
