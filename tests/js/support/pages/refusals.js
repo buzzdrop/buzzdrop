@@ -20,7 +20,7 @@ import { openShare, screen as viewScreen } from './view.js';
 /**
  * A code's place on the list: the page has words of its own for it (`text`),
  * says what it says of any refusal (`generic`, why), or says nothing (`silent`, why).
- * @typedef {{ status: number, text?: string, generic?: string, silent?: string, fields?: Record<string, number> }} ListedCode
+ * @typedef {{ status: number, text?: string, generic?: string, silent?: string, fields?: { attempts_remaining: number } }} ListedCode
  */
 
 // Paths, not URLs: under the happy-dom environment the global URL is happy-dom's.
@@ -70,7 +70,7 @@ const collectSubmission = (route) => async (/** @type {Refusal} */ refusal) => {
  * '' for nothing, when the user does what calls it and it is refused.
  * @type {Record<string, { fixture: string, whatThePageSays: (refusal: Refusal) => Promise<string> }>}
  */
-export const PAGES = {
+const PAGES = {
     'POST /upload/begin': { fixture: 'index--files', whatThePageSays: sendDrop('/upload/begin') },
     'POST /upload': { fixture: 'index--files', whatThePageSays: sendDrop('/upload') },
     'POST /release/<file_id>': { fixture: 'view--text', whatThePageSays: openDrop('/release') },
@@ -109,23 +109,42 @@ export const PAGES = {
     'POST /api/token': {
         fixture: 'users--admin',
         async whatThePageSays(refusal) {
-            const users = openUsersPage({ server: refusal });
+            const users = openUsersPage({ refusal });
             await users.generateToken('testuser');
             return alerts(usersScreen);
         },
     },
 };
 
+/** The routes a page is known to call. */
+export const PAGE_ROUTES = Object.keys(PAGES);
+
+/** The server's own words, which no page shows. */
+const ENGLISH_ERROR = 'What the server says to API clients';
+
+/** A code no page knows, as an error handler answers it. */
+const UNKNOWN = { code: 'server_error', listed: { status: 500 } };
+
+/**
+ * What the page says when `route` refuses with `code`, as the list has it;
+ * without one, with a code the page doesn't know.
+ * @param {string} route
+ * @param {{ code: string, listed: ListedCode }} [refusal]
+ */
+export function saidOf(route, { code, listed: { status, fields } } = UNKNOWN) {
+    return PAGES[route].whatThePageSays({ status, body: { error: ENGLISH_ERROR, code, ...fields } });
+}
+
 /**
  * The words at `path` in the page strings a fixture was rendered with, e.g.
  * 'composer.refusals.file_too_large'. Throws when there are none.
- * @param {string} fixture
+ * @param {string} route - whose page's strings
  * @param {string} path
- * @param {Record<string, number>} [fields] - of the refusal; an `attempts_remaining` picks a plural form
+ * @param {ListedCode['fields']} [fields] - of the refusal; an `attempts_remaining` picks a plural form
  * @returns {string}
  */
-export function wordsAt(fixture, path, fields) {
-    const { document } = browserView(loadFixture(fixture));
+export function wordsAt(route, path, fields) {
+    const { document } = browserView(loadFixture(PAGES[route].fixture));
     const sections = path.split('.');
     const key = /** @type {string} */ (sections.pop());
     const strings = sections.reduce((table, name) => table.section(name),

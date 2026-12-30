@@ -1,8 +1,8 @@
 """The server and `buzz` give every shared case its outcome (#579).
 
 tests/parity/cases.json lists inputs and what every part of Buzzdrop must
-make of them; tests/js/dom/parity.test.js runs the same list against the
-browser. A rule changed in one part alone fails here or there. The passwords,
+make of them; tests/js/parity.test.js and tests/js/dom/parity.test.js run
+the same list against the browser. A rule changed in one part alone fails here or there. The passwords,
 which the server never sees, are in tests/unit/test_cli_password_strength.py.
 """
 import argparse
@@ -167,10 +167,13 @@ def test_the_cli_judges_a_dropzones_memo(monkeypatch, capsys, case):
 
 
 @cases('labels')
-def test_the_cli_judges_a_label(case):
-    # setup_token() trims what is typed, then asks label_refusal().
-    refusal = buzz.label_refusal(text_of(case, tokens.TOKEN_LABEL_MAX_LENGTH).strip())
-    assert (ACCEPTED if refusal is None else REFUSED) == cli_outcome(case)
+def test_the_cli_judges_a_label(monkeypatch, capsys, case):
+    label = text_of(case, tokens.TOKEN_LABEL_MAX_LENGTH)
+    monkeypatch.setattr('builtins.input', lambda prompt: label if 'label' in prompt else 'testuser')
+    monkeypatch.setattr('getpass.getpass', lambda _prompt: 'password')
+    monkeypatch.setattr(buzz._requests(), 'Session', _go_ahead)  # it would log in now
+
+    assert _outcome_of(lambda: buzz.setup_token('https://buzz.example')) == cli_outcome(case)
 
 
 @cases('expiries')

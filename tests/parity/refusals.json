@@ -68,7 +68,7 @@
         "rate_limited": {"status": 429, "text": "view.throttled"}
       }
     },
-    "POST /report_decryption/<file_id>": {"unshown": "the page doesn't wait for the answer: the drop is already open or lost"},
+    "POST /report_decryption/<file_id>": {"unshown": "no words for the answer: the drop is already open or lost, and after a lost download its status only tells the page which of the two endings of /download to show"},
     "POST /api/dropzones": {
       "unknown": "dropzones.refusals.create_failed",
       "codes": {

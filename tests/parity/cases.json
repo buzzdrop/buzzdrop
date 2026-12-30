@@ -1,6 +1,6 @@
 {
   "about": {
-    "all": "Inputs every part of Buzzdrop must judge alike (docs/dev/client-parity.md, Keeping them in step). tests/integration/test_parity.py runs them against the server and the CLI, tests/js/dom/parity.test.js against the browser; passwords have their own tests, tests/js/passphrase.test.js and tests/unit/test_cli_password_strength.py.",
+    "all": "Inputs every part of Buzzdrop must judge alike (docs/dev/client-parity.md, Keeping them in step). tests/integration/test_parity.py runs them against the server and the CLI, tests/js/parity.test.js and tests/js/dom/parity.test.js against the browser; passwords have their own tests, tests/js/passphrase.test.js and tests/unit/test_cli_password_strength.py.",
     "passwords": "The strength assessPassword (static/js/lib/passphrase.js) and assess_password (cli/buzz) give, and its bits to two decimals, so within bits_tolerance.",
     "outcome": "In every other list: accepted, or the code the server refuses with. except: the parts that give another outcome on purpose, each with its reason in the note; impossible: the part can't be given that input.",
     "names": "File names, on a server that allows allowed_extensions. extension: what a client reads from the name and sends as drop.<extension>.",
@@ -592,6 +592,26 @@
     }
   ],
   "labels": [
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "after": "\u0085",
+      "outcome": "accepted",
+      "except": {
+        "browser": "invalid_label"
+      },
+      "note": "a next-line character (U+0085) at the end of the longest: Python trims it and JavaScript does not, so the browser counts it"
+    },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "after": "\ufeff",
+      "outcome": "invalid_label",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "a byte order mark (U+FEFF) at the end of the longest: JavaScript trims it and Python does not, so the browser sends the label without it"
+    },
     {
       "text": "",
       "outcome": "accepted",

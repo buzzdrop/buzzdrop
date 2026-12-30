@@ -7,6 +7,7 @@ it. tests/js/dom/refusals.test.js then holds each page to the list, so a code
 with no words fails there, unless the list says why the page explains it
 generically.
 """
+import argparse
 import ast
 import json
 from pathlib import Path
@@ -20,7 +21,7 @@ buzz = import_buzz()
 
 ROOT = Path(__file__).parents[2]
 # What refuses: the routes with what they call, and their guards.
-SOURCES = ('app.py', 'auth/decorators.py')
+SOURCES = ('app.py', *(str(path.relative_to(ROOT)) for path in sorted((ROOT / 'auth').rglob('*.py'))))
 # The calls that are given a code, and which argument it is.
 CODE_ARGUMENT = {'_fail': 1, 'SubmitRefusal': 1, 'NotificationPreferenceError': 1}
 RATE_LIMITED = 'rate_limited'  # handle_rate_limit, for a route with a limit
@@ -41,6 +42,8 @@ def _definitions():
                 for target in node.targets:
                     if isinstance(target, ast.Name):
                         found[target.id] = node
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                found[node.target.id] = node
     return found
 
 
@@ -55,6 +58,9 @@ def _keys(node):
 
 def _refusals_in(node):
     """The JSON refusals written in ``node``: the dict literals with an `error`."""
+    for part in ast.walk(node):
+        if isinstance(part, ast.Call) and any(keyword.arg == 'error' for keyword in part.keywords):
+            raise AssertionError(f'line {part.lineno}: write a refusal as a dict literal, which this test reads')
     return [keys for part in ast.walk(node) if isinstance(part, ast.Dict)
             for keys in [_keys(part)] if 'error' in keys]
 
@@ -66,6 +72,8 @@ def _codes_written_in(node):
     for part in ast.walk(node):
         if isinstance(part, ast.Call) and isinstance(part.func, ast.Name) and part.func.id in CODE_ARGUMENT:
             values.append(part.args[CODE_ARGUMENT[part.func.id]])
+        elif isinstance(part, ast.Assign) and getattr(part.targets[0], 'id', None) == 'code' and isinstance(part.value, ast.Constant):
+            values.append(part.value)
     for value in values:
         if isinstance(value, ast.Constant):
             yield value.value
@@ -96,8 +104,9 @@ def _routes():
     """Each route that refuses in JSON, as 'METHOD /rule', with its codes."""
     routes = {}
     for rule in app.url_map.iter_rules():
-        if rule.endpoint not in DEFINITIONS:  # Flask's own static route
+        if rule.endpoint == 'static':  # Flask's own
             continue
+        assert rule.endpoint in DEFINITIONS, f'{rule.endpoint}: add the module that defines it to SOURCES'
         codes = _codes_of(rule.endpoint, set())
         if codes and _is_rate_limited(rule.endpoint):
             codes.add(RATE_LIMITED)
@@ -128,8 +137,8 @@ def test_the_list_has_every_code_a_route_refuses_with(route):
         return
     codes = set(listed.get('codes', {}))
     assert ROUTES[route] - codes == set(), 'not on the list'
-    # A page may have words of its own for what an error handler answers.
-    assert codes - ROUTES[route] <= set(REFUSALS['any_route']['codes']), 'no longer answered'
+    # The 413 handler's, for which the two pages that send files have words.
+    assert codes - ROUTES[route] <= {'file_too_large'}, 'no longer answered'
 
 
 def test_the_list_has_every_code_any_route_may_answer():
@@ -157,22 +166,114 @@ def _recorded_refusals():
 
 
 def test_the_list_has_each_status_app_py_was_recorded_answering():
-    wrong = [recorded for recorded in _recorded_refusals()
-             for route, code, status in [recorded]
+    wrong = [(route, code, status) for route, code, status in _recorded_refusals()
              if 'codes' in REFUSALS['routes'][route]
              and REFUSALS['routes'][route]['codes'][code]['status'] != status]
     assert wrong == []
 
 
-class _Refusal:
-    def __init__(self, status, code):
+# --- buzz ------------------------------------------------------------------------
+
+ERROR = 'What the server says'
+WS = 'ee' * buzz._WRAPPED_KEY_LEN
+ZONE = {'salt': 'aa' * buzz._SALT_LEN, 'status': 'active', 'link_consumed_at': 'then',
+        'submission': {'type': 'text', 'wk': WS}}
+
+
+class _Answer:
+    def __init__(self, status, body):
         self.status_code = status
-        self._body = {'error': 'Why not', 'code': code}
+        self.ok = status < 400
+        self._body = body
 
     def json(self):
         return self._body
 
 
-@pytest.mark.parametrize('code', sorted(set().union(*ROUTES.values())))
-def test_the_cli_shows_every_code(code):
-    assert buzz._refusal_text(_Refusal(400, code)) == f'Server returned 400: Why not ({code})'
+def _zone_command(run):
+    """A `buzz dropzone` command, refused by the route whose path ends as given."""
+    def refused(monkeypatch, route, refusal):
+        method, rule = route.split(' ')
+        path = rule.replace('<dropzone_id>', 'dz-1')
+
+        def answer(asked_method, _server, _token, asked_path, **_kwargs):
+            if (asked_method, asked_path) == (method, path):
+                return refusal
+            return _Answer(200, {'ws': WS} if asked_path.endswith('/release') else ZONE)
+        monkeypatch.setattr(buzz, '_dropzone_request', answer)
+        monkeypatch.setattr(buzz, 'read_token_file', lambda **_kwargs: ('token', 'https://buzz.example'))
+        run(argparse.Namespace(
+            server=None, insecure=False, password='maple-orbit-violin-cactus-ember-lagoon',
+            notify=False, expiry=None, memo=None, dropzone_id='dz-1', output=None))
+    return refused
+
+
+def _upload(monkeypatch, _route, refusal):
+    monkeypatch.setattr(buzz._requests().Session, 'send', lambda *_args, **_kwargs: refusal)
+    buzz.upload('https://buzz.example', 'token', 'a.txt', b'sealed', 'id', 'cc' * 32, 'dd' * 32)
+
+
+def _call(verb, call):
+    def refused(monkeypatch, _route, refusal):
+        monkeypatch.setattr(buzz._requests(), verb, lambda *_args, **_kwargs: refusal)
+        call('https://buzz.example', 'token')
+    return refused
+
+
+# The routes `buzz` calls with its token, and what calls them. The token
+# setup's POST /api/token is in tests/integration/test_cli_setup_token.py.
+CLI_CALLS = {
+    'GET /api/limits': _call('get', buzz.server_limits),
+    'POST /upload/begin': _call('post', buzz.upload_begin),
+    'POST /upload': _upload,
+    'POST /api/dropzones': _zone_command(buzz.cmd_dropzone_create),
+    'GET /api/dropzones': _zone_command(buzz.cmd_dropzone_list),
+    'GET /api/dropzones/<dropzone_id>': _zone_command(buzz.cmd_dropzone_collect),
+    'POST /dropzones/<dropzone_id>/release': _zone_command(buzz.cmd_dropzone_collect),
+    'GET /dropzones/<dropzone_id>/submission': _zone_command(buzz.cmd_dropzone_collect),
+    'POST /dropzones/<dropzone_id>/delete': _zone_command(buzz.cmd_dropzone_delete),
+}
+# A Bearer client has no session, so it never gets these.
+SESSION_CODES = {'csrf_failed', 'login_required'}
+# What `buzz` says in words of its own, by code; any other is printed as it came.
+CLI_WORDS = {
+    'protocol_mismatch': 'the share protocol versions differ',
+    'not_found': 'dropzone not found',
+    'incorrect_password': 'incorrect password (2 attempts remaining)',
+    'no_submission': 'no submission has arrived yet',
+    'released': 'already released',
+    'expired': 'this dropzone has expired',
+    'collected': 'already collected',
+    'claimed': 'did not accept the collect ticket',
+    'locked': 'this dropzone is locked',
+    'forbidden': 'dropzone is not released',
+}
+# The two of those that depend on the route as well.
+PRINTED_AS_IT_CAME = {
+    ('POST /dropzones/<dropzone_id>/release', 'not_found'),
+    ('GET /dropzones/<dropzone_id>/submission', 'not_found'),
+}
+STATUSES = {'GET /api/limits': 401, 'GET /api/dropzones': 401}  # routes no page shows
+
+
+@pytest.mark.parametrize('route, code', [
+    (route, code) for route in CLI_CALLS for code in sorted(ROUTES[route] - SESSION_CODES)])
+def test_the_cli_has_an_answer_for_every_code(monkeypatch, capsys, route, code):
+    listed = REFUSALS['routes'][route].get('codes', {}).get(code, {})
+    status = listed.get('status') or STATUSES[route]
+    refusal = _Answer(status, {'error': ERROR, 'code': code, **listed.get('fields', {})})
+
+    with pytest.raises(SystemExit) as exit_:
+        CLI_CALLS[route](monkeypatch, route, refusal)
+
+    assert exit_.value.code == 1
+    said = capsys.readouterr().err
+    as_it_came = f'Server returned {status}: {ERROR} ({code})'
+    if code == 'invalid_token':
+        assert 'authentication failed' in said or as_it_came in said
+    elif code == 'rate_limited' and route.endswith('/release'):
+        assert 'too many tries in a short time' in said
+    elif code in CLI_WORDS and (route, code) not in PRINTED_AS_IT_CAME:
+        assert CLI_WORDS[code] in said
+    else:
+        assert as_it_came in said
