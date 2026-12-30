@@ -23,14 +23,14 @@ export const EXPIRES_AT = '2099-01-01T00:00:00.000000+00:00';
 
 /**
  * @typedef {object} UsersOptions
- * @property {'ok' | 'forbidden' | 'badLabel' | 'unexplained' | 'signedOut' | 'proxyPage' | 'unreachable'} [server] -
+ * @property {'ok' | 'forbidden' | 'badLabel' | 'unexplained' | 'signedOut' | 'proxyPage' | 'unreachable' | { status: number, body: object }} [server] -
  *   forbidden: the server refuses the token, as it does a session that is no
  *   longer an admin's; badLabel: it refuses the label (for a character it
  *   can't hold); unexplained: it refuses with a code the page doesn't
  *   know; signedOut: the session has expired, so json_login_required refuses
  *   it; proxyPage: a proxy in front of the app answers with its own page
  *   instead of a token; unreachable: the request fails before any answer, as
- *   fetch does offline
+ *   fetch does offline; or the refusal itself
  * @property {'en' | 'pl'} [language] - the language the browser asked for
  */
 
@@ -66,7 +66,7 @@ export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
         if (server === 'proxyPage') {
             return new window.Response('<!DOCTYPE html><title>Proxy sign-in</title>', { status: 200, headers: { 'Content-Type': 'text/html' } });
         }
-        /** @type {Record<Exclude<typeof server, 'unreachable' | 'proxyPage'>, [number, object]>} */
+        /** @type {Record<Exclude<typeof server, 'unreachable' | 'proxyPage' | object>, [number, object]>} */
         const answers = {
             ok: [201, { token: TOKEN, expires_at: EXPIRES_AT }],
             forbidden: [403, { error: 'Admin access required to generate tokens for other users', code: 'admin_required' }],
@@ -74,7 +74,7 @@ export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
             signedOut: [401, { error: 'Login required', code: 'login_required' }],
             unexplained: [500, { error: 'Something new went wrong', code: 'something_new' }],
         };
-        const [status, body] = answers[server];
+        const [status, body] = typeof server === 'object' ? [server.status, server.body] : answers[server];
         return new window.Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     };
     initUsers(window.document, { fetch });

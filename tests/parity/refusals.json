@@ -1,0 +1,171 @@
+{
+  "about": {
+    "all": "The codes each JSON route refuses with, and what the page that calls it says (docs/dev/client-parity.md, Keeping them in step). tests/unit/test_refusal_codes.py holds the list to app.py, tests/js/dom/refusals.test.js the pages to the list.",
+    "unknown": "The page's words for a code it doesn't know, as a path in its page strings (templates/_*_strings.html).",
+    "codes": "status, and one of: text, the page's own words for the code; generic, why the page answers it with the words of unknown; silent, why it says nothing. fields: what else the refusal's body has.",
+    "unshown": "Why no page shows any refusal of the route."
+  },
+  "any_route": {
+    "generic": "from the error handlers, for what no route refuses itself; a page that has words for one lists it under the route",
+    "codes": ["file_too_large", "not_found", "server_error", "http_error", "bad_request", "unauthorized", "forbidden", "method_not_allowed", "not_acceptable", "request_timeout", "conflict", "gone", "length_required", "precondition_failed", "uri_too_long", "unsupported_media_type", "range_not_satisfiable", "unprocessable_entity", "request_header_fields_too_large", "not_implemented", "bad_gateway", "service_unavailable", "gateway_timeout"]
+  },
+  "routes": {
+    "POST /upload/begin": {
+      "unknown": "composer.refusals.handshake_refused",
+      "codes": {
+        "login_required": {"status": 401, "text": "composer.refusals.login_required"},
+        "invalid_token": {"status": 401, "generic": "only a Bearer token gets it, and the page sends none"},
+        "csrf_failed": {"status": 403, "text": "composer.refusals.csrf_failed"},
+        "protocol_mismatch": {"status": 400, "generic": "the page and the server are one version; only a page open across an upgrade gets it"},
+        "rate_limited": {"status": 429, "text": "composer.refusals.rate_limited"}
+      }
+    },
+    "POST /upload": {
+      "unknown": "composer.refusals.send_failed",
+      "codes": {
+        "login_required": {"status": 401, "text": "composer.refusals.login_required"},
+        "invalid_token": {"status": 401, "generic": "only a Bearer token gets it, and the page sends none"},
+        "csrf_failed": {"status": 403, "text": "composer.refusals.csrf_failed"},
+        "protocol_mismatch": {"status": 400, "generic": "the page and the server are one version; only a page open across an upgrade gets it"},
+        "file_too_large": {"status": 413, "text": "composer.refusals.file_too_large"},
+        "type_not_allowed": {"status": 400, "text": "composer.refusals.type_not_allowed"},
+        "invalid_memo": {"status": 400, "text": "composer.refusals.invalid_memo"},
+        "invalid_expiry": {"status": 400, "text": "composer.refusals.invalid_expiry"},
+        "notifications_unconfigured": {"status": 400, "text": "composer.refusals.notifications_unconfigured"},
+        "account_email_missing": {"status": 400, "text": "composer.refusals.account_email_missing"},
+        "account_email_invalid": {"status": 400, "text": "composer.refusals.account_email_invalid"},
+        "notification_email_mismatch": {"status": 400, "text": "composer.refusals.notification_email_mismatch"},
+        "invalid_upload": {"status": 400, "generic": "the page's own code writes what it refuses, so nobody using it can put it right"},
+        "share_unavailable": {"status": 409, "generic": "the share the page was just given is gone or used: sending again gets a new one"},
+        "share_not_owned": {"status": 403, "generic": "the share the page was just given is another account's: sending again gets a new one"},
+        "upload_failed": {"status": 500, "generic": "the server failed to store the drop: nothing to say but to try again"},
+        "rate_limited": {"status": 429, "text": "composer.refusals.rate_limited"}
+      }
+    },
+    "POST /release/<file_id>": {
+      "unknown": "view.gone.refused",
+      "codes": {
+        "invalid_request": {"status": 400, "generic": "the page's own code writes what it refuses, so nobody using it can put it right"},
+        "incorrect_password": {
+          "status": 403,
+          "text": "view.attemptsRemaining",
+          "fields": {"attempts_remaining": 2}
+        },
+        "not_found": {"status": 404, "text": "view.gone.missing"},
+        "released": {"status": 410, "text": "view.gone.claimed"},
+        "expired": {"status": 410, "text": "view.gone.missing"},
+        "locked": {"status": 429, "text": "view.gone.locked"},
+        "rate_limited": {"status": 429, "text": "view.throttled"}
+      }
+    },
+    "GET /download/<file_id>": {
+      "unknown": "view.gone.interrupted",
+      "codes": {
+        "forbidden": {"status": 403, "text": "view.gone.claimed"},
+        "method_not_allowed": {"status": 405, "generic": "it answers HEAD, which the page never sends"},
+        "downloaded": {"status": 410, "text": "view.gone.claimed"},
+        "expired": {"status": 410, "text": "view.gone.missing"},
+        "rate_limited": {"status": 429, "text": "view.throttled"}
+      }
+    },
+    "POST /report_decryption/<file_id>": {"unshown": "the page doesn't wait for the answer: the drop is already open or lost"},
+    "POST /api/dropzones": {
+      "unknown": "dropzones.refusals.create_failed",
+      "codes": {
+        "login_required": {"status": 401, "text": "dropzones.refusals.login_required"},
+        "invalid_token": {"status": 401, "generic": "only a Bearer token gets it, and the page sends none"},
+        "csrf_failed": {"status": 403, "text": "dropzones.refusals.csrf_failed"},
+        "invalid_dropzone": {"status": 400, "generic": "the page's own code writes what it refuses, so nobody using it can put it right"},
+        "invalid_memo": {"status": 400, "text": "dropzones.refusals.invalid_memo"},
+        "invalid_expiry": {"status": 400, "text": "dropzones.refusals.invalid_expiry"},
+        "notifications_unconfigured": {"status": 400, "text": "dropzones.refusals.notifications_unconfigured"},
+        "account_email_missing": {"status": 400, "text": "dropzones.refusals.account_email_missing"},
+        "account_email_invalid": {"status": 400, "text": "dropzones.refusals.account_email_invalid"},
+        "notification_email_mismatch": {"status": 400, "text": "dropzones.refusals.notification_email_mismatch"},
+        "rate_limited": {"status": 429, "text": "dropzones.refusals.rate_limited"}
+      }
+    },
+    "GET /api/dropzones": {"unshown": "no page calls it: the index page is rendered with the dropzones"},
+    "GET /api/dropzones/<dropzone_id>": {
+      "unknown": "collect.gone.refused",
+      "codes": {
+        "login_required": {"status": 401, "generic": "asked for right after the release, which needed the same session"},
+        "invalid_token": {"status": 401, "generic": "only a Bearer token gets it, and the page sends none"},
+        "not_found": {"status": 404, "text": "collect.gone.missing"}
+      }
+    },
+    "POST /dropzone/<dropzone_id>/submit": {
+      "unknown": "respond.refusals.invalid_submission",
+      "codes": {
+        "invalid_submission": {"status": 400, "generic": "the page's own code writes what it refuses, so nobody using it can put it right"},
+        "file_too_large": {"status": 413, "text": "respond.refusals.file_too_large"},
+        "not_found": {"status": 404, "text": "respond.refusals.not_found"},
+        "invalid_link": {"status": 403, "text": "respond.refusals.invalid_link"},
+        "consumed": {"status": 410, "text": "respond.refusals.consumed"},
+        "expired": {"status": 410, "text": "respond.refusals.expired"},
+        "submit_failed": {"status": 500, "text": "respond.refusals.submit_failed"},
+        "rate_limited": {"status": 429, "text": "respond.refusals.rate_limited"}
+      }
+    },
+    "POST /dropzones/<dropzone_id>/release": {
+      "unknown": "collect.gone.refused",
+      "codes": {
+        "login_required": {"status": 401, "text": "collect.sessionExpired"},
+        "invalid_token": {"status": 401, "generic": "only a Bearer token gets it, and the page sends none"},
+        "csrf_failed": {"status": 403, "text": "collect.sessionExpired"},
+        "invalid_request": {"status": 400, "generic": "the page's own code writes what it refuses, so nobody using it can put it right"},
+        "not_found": {"status": 404, "text": "collect.gone.missing"},
+        "incorrect_password": {
+          "status": 403,
+          "text": "collect.attemptsRemaining",
+          "fields": {"attempts_remaining": 2}
+        },
+        "no_submission": {"status": 409, "text": "collect.noSubmission"},
+        "released": {"status": 410, "text": "collect.gone.collected"},
+        "expired": {"status": 410, "text": "collect.gone.missing"},
+        "locked": {"status": 429, "text": "collect.gone.locked"},
+        "rate_limited": {"status": 429, "text": "collect.throttled"}
+      }
+    },
+    "GET /dropzones/<dropzone_id>/submission": {
+      "unknown": "collect.gone.refused",
+      "codes": {
+        "login_required": {"status": 401, "text": "collect.sessionExpired"},
+        "invalid_token": {"status": 401, "generic": "only a Bearer token gets it, and the page sends none"},
+        "not_found": {"status": 404, "text": "collect.gone.missing"},
+        "forbidden": {"status": 403, "generic": "the dropzone isn't released, and the page asks only right after it released it"},
+        "claimed": {"status": 410, "text": "collect.gone.collected"},
+        "collected": {"status": 410, "text": "collect.gone.collected"},
+        "expired": {"status": 410, "text": "collect.gone.missing"}
+      }
+    },
+    "POST /dropzones/<dropzone_id>/report": {"unshown": "the page doesn't wait for the answer: the submission is already open"},
+    "POST /dropzones/<dropzone_id>/delete": {
+      "unknown": "dropzones.refusals.delete_failed",
+      "codes": {
+        "login_required": {"status": 401, "text": "dropzones.refusals.login_required"},
+        "invalid_token": {"status": 401, "generic": "only a Bearer token gets it, and the page sends none"},
+        "csrf_failed": {"status": 403, "text": "dropzones.refusals.csrf_failed"},
+        "not_found": {"status": 404, "silent": "the dropzone is gone, which is what Delete is for"}
+      }
+    },
+    "POST /api/token": {
+      "unknown": "users.failed",
+      "codes": {
+        "login_required": {"status": 401, "text": "users.refusals.login_required"},
+        "csrf_failed": {"status": 403, "text": "users.refusals.csrf_failed"},
+        "admin_required": {"status": 403, "text": "users.refusals.admin_required"},
+        "unknown_user": {"status": 404, "text": "users.refusals.unknown_user"},
+        "invalid_label": {"status": 400, "text": "users.refusals.invalid_label"},
+        "invalid_request": {"status": 400, "generic": "the page's own code writes what it refuses, so nobody using it can put it right"},
+        "invalid_expiry_days": {"status": 400, "generic": "the page sends no expires_in_days"},
+        "rate_limited": {"status": 429, "text": "users.refusals.rate_limited"}
+      }
+    },
+    "GET /api/tokens": {"unshown": "no page calls it: the users page is rendered with the tokens"},
+    "POST /api/tokens/<int:token_id>/revoke": {"unshown": "the users page posts a form, which gets a flash and a redirect"},
+    "GET /api/user/files/status": {"unshown": "a background refresh of the drop list: on a refusal the rows stay as they are"},
+    "GET /api/limits": {"unshown": "no page calls it: the limits are rendered into the pages"},
+    "POST /auth/session": {"unshown": "for a sign-in backend whose page exchanges a credential; no page of the App calls it"}
+  }
+}

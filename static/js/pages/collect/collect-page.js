@@ -62,7 +62,8 @@ function failureOutcome(err) {
         err instanceof Error ? err : null);
     const code = e && (e.serverCode || e.code);
     if (e && typeof e.attemptsRemaining === 'number') return { kind: 'retry', remaining: e.attemptsRemaining };
-    // Before the bare 403 below: a CSRF refusal never looked at the password.
+    // Before the bare 403 below: neither of these looked at the password.
+    if (code === 'forbidden') return { kind: 'gone', reason: 'refused' };
     if (code === 'login_required' || code === 'csrf_failed') return { kind: 'sessionExpired' };
     if (e && e.status === 403) return { kind: 'retry', remaining: null };
     if (code === 'no_submission') return { kind: 'noSubmission' };

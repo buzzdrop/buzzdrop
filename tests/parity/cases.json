@@ -1,5 +1,12 @@
 {
-  "about": "Inputs every part of Buzzdrop must judge alike (docs/dev/client-parity.md, Keeping them in step). passwords: the strength assessPassword (static/js/lib/passphrase.js) and assess_password (cli/buzz) give, and its bits to two decimals, so within bits_tolerance.",
+  "about": {
+    "all": "Inputs every part of Buzzdrop must judge alike (docs/dev/client-parity.md, Keeping them in step). tests/integration/test_parity.py runs them against the server and the CLI, tests/js/dom/parity.test.js against the browser; passwords have their own tests, tests/js/passphrase.test.js and tests/unit/test_cli_password_strength.py.",
+    "passwords": "The strength assessPassword (static/js/lib/passphrase.js) and assess_password (cli/buzz) give, and its bits to two decimals, so within bits_tolerance.",
+    "outcome": "In every other list: accepted, or the code the server refuses with. except: the parts that give another outcome on purpose, each with its reason in the note; impossible: the part can't be given that input.",
+    "names": "File names, on a server that allows allowed_extensions. extension: what a client reads from the name and sends as drop.<extension>.",
+    "text": "A memo or a label is text, or fill repeated (the limit + past_limit) times between before and after, so that no case holds a copy of the limit.",
+    "expiries": "raw as an API client or --expiry gives it, judged at now. The browser's field holds the same moment as wall-clock time."
+  },
   "bits_tolerance": 0.005,
   "passwords": [
     {
@@ -367,6 +374,445 @@
       "strength": "strong",
       "bits": 87.75,
       "note": "an accent left as a mark: one character, the pool widened"
+    }
+  ],
+  "allowed_extensions": [
+    "pdf",
+    "jpg",
+    "gz",
+    "readme"
+  ],
+  "names": [
+    {
+      "name": "report.pdf",
+      "extension": "pdf",
+      "outcome": "accepted",
+      "note": "an allowed extension"
+    },
+    {
+      "name": "PHOTO.JPG",
+      "extension": "jpg",
+      "outcome": "accepted",
+      "note": "in capitals"
+    },
+    {
+      "name": "backup.tar.gz",
+      "extension": "gz",
+      "outcome": "accepted",
+      "note": "two extensions: the last one counts"
+    },
+    {
+      "name": "invoice.pdf.exe",
+      "extension": "exe",
+      "outcome": "type_not_allowed",
+      "note": "an allowed extension before the last one"
+    },
+    {
+      "name": "invoice.exe.pdf",
+      "extension": "pdf",
+      "outcome": "accepted",
+      "note": "another extension before an allowed one"
+    },
+    {
+      "name": "setup.exe",
+      "extension": "exe",
+      "outcome": "type_not_allowed",
+      "note": "an extension that is not allowed"
+    },
+    {
+      "name": "Zdjęcie z wakacji 🏖.jpg",
+      "extension": "jpg",
+      "outcome": "accepted",
+      "note": "spaces and letters outside ASCII in the name"
+    },
+    {
+      "name": "report.pdż",
+      "extension": "pdż",
+      "outcome": "type_not_allowed",
+      "note": "a letter outside ASCII in the extension"
+    },
+    {
+      "name": "report.pdf ",
+      "extension": "pdf ",
+      "outcome": "type_not_allowed",
+      "note": "a space after the extension"
+    },
+    {
+      "name": "report.",
+      "extension": "",
+      "outcome": "type_not_allowed",
+      "note": "nothing after the last dot"
+    },
+    {
+      "name": "Makefile",
+      "extension": "makefile",
+      "outcome": "type_not_allowed",
+      "note": "no dot: the whole name is the extension"
+    },
+    {
+      "name": "README",
+      "extension": "readme",
+      "outcome": "accepted",
+      "except": {
+        "cli": "refused"
+      },
+      "note": "no dot, a name that is an allowed extension: the CLI never sends a full name as an extension (#465)"
+    },
+    {
+      "name": ".pdf",
+      "extension": "pdf",
+      "outcome": "accepted",
+      "except": {
+        "cli": "refused"
+      },
+      "note": "a dotfile named as an allowed extension: the CLI never sends a full name as an extension (#465)"
+    }
+  ],
+  "memos": [
+    {
+      "text": "",
+      "outcome": "accepted",
+      "note": "empty"
+    },
+    {
+      "text": "   ",
+      "outcome": "accepted",
+      "note": "only spaces"
+    },
+    {
+      "text": "x",
+      "outcome": "accepted",
+      "note": "one character"
+    },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "outcome": "accepted",
+      "note": "the longest"
+    },
+    {
+      "fill": "x",
+      "past_limit": 1,
+      "outcome": "invalid_memo",
+      "note": "one character too long"
+    },
+    {
+      "fill": "ż",
+      "past_limit": 0,
+      "outcome": "accepted",
+      "note": "the longest, in letters of two bytes"
+    },
+    {
+      "fill": "ż",
+      "past_limit": 1,
+      "outcome": "invalid_memo",
+      "note": "one letter of two bytes too long"
+    },
+    {
+      "fill": "🔑",
+      "past_limit": 0,
+      "outcome": "accepted",
+      "note": "the longest, in emoji: two UTF-16 units each, one character"
+    },
+    {
+      "fill": "🔑",
+      "past_limit": 1,
+      "outcome": "invalid_memo",
+      "note": "one emoji too long"
+    },
+    {
+      "fill": "x",
+      "past_limit": -3,
+      "after": "👨\u200d💻",
+      "outcome": "accepted",
+      "note": "the longest, an emoji joined from two counting each part and the joiner"
+    },
+    {
+      "fill": "x",
+      "past_limit": -2,
+      "after": "👨\u200d💻",
+      "outcome": "invalid_memo",
+      "note": "one character too long with a joined emoji"
+    },
+    {
+      "fill": "x",
+      "past_limit": -2,
+      "after": "z\u0307",
+      "outcome": "accepted",
+      "note": "the longest, a combining accent counting as a character"
+    },
+    {
+      "fill": "x",
+      "past_limit": -1,
+      "after": "z\u0307",
+      "outcome": "invalid_memo",
+      "note": "one character too long with a combining accent"
+    },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "before": "  ",
+      "after": "  ",
+      "outcome": "accepted",
+      "note": "the longest, with spaces around it, which are not counted"
+    },
+    {
+      "fill": "x",
+      "past_limit": -2,
+      "before": "x\n",
+      "outcome": "accepted",
+      "note": "the longest, with a line break, which is one character"
+    },
+    {
+      "fill": "x",
+      "past_limit": -1,
+      "before": "x\n",
+      "outcome": "invalid_memo",
+      "note": "one character too long with a line break"
+    },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "after": "\u0085",
+      "outcome": "accepted",
+      "except": {
+        "browser": "invalid_memo"
+      },
+      "note": "a next-line character (U+0085) at the end of the longest: Python trims it and JavaScript does not, so the browser counts it"
+    },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "after": "\ufeff",
+      "outcome": "invalid_memo",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "a byte order mark (U+FEFF) at the end of the longest: JavaScript trims it and Python does not, so the browser sends the memo without it"
+    }
+  ],
+  "labels": [
+    {
+      "text": "",
+      "outcome": "accepted",
+      "note": "empty"
+    },
+    {
+      "text": "   ",
+      "outcome": "accepted",
+      "note": "only spaces"
+    },
+    {
+      "text": "x",
+      "outcome": "accepted",
+      "note": "one character"
+    },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "outcome": "accepted",
+      "note": "the longest"
+    },
+    {
+      "fill": "x",
+      "past_limit": 1,
+      "outcome": "invalid_label",
+      "note": "one character too long"
+    },
+    {
+      "fill": "ż",
+      "past_limit": 0,
+      "outcome": "accepted",
+      "note": "the longest, in letters of two bytes"
+    },
+    {
+      "fill": "ż",
+      "past_limit": 1,
+      "outcome": "invalid_label",
+      "note": "one letter of two bytes too long"
+    },
+    {
+      "fill": "🔑",
+      "past_limit": 0,
+      "outcome": "accepted",
+      "note": "the longest, in emoji: two UTF-16 units each, one character"
+    },
+    {
+      "fill": "🔑",
+      "past_limit": 1,
+      "outcome": "invalid_label",
+      "note": "one emoji too long"
+    },
+    {
+      "fill": "x",
+      "past_limit": -3,
+      "after": "👨\u200d💻",
+      "outcome": "accepted",
+      "note": "the longest, an emoji joined from two counting each part and the joiner"
+    },
+    {
+      "fill": "x",
+      "past_limit": -2,
+      "after": "👨\u200d💻",
+      "outcome": "invalid_label",
+      "note": "one character too long with a joined emoji"
+    },
+    {
+      "fill": "x",
+      "past_limit": -2,
+      "after": "z\u0307",
+      "outcome": "accepted",
+      "note": "the longest, a combining accent counting as a character"
+    },
+    {
+      "fill": "x",
+      "past_limit": -1,
+      "after": "z\u0307",
+      "outcome": "invalid_label",
+      "note": "one character too long with a combining accent"
+    },
+    {
+      "fill": "x",
+      "past_limit": 0,
+      "before": "  ",
+      "after": "  ",
+      "outcome": "accepted",
+      "note": "the longest, with spaces around it, which are not counted"
+    },
+    {
+      "text": "laptop 👨\u200d💻",
+      "outcome": "accepted",
+      "note": "an emoji joined from two"
+    },
+    {
+      "text": "backup\u00a0job",
+      "outcome": "accepted",
+      "note": "a non-breaking space"
+    },
+    {
+      "text": "\u200b\u2060",
+      "outcome": "accepted",
+      "note": "only invisible characters: no label"
+    },
+    {
+      "text": "backup\njob",
+      "outcome": "invalid_label",
+      "except": {
+        "browser": "impossible"
+      },
+      "note": "a line break; a one-line field drops it"
+    },
+    {
+      "text": "backup\tjob",
+      "outcome": "invalid_label",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "a tab: the browser leaves the characters to the server, whose refusal it shows"
+    },
+    {
+      "text": "backup\u2028job",
+      "outcome": "invalid_label",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "a line separator (U+2028): the browser leaves the characters to the server, whose refusal it shows"
+    },
+    {
+      "text": "backup\u202ejob",
+      "outcome": "invalid_label",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "a right-to-left override (U+202E): the browser leaves the characters to the server, whose refusal it shows"
+    },
+    {
+      "text": "backup\u200fjob",
+      "outcome": "accepted",
+      "note": "a right-to-left mark (U+200F), which is allowed"
+    },
+    {
+      "text": "backup\ud83d",
+      "outcome": "invalid_label",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "half an emoji, which UTF-8 cannot carry: the browser leaves the characters to the server, whose refusal it shows"
+    }
+  ],
+  "now": "2026-06-15T12:00:00Z",
+  "expiries": [
+    {
+      "raw": "",
+      "outcome": "accepted",
+      "except": {
+        "cli": "refused"
+      },
+      "note": "none given; --expiry with an empty value is a slip, such as an unset variable in a script"
+    },
+    {
+      "raw": "2026-06-15T12:00:00Z",
+      "outcome": "invalid_expiry",
+      "note": "now: it has come"
+    },
+    {
+      "raw": "2026-06-15T11:59:59.999Z",
+      "outcome": "invalid_expiry",
+      "note": "a millisecond ago"
+    },
+    {
+      "raw": "2026-06-15T12:00:00.001Z",
+      "outcome": "accepted",
+      "note": "a millisecond ahead"
+    },
+    {
+      "raw": "2026-06-15T14:00:00+02:00",
+      "outcome": "invalid_expiry",
+      "note": "now, in a zone ahead of UTC"
+    },
+    {
+      "raw": "2026-06-15T08:01:00-04:00",
+      "outcome": "accepted",
+      "note": "a minute ahead, in a zone behind UTC"
+    },
+    {
+      "raw": "2026-06-16T12:00",
+      "outcome": "invalid_expiry",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "a wall-clock time that is ahead, but in no zone: the browser reads it in the viewer's zone and sends the moment"
+    },
+    {
+      "raw": "soon",
+      "outcome": "invalid_expiry",
+      "note": "not a time"
+    },
+    {
+      "raw": "2028-02-29T12:00:00Z",
+      "outcome": "accepted",
+      "note": "a leap day"
+    },
+    {
+      "raw": "2027-02-29T12:00:00Z",
+      "outcome": "invalid_expiry",
+      "except": {
+        "browser": "impossible"
+      },
+      "note": "29 February in a year without one; the field can't hold it"
+    },
+    {
+      "raw": "9999-12-31T23:59:59.999Z",
+      "outcome": "accepted",
+      "note": "the last millisecond UTC can name"
+    },
+    {
+      "raw": "9999-12-31T19:00:00-05:00",
+      "outcome": "invalid_expiry",
+      "except": {
+        "browser": "accepted"
+      },
+      "note": "in year 9999 in its own zone, past it in UTC: the browser leaves it to the server, whose refusal it shows"
     }
   ]
 }

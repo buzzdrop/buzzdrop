@@ -151,6 +151,8 @@ export async function openCollectPage({
             await waitUntil(() => expect(backend.state.submissions.get(zoneId)?.decryptionSuccess).not.toBeNull());
             return backend.state.submissions.get(zoneId)?.decryptionSuccess ?? null;
         },
+        /** The server, for a refusal a test puts on it. */
+        backend,
         zoneId,
     };
 }

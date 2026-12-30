@@ -69,6 +69,13 @@ Don't give an imported constant another name in the test.
 
 Prove a boundary test before you commit it: move the limit in the code by one unit, see the test fail, and put it back. When the limit in the code turns out to be wrong, open an issue for it rather than pinning the wrong value.
 
+## Shared cases (`parity/`)
+
+`docs/dev/client-parity.md` §Keeping them in step says what holds the browser, the server and `buzz` together.
+
+- `parity/cases.json`: inputs all three must judge alike. A change to a rule on passwords, names, memos, token labels or expiries changes its cases, and then every part that fails.
+- `parity/refusals.json`: every `code` a route refuses with, and what the page says. A new `code` in `app.py` fails `unit/test_refusal_codes.py` until it is listed, then `js/dom/refusals.test.js` until the page has words for it.
+
 ## Browser-JS tests (`js/`)
 
 **`docs/frontend-test-strategy.md` is the locked spec.** It covers layers, runners, the page-script refactor, DOM fixtures, the protocol fake, the scenario catalogue, page drivers, accessibility-first queries, E2E and CI. Read it before adding or changing any JS test or test harness.

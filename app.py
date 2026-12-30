@@ -1219,7 +1219,7 @@ MAX_STATUS_IDS = 50
 def user_file_statuses():
     requested_ids = list(dict.fromkeys(request.args.getlist('id')))
     if len(requested_ids) > MAX_STATUS_IDS:
-        return {'error': 'Too many file IDs'}, 400
+        return {'error': 'Too many file IDs', 'code': 'too_many_ids'}, 400
 
     current_user = get_current_user()
     files = file_repo.get_user_files_by_ids(current_user['username'], requested_ids)
@@ -1430,10 +1430,11 @@ def list_api_tokens_route():
     requested_username = request.args.get('username') or current_username
 
     if requested_username != current_username and not current_user.get('is_admin', False):
-        return {'error': 'Admin access required to list tokens for other users'}, 403
+        return {'error': 'Admin access required to list tokens for other users',
+                'code': 'admin_required'}, 403
 
     if requested_username not in users:
-        return {'error': 'Unknown user'}, 404
+        return {'error': 'Unknown user', 'code': 'unknown_user'}, 404
 
     return {'tokens': list_api_tokens(requested_username)}, 200
 
@@ -1455,19 +1456,20 @@ def revoke_api_token_route(token_id):
 
     if not token:
         if wants_json:
-            return {'error': 'Token not found'}, 404
+            return {'error': 'Token not found', 'code': 'not_found'}, 404
         flash(_('API token not found'))
         return redirect(url_for('manage_users' if current_user.get('is_admin', False) else 'index'))
 
     if token['username'] != current_username and not current_user.get('is_admin', False):
         if wants_json:
-            return {'error': 'Admin access required to revoke tokens for other users'}, 403
+            return {'error': 'Admin access required to revoke tokens for other users',
+                    'code': 'admin_required'}, 403
         flash(_('Admin access required'))
         return redirect(url_for('index'))
 
     if not _is_valid_csrf_token():
         if wants_json:
-            return {'error': 'CSRF validation failed'}, 403
+            return {'error': 'CSRF validation failed', 'code': 'csrf_failed'}, 403
         flash(_('Invalid request'))
         return redirect(url_for('manage_users' if current_user.get('is_admin', False) else 'index'))
 

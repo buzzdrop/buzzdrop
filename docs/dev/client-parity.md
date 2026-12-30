@@ -42,6 +42,7 @@ When a change touches a rule below, update its row in the same PR.
 |---|---|---|---|---|
 | Memo length (dropzone and drop) | Refused over 200 before anything is sent (`data-max-characters` on the field) | 400 `invalid_memo` over 200 (`MEMO_MAX_LENGTH`) | `buzz dropzone create --memo` refuses before anything is sent (`MEMO_MAX_LENGTH`, held to the server's by a test); no `--memo` for drops | Fixed by #571 |
 | Counting | Code points (`countCharacters`, `static/js/lib/count-characters.js`), as for token labels; a line break is one | Code points; a line break is one, though a form sends it as CRLF (`_normalize_memo`) | Code points, a line break is one | Fixed by #571 |
+| Spaces around it, for a memo and a token label | Dropped by `trim()`: also a byte order mark (U+FEFF), not a next-line character (U+0085) or U+001C–U+001F | Dropped by `strip()`: the reverse | As the server | **Intended**: no keyboard types these characters. With one at the end of a text of exactly the limit, the browser refuses what the server would take (U+0085), or sends the text without it (U+FEFF) |
 
 ### Expiry
 
@@ -49,6 +50,8 @@ When a change touches a rule below, update its row in the same PR.
 |---|---|---|---|---|
 | Must name a moment | Sends `toISOString()` of the local time | Refuses a time without a zone (`invalid_expiry`) | Refuses one without a zone, before sending (_tried_) | Agree |
 | Half-filled field | A `datetime-local` that isn't complete has the value `""` and `validity.badInput`; both forms refuse it with the `invalid_expiry` text and send nothing (`lib/format.js` `expiryOf`) | – | – | Agree since #573: a field the browser can't read is refused, never sent as no expiry |
+| None given | An empty field is no expiry | An empty `expiry` is no expiry | Leave out `--expiry`; an empty one is refused | **Intended**: an empty `--expiry` is a slip, such as an unset variable in a script, and the drop would go out without the expiry asked for |
+| Past the year 9999 in UTC | Left to the server, whose refusal has the same text | Refused (`invalid_expiry`, #526) | Refused before sending | **Intended**: such a date is a slip, and the refusal comes back at once |
 | In the past | Refused, now included, with the `invalid_expiry` text; nothing is sent | Refuses a moment at or before now (`invalid_expiry`, `timestamps.parse_upcoming_expiry`), before the share is bound | Refuses one at or before now, before sending | Agree since #573: a drop or dropzone that expires before it is sent is born dead. The browser checks against its own clock, the server against its own, so a skewed clock may still be refused by the server |
 
 ### Notifications
@@ -119,9 +122,19 @@ PBKDF2 iterations (600,000), salt (16 bytes), IV (12), receipt (32), the 65,535-
 
 ## Keeping them in step
 
-Tracked in #579.
+Since #579, tests hold the three parts together. A change that makes them differ fails one of them.
 
-1. **One list of cases.** `tests/parity/cases.json` holds inputs and the outcome every part must give (accepted, or refused with a `code`): passwords (#546: run by `tests/js/passphrase.test.js` and `tests/unit/test_cli_password_strength.py`), names and extensions, memos, labels, expiries. `pytest` runs it against the server (test client) and the CLI's functions, `vitest` against the browser's. A rule that changes in one part then fails the other two.
-2. **The server tells clients its limits.** The browser gets `ALLOWED_EXTENSIONS`, `MAX_CONTENT_LENGTH` and the memo and label limits from the template; the CLI gets them from `GET /api/limits` and refuses a disallowed type or too-large drop before it encrypts (#569). A server too old to answer the route leaves the CLI with the old upload-time refusal.
-3. **Every refusal has a `code`, and every client has an answer for every code.** A test lists the codes `app.py` can return and fails while a code has no text in the browser's string table it reaches, unless it is marked as one the page explains generically. The CLI shows the code.
+1. **One list of cases.** `tests/parity/cases.json` holds inputs and the outcome every part must give: accepted, or refused with a `code`.
+
+   | Cases | Server | CLI | Browser |
+   |---|---|---|---|
+   | Passwords (#546) | – | `tests/unit/test_cli_password_strength.py` | `tests/js/passphrase.test.js` |
+   | Names and extensions, expiries | `tests/integration/test_parity.py` | the same file | `tests/js/parity.test.js` |
+   | Memos (a drop's and a dropzone's), token labels | `tests/integration/test_parity.py` | the same file (`buzz` has no memo for a drop) | `tests/js/dom/parity.test.js` |
+
+   A client that differs on purpose is named in the case's `except`, with the reason in its `note` and in a row above. The server never has an exception. A case never writes a limit down: it says how far past the limit it goes (`past_limit`), and each test takes the limit from the code.
+2. **The server tells clients its limits.** The browser gets `ALLOWED_EXTENSIONS`, `MAX_CONTENT_LENGTH` and the memo and label limits from the template; the CLI gets the extensions and the size from `GET /api/limits` and refuses a disallowed type or too-large drop before it encrypts (#569). A server too old to answer the route leaves the CLI with the old upload-time refusal.
+3. **Every refusal has a `code`, and every client has an answer for every code.** `tests/parity/refusals.json` lists, per route, each code with its status and the page's words for it, or why the page explains it generically. `tests/unit/test_refusal_codes.py` reads the codes out of `app.py` and fails while the list lacks one, or while a JSON refusal has no `code`. `tests/js/dom/refusals.test.js` refuses each page with each code and fails while the page says anything but the words listed. The CLI shows the server's `error` and `code`.
 4. **A row here per rule.** A PR that adds or changes a rule updates its row, as `wiki/features.md` is kept for features.
+
+To add a rule: put its cases in `cases.json`, with both sides of its limit (`tests/CLAUDE.md` §Boundaries), and run them in all three parts. To add a refusal: give it a `code`, list the code in `refusals.json`, and write its words in the page's `templates/_*_strings.html`, or the reason it needs none.
