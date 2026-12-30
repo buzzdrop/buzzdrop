@@ -216,6 +216,7 @@ describe('collect page', () => {
             ['the collect window closed', 'collect-window-closed', 'This submission can no longer be collected.'],
             ['the wrapped key can\'t be fetched', 'key-unavailable', 'This submission can no longer be collected.'],
             ['the server fails', 'error', 'The server refused to release this submission.'],
+            ['the server says the zone isn\'t released', 'not-released', 'The server refused to release this submission.'],
         ]))('%s', async (_, server, message) => {
             const page = await openCollectPage({ server });
 

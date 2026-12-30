@@ -31,6 +31,7 @@ export const EXPIRES_AT = '2099-01-01T00:00:00.000000+00:00';
  *   it; proxyPage: a proxy in front of the app answers with its own page
  *   instead of a token; unreachable: the request fails before any answer, as
  *   fetch does offline
+ * @property {{ status: number, body: object }} [refusal] - what the server answers instead, for refusals.js
  * @property {'en' | 'pl'} [language] - the language the browser asked for
  */
 
@@ -45,7 +46,7 @@ const WORDS = {
  * lets them through, so a test can look at the page while one is in flight.
  * @param {UsersOptions} [options]
  */
-export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
+export function openUsersPage({ server = 'ok', refusal, language = 'en' } = {}) {
     const page = openPage(inLanguage('users--admin', language), { path: '/users' });
     const { window, screen, user } = page;
     /** @type {SentRequest[]} */
@@ -74,7 +75,7 @@ export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
             signedOut: [401, { error: 'Login required', code: 'login_required' }],
             unexplained: [500, { error: 'Something new went wrong', code: 'something_new' }],
         };
-        const [status, body] = answers[server];
+        const [status, body] = refusal ? [refusal.status, refusal.body] : answers[server];
         return new window.Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     };
     initUsers(window.document, { fetch });

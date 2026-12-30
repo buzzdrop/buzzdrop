@@ -164,6 +164,8 @@ export async function openRespondPage({
         submission: () => backend.state.submissions.get(zoneId),
         /** The secret in the link's fragment, hex. */
         secret,
+        /** The server, for a refusal a test puts on it. */
+        backend,
         zoneId,
     };
 }

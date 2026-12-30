@@ -456,6 +456,17 @@ export function openUploadPage({
             if (memo !== undefined) await user.type(sendPanel().getByLabelText(/^Memo/), typeable(memo));
             if (notify) await user.click(screen.getByRole('checkbox', { name: /^Notify me when this is opened/ }));
         },
+        /**
+         * Paste a memo into a form's memo field.
+         * @param {'send' | 'dropzone'} form
+         * @param {string} memo
+         */
+        async pasteMemo(form, memo) {
+            const panel = form === 'send' ? sendPanel()
+                : within(screen.getByRole('tabpanel', { name: words.views.new_dropzone }));
+            await user.click(panel.getByLabelText(/^Memo/));
+            await user.paste(memo);
+        },
         /** The most characters the New drop form's memo field says a memo may have. */
         sendMemoLimit: () => Number(sendPanel().getByLabelText(/^Memo/).dataset.maxCharacters),
         /**

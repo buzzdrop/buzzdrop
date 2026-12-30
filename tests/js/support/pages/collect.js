@@ -37,11 +37,12 @@ const WORDS = {
  * @property {number} [maxAttempts] - wrong passwords before the zone locks (DROPZONE_MAX_ATTEMPTS)
  * @property {'open' | 'locked'} [zone] - locked: the page as the server renders it once locked
  * @property {'ok' | 'unsupported-format' | 'corrupted'} [sealed]
- * @property {'ok' | 'nothing-submitted' | 'already-released' | 'already-collected' | 'expired' | 'deleted'
+ * @property {'ok' | 'nothing-submitted' | 'already-released' | 'already-collected' | 'expired' | 'deleted' | 'not-released'
  *   | 'collect-window-closed' | 'key-unavailable' | 'locked-out' | 'rate-limited'
  *   | 'logged-out' | 'stale-session' | 'error' | 'unreachable'} [server] -
  *   already-released: another session won the release; already-collected: the
- *   blob was taken after this release; collect-window-closed: the release
+ *   blob was taken after this release; not-released: the server says the zone
+ *   isn't released when this page asks for the submission; collect-window-closed: the release
  *   sat uncollected too long; key-unavailable: the zone is deleted in another
  *   tab just after this page wins the release, so its wrapped key can't be
  *   fetched; locked-out: earlier wrong passwords used up every attempt since
@@ -151,6 +152,8 @@ export async function openCollectPage({
             await waitUntil(() => expect(backend.state.submissions.get(zoneId)?.decryptionSuccess).not.toBeNull());
             return backend.state.submissions.get(zoneId)?.decryptionSuccess ?? null;
         },
+        /** The server, for a refusal a test puts on it. */
+        backend,
         zoneId,
     };
 }
@@ -206,6 +209,7 @@ const SITUATIONS = {
         backend.state.dropzones.delete(zoneId);
         backend.state.submissions.delete(zoneId);
     },
+    'not-released': ({ backend }) => backend.failNext('/dropzones/<id>/submission', { status: 403, body: { error: 'Forbidden', code: 'forbidden' } }),
     'locked-out': ({ zone, maxAttempts }) => { zone.attempts = maxAttempts; },
     'rate-limited': ({ backend }) => backend.failNext(RELEASE_ROUTE, 429),
     'logged-out': ({ backend }) => { backend.state.user = null; },

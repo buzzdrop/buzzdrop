@@ -16,7 +16,7 @@ from conftest import (
     CSRF_TOKEN, ENVELOPE, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT,
     TICK, dropzone_payload, envelope, multipart_request,
 )
-from tokens import TOKEN_LABEL_MAX_LENGTH
+from tokens import TOKEN_LABEL_MAX_LENGTH, generate_api_token
 
 
 def login(client, username='testuser', password='password'):
@@ -483,7 +483,7 @@ def test_drop_statuses_of_one_drop_too_many(client):
     ids = [f'file-{i}' for i in range(app_module.MAX_STATUS_IDS + 1)]
     response = client.get(url_for('user_file_statuses', id=ids))
     assert response.status_code == 400
-    assert response.get_json() == {'error': 'Too many file IDs'}
+    assert response.get_json() == {'error': 'Too many file IDs', 'code': 'too_many_ids'}
 
 
 # --- @api_auth_required, with no Bearer token and no session ----------------
@@ -943,3 +943,43 @@ def test_dropzone_report_with_another_receipt(client, dropzone):
                            json={'success': True, 'receipt': 'cd' * 32})
     assert response.status_code == 403
     assert response.get_json() == INVALID_RECEIPT
+
+
+# --- The token routes API clients read (#579) --------------------------------
+
+@pytest.fixture
+def admins_token_id(app, tokens_store):
+    """The id of a token of the admin's, which testuser may not touch."""
+    with app.app_context():
+        generate_api_token('adminuser')
+        return tokens_store.get_by(username='adminuser')['doc_id']
+
+
+def test_listing_another_users_tokens_without_admin(client):
+    login(client)
+    response = client.get('/api/tokens?username=adminuser')
+    assert_refused(response, 403, 'admin_required', 'Admin access required to list tokens for other users')
+
+
+def test_listing_the_tokens_of_an_unknown_user(client):
+    login(client, 'adminuser', 'adminpass')
+    assert_refused(client.get('/api/tokens?username=nobody'), 404, 'unknown_user', 'Unknown user')
+
+
+def test_revoking_a_token_that_does_not_exist(client, csrf_headers, tokens_store):
+    login(client)
+    response = client.post('/api/tokens/1/revoke', headers=csrf_headers)
+    assert_refused(response, 404, 'not_found', 'Token not found')
+
+
+def test_revoking_another_users_token_without_admin(client, csrf_headers, admins_token_id):
+    login(client)
+    response = client.post(f'/api/tokens/{admins_token_id}/revoke', headers=csrf_headers)
+    assert_refused(response, 403, 'admin_required', 'Admin access required to revoke tokens for other users')
+
+
+def test_revoking_a_token_without_csrf(client, admins_token_id):
+    login(client, 'adminuser', 'adminpass')
+    response = client.post(f'/api/tokens/{admins_token_id}/revoke',
+                           headers={'X-Requested-With': 'XMLHttpRequest'})
+    assert_refused(response, 403, 'csrf_failed', 'CSRF validation failed')

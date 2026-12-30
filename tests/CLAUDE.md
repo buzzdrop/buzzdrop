@@ -69,11 +69,18 @@ Don't give an imported constant another name in the test.
 
 Prove a boundary test before you commit it: move the limit in the code by one unit, see the test fail, and put it back. When the limit in the code turns out to be wrong, open an issue for it rather than pinning the wrong value.
 
+## Shared cases (`parity/`)
+
+`docs/dev/client-parity.md` §Keeping them in step says what holds the browser, the server and `buzz` together.
+
+- `parity/cases.json`: inputs all three must judge alike. A change to a rule on passwords, names, memos, token labels or expiries changes its cases, and then every part that fails.
+- `parity/refusals.json`: every `code` a route refuses with, and what the page says. `refusal_scan.py` reads them out of the server's source, and fails on a refusal in a shape it doesn't know: write it as the others are, or teach the scan, with a case in `unit/test_refusal_scan.py`. A new `code` or a changed status fails `unit/test_refusal_codes.py` until it is listed, then `js/dom/refusals.test.js` until the page has words for it, and `unit/test_cli_refusals.py` holds `buzz` to it.
+
 ## Browser-JS tests (`js/`)
 
 **`docs/frontend-test-strategy.md` is the locked spec.** It covers layers, runners, the page-script refactor, DOM fixtures, the protocol fake, the scenario catalogue, page drivers, accessibility-first queries, E2E and CI. Read it before adding or changing any JS test or test harness.
 
-DOM and JS-integration tests drive each page through its driver in `tests/js/support/pages/`. They query only by role, label or text (Testing Library), never by id or class.
+DOM and JS-integration tests drive each page through its driver in `tests/js/support/pages/`. They query only by role, label or text (Testing Library), never by id or class. The one exception is the page strings (`page-strings-json`, read by `refusals.js`): a JSON island has no role, label or visible text.
 
 ## Mutation testing
 
