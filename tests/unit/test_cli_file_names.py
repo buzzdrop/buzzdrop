@@ -155,3 +155,25 @@ def test_an_empty_folder_goes_on_to_the_key_share(monkeypatch, capsys, tmp_path)
     folder.mkdir()
 
     _run_main(monkeypatch, capsys, str(folder), ends=_Spent)
+
+
+@pytest.mark.parametrize('name', ['README', '.pdf', 'report.'])
+def test_a_name_with_no_real_extension_is_told_when_zipping_helps(monkeypatch, capsys, tmp_path, name):
+    source = tmp_path / name
+    source.write_bytes(b'x')
+
+    err = _run_main(monkeypatch, capsys, str(source))
+
+    assert f'{name} has no real extension' in err
+    assert 'zip it (-z) if the server allows .zip' in err  # a default server doesn't (#568)
+
+
+def test_help_says_zipping_needs_a_server_that_allows_it(monkeypatch, capsys):
+    monkeypatch.setattr('sys.argv', ['buzz', '--help'])
+    with pytest.raises(SystemExit):
+        buzz.main()
+
+    help_text = ' '.join(capsys.readouterr().out.split())  # argparse wraps to the terminal's width
+
+    assert 'Only works when the server allows the .zip extension' in help_text
+    assert 'blocked extensions' not in help_text
