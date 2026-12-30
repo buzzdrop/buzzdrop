@@ -61,9 +61,10 @@ const WRONG_VERIFIER = 'f'.repeat(64);
  * @property {string} [password] - the share's password
  * @property {string | Bytes} [content] - what was shared
  * @property {string} [name] - the filename sealed inside the share
- * @property {'done' | 'in-progress' | 'breaks-off'} [download] - in-progress
+ * @property {'done' | 'in-progress' | 'breaks-off' | 'fails'} [download] - in-progress
  *   holds the download until finishDownload(); breaks-off loses the
- *   connection after the server started sending
+ *   connection after the server started sending; fails has a proxy answer
+ *   502 after the server started sending
  * @property {'ok' | 'unsupported-format' | 'corrupted'} [share] - DOM layer only
  * @property {'ok' | 'claimed' | 'burned' | 'expired' | 'rate-limited' | 'error' | 'unreachable'} [server] -
  *   claimed: someone already decrypted it; burned: someone's wrong guesses
@@ -160,7 +161,8 @@ export async function openShare({
         if (!String(input).startsWith('/download/')) return backend.fetch(input, init);
         await downloaded;
         const response = await backend.fetch(input, init);
-        return download === 'breaks-off' ? brokenOff() : response;
+        if (download === 'breaks-off') return brokenOff();
+        return download === 'fails' ? new Response('Bad gateway', { status: 502 }) : response;
     };
 
     const savedFile = recordSavedFiles(page);

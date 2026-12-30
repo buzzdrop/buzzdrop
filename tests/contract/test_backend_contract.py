@@ -1275,14 +1275,14 @@ def test_expire_uncollected_dropzone_releases(backend):
     assert backend.files.expire_uncollected_dropzone_releases(0) == []
 
 
-def test_record_dropzone_decryption_first_write_wins(backend):
-    """The NULL-guarded conditional write — racing reports resolve to one."""
+def test_record_dropzone_decryption_writes_once(backend):
+    """The NULL-guarded conditional write — only the first report writes."""
     _consumed_zone(backend)
-    assert backend.files.record_dropzone_decryption('dz-1', True) is True
-    assert backend.files.record_dropzone_decryption('dz-1', False) is False
+    assert backend.files.record_dropzone_decryption('dz-1') is True
+    assert backend.files.record_dropzone_decryption('dz-1') is False
     assert backend.files.get_dropzone_submission(
         'dz-1')['decryption_success'] is True
-    assert backend.files.record_dropzone_decryption('nope', True) is False
+    assert backend.files.record_dropzone_decryption('nope') is False
 
 
 def test_claim_dropzone_notification_send_once(backend):

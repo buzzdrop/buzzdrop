@@ -73,7 +73,7 @@ Dropzone methods (the reversed flow, ADR-0001; `dropzones` +
 | `get_dropzone_submission(id)` / `list_dropzone_submissions()` | dict or `None` / list of all submission rows (sweep uses it) |
 | `purge_expired_dropzones() -> list` | expire zones past `expiry_at` **only while unconsumed** — a landed submission outlives the deadline; returns `[{'id', 'path'}]` for blob cleanup |
 | `expire_uncollected_dropzone_releases(older_than_seconds) -> list` | the `expire_unclaimed_releases` mirror: released-but-never-collected past the TTL expires, submission row deleted, `path` returned |
-| `record_dropzone_decryption(id, success) -> bool` | first-write-wins, like `record_decryption_result` |
+| `record_dropzone_decryption(id) -> bool` | marks the submission decrypted once, `True` only when this call wrote it; a failure isn't recorded (#578) |
 | `claim_dropzone_notification_send(id) -> bool` | the `claim_notification_send` mirror |
 
 ### TokenStore

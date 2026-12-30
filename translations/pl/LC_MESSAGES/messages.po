@@ -61,6 +61,10 @@ msgstr ""
 "Powiadomienia o otwarciu można wysyłać tylko na adres e-mail ustawiony na"
 " koncie."
 
+#: app.py
+msgid "Your drop was opened."
+msgstr "Twoją przesyłkę otwarto."
+
 #. Translators: the drop-opened email's "Decryption status" value.
 #: app.py
 msgctxt "decryption status"
@@ -72,6 +76,19 @@ msgstr "udane"
 msgctxt "decryption status"
 msgid "failed"
 msgstr "nieudane"
+
+#: app.py
+msgid "Your drop was opened, but it could not be decrypted."
+msgstr "Twoją przesyłkę otwarto, ale nie udało się jej odszyfrować."
+
+#. Translators: in the drop-opened email, after a decryption that failed.
+#: app.py
+msgid ""
+"It arrived damaged or incomplete, and its link no longer works. If the "
+"recipient still needs it, send the drop again."
+msgstr ""
+"Dotarła uszkodzona lub niekompletna, a link do niej już nie działa. Jeśli"
+" odbiorca nadal jej potrzebuje, wyślij ją jeszcze raz."
 
 #. Translators: the drop-opened email's "Decryption status" value: the
 #. recipient's browser never said whether decryption worked.
@@ -87,23 +104,6 @@ msgstr "Buzzdrop: otwarto notatkę"
 #: app.py
 msgid "Buzzdrop file opened"
 msgstr "Buzzdrop: otwarto plik"
-
-#: app.py
-msgid "Your drop was opened, but it could not be decrypted."
-msgstr "Twoją przesyłkę otwarto, ale nie udało się jej odszyfrować."
-
-#. Translators: in the drop-opened email, after a decryption that failed.
-#: app.py
-msgid ""
-"It arrived damaged or incomplete, and its link no longer works. If the "
-"recipient still needs it, send the drop again."
-msgstr ""
-"Dotarła uszkodzona lub niekompletna, a link do niej już nie działa. Jeśli"
-" odbiorca nadal jej potrzebuje, wyślij ją jeszcze raz."
-
-#: app.py
-msgid "Your drop was opened."
-msgstr "Twoją przesyłkę otwarto."
 
 #: app.py
 #, python-format

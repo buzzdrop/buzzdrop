@@ -182,19 +182,29 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
         expect(fake.log.at(-1)?.url).toContain('/download/');
     });
 
-    it('a retry whose ticket is no longer honoured lost the drop to its first download', async () => {
+    it.each([
+        // The sweep of releases nobody downloaded in time (#240).
+        ['expired', (/** @type {ReturnType<typeof makeProtocolFake>} */ fake, /** @type {string} */ fileId) => {
+            fake.state.keys.delete(fileId);
+            const file = fake.state.files.get(fileId);
+            if (file) file.status = 'expired';
+        }],
+        ['was deleted', (/** @type {ReturnType<typeof makeProtocolFake>} */ fake, /** @type {string} */ fileId) => {
+            fake.state.keys.delete(fileId);
+            fake.state.files.delete(fileId);
+        }],
+    ])('a retry of a download that never arrived, once the drop %s, finds no drop', async (_, lose) => {
         const fake = makeProtocolFake();
         const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
         const sealed = saltedShare(fake, fileId);
         fake.failNext('/download', 'network');
         await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
-        const key = fake.state.keys.get(fileId);
-        if (key) key.ticketHash = '00'.repeat(32);
+        lose(fake, fileId);
 
         const again = await claimShare(sealed, PASSWORD, claimDeps(fake, fileId));
 
-        expect(again).toEqual({ kind: 'gone', reason: 'interrupted' });
-        expect(fake.log.at(-2)?.url).toContain('/download/');
+        expect(again).toEqual({ kind: 'gone', reason: 'missing' });
+        expect(fake.state.files.get(fileId)?.decryptionSuccess ?? null).toBeNull();
     });
 
     describe('reports a failure', () => {
@@ -262,7 +272,7 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
 
             const result = await claimShare(saltedShare(fake, fileId), PASSWORD, deps);
 
-            expect(result).toEqual({ kind: 'gone', reason: 'refused' });
+            expect(result).toEqual({ kind: 'gone', reason: 'interrupted' });
             expect(await recorded(fake, fileId)).toBe(false);
         });
 
@@ -278,6 +288,17 @@ describe('share protocol', { timeout: TEST_TIMEOUT }, () => {
 
             expect(await claimShare(sealed, PASSWORD, deps)).toEqual({ kind: 'gone', reason: 'interrupted' });
             expect(await recorded(fake, fileId)).toBe(false);
+        });
+
+        it('of a lost download, and says so even when the report gets no answer', async () => {
+            const fake = makeProtocolFake();
+            const fileId = await fake.seedShare({ password: PASSWORD, plaintext: 'hello' });
+            const sealed = saltedShare(fake, fileId);
+            const deps = losingDownload(fake, fileId, async () => { throw new TypeError('Failed to fetch'); });
+            await claimShare(sealed, PASSWORD, deps);
+            fake.failNext('/report_decryption', 'network');
+
+            expect(await claimShare(sealed, PASSWORD, deps)).toEqual({ kind: 'gone', reason: 'interrupted' });
         });
 
         it('never after it opened', async () => {

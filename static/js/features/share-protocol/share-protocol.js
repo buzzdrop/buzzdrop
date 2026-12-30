@@ -85,8 +85,8 @@ import { bytesToHex, hexToBytes } from '../../lib/hex.js';
  * be made again later; `gone`
  * means the share can no longer be opened: claimed by someone already,
  * locked by this attempt, missing (deleted, expired or burned before this
- * attempt), refused by a failing server, interrupted (the download was lost
- * after it spent the ticket), or corrupted (the server released its share,
+ * attempt), refused by a failing server at the release, interrupted (the
+ * download failed or was lost, and can't be made again), or corrupted (the server released its share,
  * but the blob didn't decrypt with it).
  * @typedef {{ kind: 'opened', data: Bytes, receipt: Bytes, name: string }
  *   | { kind: 'retry', remaining: number | null }
@@ -316,13 +316,19 @@ export async function claimShare(sealed, password, deps) {
     if (download.kind !== 'blob') {
         if (download.kind === 'unreachable') claim.downloadLost = true;
         if (download.kind !== 'gone') return download;
-        // Only this page holds the ticket, so when it is spent after a
-        // download that got no answer, that download spent it.
-        const reason = download.reason === 'claimed' && claim.downloadLost ? 'interrupted' : download.reason;
+        if (download.reason === 'claimed' && claim.downloadLost) {
+            // Only this page holds the ticket, so either the download that
+            // got no answer spent it, or the drop expired or was deleted
+            // since. The server tells them apart: it takes the report only
+            // for a spent ticket.
+            const answer = await report(deps, { success: false, ticket });
+            const neverSpent = answer?.status === 403 || answer?.status === 404;
+            return { kind: 'gone', reason: neverSpent ? 'missing' : 'interrupted' };
+        }
         // The server records it only if the ticket was spent, so a server
-        // that refused before the claim changes nothing.
-        if (reason === 'interrupted' || reason === 'refused') report(deps, { success: false, ticket });
-        return { kind: 'gone', reason };
+        // that failed before the claim changes nothing.
+        if (download.reason === 'interrupted') report(deps, { success: false, ticket });
+        return download;
     }
 
     deps.onStep?.('decrypting');
@@ -423,7 +429,9 @@ async function fetchBlob(url, ticket, deps) {
         const body = await response.json().catch(() => ({}));
         return { kind: 'gone', reason: body.code === 'expired' ? 'missing' : 'claimed' };
     }
-    if (!response.ok) return { kind: 'gone', reason: 'refused' };
+    // A failing server, or a proxy before it, may have spent the ticket first,
+    // and the page doesn't try again: the drop is lost like one that broke off.
+    if (!response.ok) return { kind: 'gone', reason: 'interrupted' };
 
     try {
         const blob = await readBody(response, deps.onProgress);
@@ -468,18 +476,20 @@ async function readBody(response, onProgress) {
 }
 
 /**
- * Fire-and-forget. The receipt lives inside the ciphertext, so only a
+ * Never throws, so a caller that has no use for the server's answer (null
+ * when none came) needn't wait for it. The receipt lives inside the ciphertext, so only a
  * successful decryption can produce it, and only the release winner has the
  * ticket, which proves a failure (#578). The server stores their SHA-256.
  * @param {ClaimDeps} deps
  * @param {{ success: true, receipt: string } | { success: false, ticket: string }} outcome - the proofs in hex
+ * @returns {Promise<Response | null>}
  */
 function report(deps, outcome) {
-    deps.fetch(deps.urls.report, {
+    return deps.fetch(deps.urls.report, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(outcome),
-    }).catch(() => {});
+    }).catch(() => null);
 }
 
 /**

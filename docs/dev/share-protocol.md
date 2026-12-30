@@ -28,7 +28,7 @@ The server renders the BKV3 envelope salt into the view page config, so nothing 
 3. The client derives the download ticket `HKDF-SHA256(ikm=H, info='buzzdrop-download-ticket')`. The ticket is never stored raw and never sent in a response.
 4. The client fetches the ciphertext from `/download/<file_id>` with `X-Download-Ticket`, with progress from `Content-Length`. `finish` checks that the blob's salt matches the page's.
 5. The client derives `file_key`, decrypts, extracts the receipt and reports it to `/report_decryption`. That route validates `SHA-256(receipt)` and writes `decryption_success` once (the first valid report wins).
-6. When the download was spent and the drop can't open (the blob didn't decrypt, the body broke off, a failing server answered, or a retry finds the ticket spent by an earlier download that got no answer), the client reports `{success: false, ticket}` instead (#578). Any other ending reports nothing: someone else may be opening the drop, or the same try can be made again.
+6. When the download was spent and the drop can't open (the blob didn't decrypt, the body broke off, a failing server answered, or a retry finds the ticket spent by an earlier download that got no answer), the client reports `{success: false, ticket}` instead (#578), and the page says that the drop is lost and to ask for it again. A retry's 403 can also mean that the drop expired or was deleted before the lost download ever arrived; the answer to the report tells: 403 or 404 means the ticket was never spent, and the page says there's no drop at the link. Any other ending reports nothing: someone else may be opening the drop, or the same try can be made again.
 
 ## Routes
 

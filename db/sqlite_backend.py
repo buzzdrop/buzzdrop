@@ -1428,12 +1428,11 @@ class SQLiteFileStore(_SQLiteStoreBase, FileStore):
             self._backend.checkpoint_wal()
         return [{'id': row['id'], 'path': row['path']} for row in rows]
 
-    def record_dropzone_decryption(self, dropzone_id: str,
-                                   success: bool) -> bool:
+    def record_dropzone_decryption(self, dropzone_id: str) -> bool:
         cursor = self._conn().execute(
-            'UPDATE dropzone_submissions SET decryption_success = ? '
+            'UPDATE dropzone_submissions SET decryption_success = 1 '
             'WHERE dropzone_id = ? AND decryption_success IS NULL',
-            (1 if success else 0, dropzone_id),
+            (dropzone_id,),
         )
         return cursor.rowcount > 0
 

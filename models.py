@@ -37,7 +37,8 @@ class FileRepository:
 
     def record_decryption_result(self, file_id: str, success: bool) -> bool:
         """
-        Record the decryption outcome — first receipt-valid report wins.
+        Record the decryption outcome — first report with a valid proof
+        wins: the receipt for a success, the spent ticket for a failure.
 
         Returns:
             True when this call wrote the outcome.
@@ -367,10 +368,9 @@ class FileRepository:
         return self.store.expire_uncollected_dropzone_releases(
             older_than_seconds)
 
-    def record_dropzone_decryption(self, dropzone_id: str,
-                                   success: bool) -> bool:
-        """First-write-wins decryption outcome on the submission row."""
-        return self.store.record_dropzone_decryption(dropzone_id, success)
+    def record_dropzone_decryption(self, dropzone_id: str) -> bool:
+        """Mark the submission decrypted, once (a failure isn't recorded)."""
+        return self.store.record_dropzone_decryption(dropzone_id)
 
     def mark_dropzone_notification_sent(self, dropzone_id: str):
         """Mark submission notification as sent."""

@@ -322,6 +322,7 @@ def _send_email(recipient: str, subject: str, body: str):
 
 def _open_notification_text(file_info: dict):
     """The drop-opened email's subject and body, in the current language."""
+    opening = [_('Your drop was opened.')]
     decryption_success = file_info.get('decryption_success')
     if decryption_success is True:
         # Translators: the drop-opened email's "Decryption status" value.
@@ -329,6 +330,12 @@ def _open_notification_text(file_info: dict):
     elif decryption_success is False:
         # Translators: the drop-opened email's "Decryption status" value.
         decryption_status = pgettext('decryption status', 'failed')
+        opening = [
+            _('Your drop was opened, but it could not be decrypted.'),
+            # Translators: in the drop-opened email, after a decryption that failed.
+            _('It arrived damaged or incomplete, and its link no longer works. '
+              'If the recipient still needs it, send the drop again.'),
+        ]
     else:
         # Translators: the drop-opened email's "Decryption status" value: the
         # recipient's browser never said whether decryption worked.
@@ -339,15 +346,6 @@ def _open_notification_text(file_info: dict):
     # logs) — and the server has no filename to leak anywhere now (#246).
     subject = _('Buzzdrop note opened') if is_note else _('Buzzdrop file opened')
     opened_at = parse_timestamp(file_info.get('downloaded_at')) or utcnow()
-    if decryption_success is False:
-        opening = [
-            _('Your drop was opened, but it could not be decrypted.'),
-            # Translators: in the drop-opened email, after a decryption that failed.
-            _('It arrived damaged or incomplete, and its link no longer works. '
-              'If the recipient still needs it, send the drop again.'),
-        ]
-    else:
-        opening = [_('Your drop was opened.')]
     lines = [
         *opening,
         '',
@@ -2726,7 +2724,7 @@ def report_dropzone_decryption(dropzone_id):
     if not _proof_matches(report.proof_hex, sub.get('receipt_hash')):
         return _INVALID_RECEIPT, 403
 
-    file_repo.record_dropzone_decryption(dropzone_id, True)
+    file_repo.record_dropzone_decryption(dropzone_id)
     return {'status': 'recorded'}
 
 

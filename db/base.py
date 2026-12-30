@@ -447,14 +447,13 @@ class FileStore(ABC):
         """
 
     @abstractmethod
-    def record_dropzone_decryption(self, dropzone_id: str,
-                                   success: bool) -> bool:
+    def record_dropzone_decryption(self, dropzone_id: str) -> bool:
         """
-        Atomically record the client-reported decryption outcome on the
-        submission row — single conditional write, first report wins.
+        Atomically mark the submission decrypted, as its client reported —
+        single conditional write. A failure isn't recorded (#578).
 
         Returns:
-            True when this call set the outcome, False otherwise.
+            True when this call marked it, False otherwise.
         """
 
     @abstractmethod

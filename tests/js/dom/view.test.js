@@ -4,6 +4,7 @@ import { settleClipboard } from '../support/clipboard.js';
 import { DEFAULT_MESSAGE, DEFAULT_PASSWORD, openShare, screen } from '../support/pages/view.js';
 
 const WRONG_PASSWORD = 'wrong horse';
+const HEX64 = /^[0-9a-f]{64}$/;
 const decryptButton = () => screen.getByRole('button', { name: /^Decrypt and / });
 const passwordField = () => screen.getByLabelText('Password');
 const decryptedText = () => screen.getByRole('region', { name: 'Decrypted text' });
@@ -154,6 +155,8 @@ describe('view page', () => {
             'Incorrect password or corrupted drop. Ask the sender to send it again.'],
         ['a download that broke off', { download: /** @type {const} */ ('breaks-off') }, DEFAULT_PASSWORD,
             'The download broke off, so this drop can no longer be opened. Ask the sender to send it again.'],
+        ['a download the server failed', { download: /** @type {const} */ ('fails') }, DEFAULT_PASSWORD,
+            'The download broke off, so this drop can no longer be opened. Ask the sender to send it again.'],
     ])('%s shows its message', async (_, options, password, message) => {
         const share = await openShare(options);
 
@@ -226,7 +229,7 @@ describe('view page', () => {
 
         expect(passwordField()).toBeDisabled();
         expect(decryptButton()).toBeDisabled();
-        expect(share.reportsSent()).toEqual([{ success: false, ticket: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
+        expect(share.reportsSent()).toEqual([{ success: false, ticket: expect.stringMatching(HEX64) }]);
         expect(await share.decryptionRecorded()).toBe(false);
     });
 
