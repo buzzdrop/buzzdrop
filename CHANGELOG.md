@@ -8,6 +8,14 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 
 ### Breaking changes
 
+None.
+
+## 0.5.0 — 2026-12-30
+
+The image is ghcr.io/buzzdrop/buzzdrop:0.5.0 (amd64, arm64).
+
+### Breaking changes
+
 - **Uploads must declare the share-protocol version** (#346). `POST /upload/begin` and `POST /upload` now answer 400 `protocol_mismatch` when the `protocol` form field is missing or names a version the server doesn't speak — today `BKV3`. The refusal's body names the version spoken. The browser and `buzz` declare it themselves; a hand-rolled API client or a `buzz` binary from before this version must send `protocol=BKV3` (a current `buzz` tells you to download the latest release).
 - **A password is normalized to Unicode NFC before the key is derived, in the web app and in `buzz`** (#574). An accented letter can be typed as one character or as a letter and a combining accent (macOS file names and some keyboards give the second); until now these were different passwords, so a drop or dropzone could fail to open on another machine. Now they are the same password. A drop or dropzone made before this change with a password in the second form no longer opens: send the drop again, or make a new dropzone. Buzzdrop is not yet in production, so the old derivation is not kept alongside.
 - **`buzz dropzone create` no longer takes `--email`** (#575). The server sends a submission notification only to your account's email, so the option could only repeat that address. Remove `--email ADDR` from your scripts; `--notify` alone does the same.
@@ -74,6 +82,8 @@ Every pull request that changes what a user, a self-hoster, an API client or the
 - **Every JSON refusal has a `code`** (#579). `GET /api/tokens` (`admin_required`, `unknown_user`), `POST /api/tokens/<id>/revoke` (`not_found`, `admin_required`, `csrf_failed`) and `GET /api/user/files/status` (`too_many_ids`) answered with an `error` alone. The `error` texts and the statuses are unchanged.
 - **The collect page no longer blames the password for another refusal** (#579). When the server refuses to hand over a submission because its dropzone isn't released (`forbidden`), the page says that the server refused. It used to say that the password was wrong and ask for it again.
 - **A failed dropzone collection is no longer reported** (#578). `buzz dropzone collect` sent a report the server always refused; it says on your screen that the submission is lost, as before.
+
+Dependency updates: gunicorn 27.0.1, babel 2.19.0, boto3 1.45.8; in `buzz`, cryptography 51.0.1.
 
 ## 0.4.0 — 2026-12-12
 
