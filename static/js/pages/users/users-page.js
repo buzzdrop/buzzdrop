@@ -82,6 +82,16 @@ export function initUsers(root, deps) {
         const expires = required(card, '.token-expires', 'p');
         const error = required(card, '.token-error', 'p');
 
+        // Counted as the server counts, in code points: an emoji's `length`
+        // is 2 or more (#572). Which characters a label may hold is left to
+        // the server, whose refusal reads the same.
+        if ([...labelInput.value.trim()].length > Number(requiredData(labelInput, 'maxCharacters'))) {
+            result.hidden = false;
+            error.hidden = false;
+            error.textContent = refusal('invalid_label');
+            return;
+        }
+
         button.disabled = true;
         error.hidden = true;
         /** @type {Response | null} */

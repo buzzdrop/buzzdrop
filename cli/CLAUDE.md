@@ -8,7 +8,7 @@ buzz file.pdf -p 'my long passphrase'   # refused if the web app would refuse it
 buzz file.pdf --expiry 2030-12-31T23:59+01:00
 ```
 
-On first run it logs in and requests its own token. It asks for the token's label, which names it on the users page (#368); Enter keeps `buzz CLI on <hostname>`, cut to the server's 64-character limit (`TOKEN_LABEL_MAX_LENGTH`, kept in step with `tokens.py`); a longer typed label stops setup before it logs in.
+On first run it logs in and requests its own token. It asks for the token's label, which names it on the users page (#368); Enter keeps `buzz CLI on <hostname>`, cut to the server's 64-character limit (`TOKEN_LABEL_MAX_LENGTH`, kept in step with `tokens.py`); a label the server would refuse, too long or with a character it doesn't take (`label_refusal`, held to `normalize_token_label` by the tests), stops setup before it logs in.
 
 A drop's `-p` and a new dropzone's password pass the browser's strength gate before anything is sent: `assess_password` is `assessPassword` (`static/js/lib/passphrase.js`) in Python, and `tests/parity/cases.json` holds both to the same verdicts (#546). A change to one changes the other in the same PR. `regex` gives it the browser's graphemes (`Intl.Segmenter`, with `_graphemes` correcting its virama rule) and accents (`\p{Diacritic}`); where they still differ is `docs/dev/client-parity.md`.
 

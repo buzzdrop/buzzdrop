@@ -62,8 +62,9 @@
                         <p class="text-xs text-slate-500">{{ _('Admin') if user.is_admin else _('User') }}</p>
                     </div>
                     <div class="flex flex-wrap items-center justify-end gap-2">
-                        {# What uses the token, so Revoke can name it later (#368). #}
-                        <input type="text" maxlength="{{ token_label_max_length }}" aria-label="{{ _('Token label') }}" placeholder="{{ _('Label (optional)') }}" class="token-label-input field-input w-44 px-3 py-1.5 text-xs" autocomplete="off">
+                        {# What uses the token, so Revoke can name it later (#368). The page script
+                           checks its length: maxlength would count an emoji as two characters (#572). #}
+                        <input type="text" data-max-characters="{{ token_label_max_length }}" aria-label="{{ _('Token label') }}" placeholder="{{ _('Label (optional)') }}" class="token-label-input field-input w-44 px-3 py-1.5 text-xs" autocomplete="off">
                         <button type="button" class="btn-secondary generate-token-btn px-3 py-1.5 text-xs" data-username="{{ username }}">{{ _('Generate token') }}</button>
                         <span class="status-badge status-badge-slate">{{ ngettext('%(num)s token', '%(num)s tokens', user_tokens|length) }}</span>
                     </div>
