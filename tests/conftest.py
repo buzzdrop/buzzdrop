@@ -425,18 +425,16 @@ def multipart_request(data):
         builder.close()
 
 
-# AES-GCM's 96-bit IV, as lib/crypto.js writes it. The server never reads it.
-ENVELOPE_IV_LENGTH = 12
-
-
-def envelope(ciphertext=b'\x33' * 32):
-    """A BKV3 envelope as the clients write one: magic, salt, iv, then
-    ``ciphertext``. /upload stores nothing else (#577). The server reads
-    only the magic and the salt and never decrypts, so the IV and the
-    ciphertext are example bytes."""
-    from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH
+def envelope(data=b'\x33' * 32):
+    """A BKV3 envelope as the clients write one: magic, salt, IV, then the
+    ciphertext of the shortest plaintext and the GCM tag, then ``data``.
+    So it is ``data`` longer than ``MIN_BLOB_LENGTH``, the shortest blob
+    /upload stores (#577, #590). The server reads only the magic and the
+    salt and never decrypts, so the rest is example bytes."""
+    from app import _ENVELOPE_MAGIC, _ENVELOPE_PREFIX_LENGTH, MIN_BLOB_LENGTH
     salt = b'\x11' * (_ENVELOPE_PREFIX_LENGTH - len(_ENVELOPE_MAGIC))
-    return _ENVELOPE_MAGIC + salt + b'\x22' * ENVELOPE_IV_LENGTH + ciphertext
+    sealed = b'\x22' * (MIN_BLOB_LENGTH - _ENVELOPE_PREFIX_LENGTH)
+    return _ENVELOPE_MAGIC + salt + sealed + data
 
 
 ENVELOPE = envelope()

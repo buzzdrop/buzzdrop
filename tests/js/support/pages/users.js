@@ -25,8 +25,8 @@ export const EXPIRES_AT = '2099-01-01T00:00:00.000000+00:00';
  * @typedef {object} UsersOptions
  * @property {'ok' | 'forbidden' | 'badLabel' | 'unexplained' | 'signedOut' | 'proxyPage' | 'unreachable'} [server] -
  *   forbidden: the server refuses the token, as it does a session that is no
- *   longer an admin's; badLabel: it refuses the label (too long, or more
- *   than one line); unexplained: it refuses with a code the page doesn't
+ *   longer an admin's; badLabel: it refuses the label (for a character it
+ *   can't hold); unexplained: it refuses with a code the page doesn't
  *   know; signedOut: the session has expired, so json_login_required refuses
  *   it; proxyPage: a proxy in front of the app answers with its own page
  *   instead of a token; unreachable: the request fails before any answer, as
@@ -70,7 +70,7 @@ export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
         const answers = {
             ok: [201, { token: TOKEN, expires_at: EXPIRES_AT }],
             forbidden: [403, { error: 'Admin access required to generate tokens for other users', code: 'admin_required' }],
-            badLabel: [400, { error: 'label must be at most 64 characters', code: 'invalid_label' }],
+            badLabel: [400, { error: 'label must not contain control characters, line breaks or text-direction controls', code: 'invalid_label' }],
             signedOut: [401, { error: 'Login required', code: 'login_required' }],
             unexplained: [500, { error: 'Something new went wrong', code: 'something_new' }],
         };
@@ -83,6 +83,9 @@ export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
     const card = (username) => within(screen.getByRole('region', { name: username }));
     /** @param {string} username */
     const generateButton = (username) => card(username).getByRole('button', { name: WORDS[language].generate });
+
+    /** @param {string} username */
+    const labelBox = (username) => /** @type {HTMLInputElement} */ (card(username).getByRole('textbox', { name: WORDS[language].label }));
 
     /**
      * Let the held token request through and wait for the page to settle.
@@ -110,9 +113,20 @@ export function openUsersPage({ server = 'ok', language = 'en' } = {}) {
          * @param {string} username
          * @param {string} label
          */
-        labelToken: (username, label) => user.type(card(username).getByRole('textbox', { name: WORDS[language].label }), label),
+        labelToken: (username, label) => user.type(labelBox(username), label),
+        /**
+         * Paste a label for the next token into a user's card.
+         * @param {string} username
+         * @param {string} label
+         */
+        async pasteTokenLabel(username, label) {
+            await user.click(labelBox(username));
+            await user.paste(label);
+        },
+        /** @param {string} username - whose card; the most characters its label box says a label may have */
+        tokenLabelLimit: (username) => Number(labelBox(username).dataset.maxCharacters),
         /** @param {string} username - whose card; the label box's current value */
-        tokenLabel: (username) => /** @type {HTMLInputElement} */ (card(username).getByRole('textbox', { name: WORDS[language].label })).value,
+        tokenLabel: (username) => labelBox(username).value,
         /**
          * Press Generate token on a user's card and wait for the answer.
          * @param {string} username

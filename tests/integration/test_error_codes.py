@@ -230,12 +230,18 @@ def test_upload_too_large(client, app, key_share, restore_config):
     assert_refused(response, 413, 'file_too_large', 'File too large')
 
 
+# Base64 writes each 3 bytes as 4 characters.
+BASE64_GROUP_BYTES = 3
+BASE64_CHARS_PER_GROUP = 4
+
+
 def long_note_text(length):
     """A note's base64 field ``length`` characters long: an envelope
     whose ciphertext runs on as zero bytes. The head is a whole number of
     base64 groups, so the 'A's after it decode cleanly."""
-    head = base64.b64encode(envelope(b'\x33' * 31)).decode()
-    assert len(head) % 4 == 0 and length % 4 == 0
+    sealed = envelope(b'')
+    head = base64.b64encode(sealed + b'\x33' * (-len(sealed) % BASE64_GROUP_BYTES)).decode()
+    assert length % BASE64_CHARS_PER_GROUP == 0
     return head + 'A' * (length - len(head))
 
 
@@ -622,10 +628,8 @@ def test_create_dropzone_notifying_another_address(client, app, csrf_headers, mo
 
 # --- /upload's inputs, answered as /dropzone/<id>/submit answers them (#577) -
 
-# The shortest BKV3 envelope the server can read a salt from: its magic and
-# the salt, with no IV or ciphertext yet.
-SHORTEST_ENVELOPE = app_module._ENVELOPE_MAGIC + b'\0' * (
-    app_module._ENVELOPE_PREFIX_LENGTH - len(app_module._ENVELOPE_MAGIC))
+# The shortest BKV3 envelope anyone could open: no name and no data (#590).
+SHORTEST_ENVELOPE = envelope(b'')
 
 
 @pytest.mark.parametrize('content', [
@@ -633,7 +637,9 @@ SHORTEST_ENVELOPE = app_module._ENVELOPE_MAGIC + b'\0' * (
     b'plain text, not an envelope',
     b'BKD1' + SHORTEST_ENVELOPE[len(app_module._ENVELOPE_MAGIC):],  # a submission's magic
     b'bkv3' + SHORTEST_ENVELOPE[len(app_module._ENVELOPE_MAGIC):],  # the magic in lower case
-    SHORTEST_ENVELOPE[:-1],                   # one byte short of a salt
+    SHORTEST_ENVELOPE[:app_module._ENVELOPE_PREFIX_LENGTH - 1],     # one byte short of a salt
+    SHORTEST_ENVELOPE[:app_module._ENVELOPE_PREFIX_LENGTH],         # a salt, nothing after (#590)
+    SHORTEST_ENVELOPE[:-1],                   # one byte short of the shortest blob (#590)
 ])
 @pytest.mark.parametrize('upload_type', ['file', 'text'])
 def test_upload_of_a_blob_that_is_not_an_envelope(

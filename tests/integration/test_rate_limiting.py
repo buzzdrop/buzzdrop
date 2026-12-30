@@ -188,6 +188,21 @@ def test_per_id_rate_limit_refuses_the_first_request_over_it(client, app, monkey
     assert post('other') == answer
 
 
+def test_api_limits_does_not_spend_the_upload_rate_limit(client, app, monkeypatch):
+    """The preflight mints no share, so a limits lookup is not a third hit
+    on every two-hit upload (#569)."""
+    login_user(client, 'testuser', 'password')
+    monkeypatch.setitem(app.config, 'UPLOAD_RATE_LIMIT', '1 per minute')
+
+    assert client.get(url_for('api_limits')).status_code == 200
+    assert client.get(url_for('api_limits')).status_code == 200
+    begin = client.post(
+        url_for('upload_begin'), data={'protocol': SHARE_PROTOCOL_VERSION},
+        headers={'X-CSRF-Token': 'test-csrf-token'})
+
+    assert begin.status_code == 200
+
+
 @pytest.mark.parametrize('endpoint, answer', [('upload_begin', 200), ('create_dropzone', 400)])
 def test_upload_rate_limit_covers_every_route_that_starts_one(client, app, monkeypatch, endpoint, answer):
     login_user(client, 'testuser', 'password')

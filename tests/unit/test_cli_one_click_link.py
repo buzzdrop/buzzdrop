@@ -79,6 +79,7 @@ def _run_main(monkeypatch, capsys, tmp_path, *args):
     source.write_bytes(b'hello')
     monkeypatch.setattr('sys.argv', ['buzz', str(source), *args])
     monkeypatch.setattr(buzz, 'read_token_file', lambda **_k: ('token', 'https://buzz.example'))
+    monkeypatch.setattr(buzz, 'server_limits', lambda *_a, **_k: None)
     monkeypatch.setattr(buzz, 'upload_begin', lambda *_a, **_k: {'file_id': 'file-1', 'h': b'h' * 32})
     monkeypatch.setattr(buzz, 'encrypt_file', lambda *_a, **_k: (b'x', 'v', 'r'))
     monkeypatch.setattr(buzz, 'upload', lambda *_a, **_k: {'file_id': 'file-1', 'share_link': SHARE})
