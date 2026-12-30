@@ -278,6 +278,24 @@ def test_an_admin_refusal_is_reported_as_a_permission_problem(
     assert not run_setup.token_file.exists()
 
 
+def test_any_other_token_refusal_names_the_code_for_scripts(
+        app, run_setup, capsys):
+    """A label only a server newer than this `buzz` would refuse."""
+    def send_a_refused_label(path, request):
+        if path == '/api/token':
+            request['json'] = {**request['json'], 'label': 'a\nb'}
+
+    with pytest.raises(SystemExit) as exit_info:
+        run_setup('testuser', 'password',
+                  transport=FlaskRequests(app, send_a_refused_label))
+
+    assert exit_info.value.code == 1
+    error = capsys.readouterr().err
+    assert error.startswith('Error: Server returned 400: ')
+    assert error.endswith(' (invalid_label)\n')
+    assert not run_setup.token_file.exists()
+
+
 def test_a_wrong_password_is_reported_as_a_failed_login(run_setup, capsys):
     with pytest.raises(SystemExit) as exit_info:
         run_setup('testuser', 'not-the-password')

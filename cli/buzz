@@ -1559,15 +1559,24 @@ def _csrf_token_from_page(page: str) -> str | None:
     return parser.token
 
 
-_NOT_JSON = object()
-
-
-def _error_field(resp, field: str, default=None):
-    """Return a field of a JSON error body, or _NOT_JSON if it has no such body."""
+def _error_body(resp) -> dict:
+    """A failed call's JSON body, or {} when it has none (an HTML page, a proxy's)."""
     try:
-        return resp.json().get(field, default)
-    except Exception:
-        return _NOT_JSON
+        body = resp.json()
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def _refusal_text(resp) -> str:
+    """What the server answered: its status, `error` and, for scripts, `code`."""
+    text = f"Server returned {resp.status_code}"
+    body = _error_body(resp)
+    if body.get('error'):
+        text += f": {body['error']}"
+    if body.get('code'):
+        text += f" ({body['code']})"
+    return text
 
 
 def label_refusal(label: str) -> str | None:
@@ -1694,7 +1703,7 @@ def setup_token(server_override: str = None,
         sys.exit(1)
 
     if resp.status_code == 403:
-        code = _error_field(resp, 'code')
+        code = _error_body(resp).get('code')
         if code == 'admin_required':
             print("Error: your account does not have permission to generate tokens.", file=sys.stderr)
             sys.exit(1)
@@ -1702,11 +1711,7 @@ def setup_token(server_override: str = None,
             print("Error: the server refused the token request (CSRF validation failed).", file=sys.stderr)
             sys.exit(1)
     if not resp.ok:
-        msg = f"Server returned {resp.status_code}"
-        error = _error_field(resp, 'error', '')
-        if error is not _NOT_JSON:
-            msg += f": {error}"
-        print(f"Error: {msg}", file=sys.stderr)
+        print(f"Error: {_refusal_text(resp)}", file=sys.stderr)
         sys.exit(1)
 
     token = resp.json().get('token')
@@ -1984,12 +1989,7 @@ def _authentication_failed() -> None:
 
 def _server_refusal(resp) -> None:
     """Print an unexplained non-2xx reply plus the version hint; exit."""
-    msg = f"Server returned {resp.status_code}"
-    try:
-        msg += f": {resp.json().get('error', '')}"
-    except Exception:
-        pass
-    print(f"Error: {msg}\n{_VERSION_HINT}", file=sys.stderr)
+    print(f"Error: {_refusal_text(resp)}\n{_VERSION_HINT}", file=sys.stderr)
     sys.exit(1)
 
 
@@ -2420,27 +2420,6 @@ _SUBMISSION_LOST = 'the submission is lost: it can be collected only once'
 _RATE_LIMITED_CODE = 'rate_limited'
 
 
-def _error_body(resp) -> dict:
-    """A failed call's JSON body, or {} when it has none (an HTML page, a proxy's)."""
-    try:
-        body = resp.json()
-    except ValueError:
-        return {}
-    return body if isinstance(body, dict) else {}
-
-
-def _dropzone_error(resp, prefix: str = "Error") -> None:
-    """Print the server's error/code body for a failed call and exit."""
-    msg = f"Server returned {resp.status_code}"
-    body = _error_body(resp)
-    if body:
-        msg += f": {body.get('error', '')}"
-        if body.get('code'):
-            msg += f" ({body['code']})"
-    print(f"{prefix}: {msg}\n{_VERSION_HINT}", file=sys.stderr)
-    sys.exit(1)
-
-
 def _exit_if_refused(refusal: str | None) -> None:
     """Print a password's refusal (fixed text) and exit 1, if there is one."""
     if refusal:
@@ -2535,7 +2514,7 @@ def cmd_dropzone_create(args) -> None:
     resp = _dropzone_request(
         'POST', server, token, '/api/dropzones', json_body=body)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
 
     dropzone_id = resp.json().get('dropzone_id')
     request_link = f"{server}/dropzone/{dropzone_id}#s={secrets_d['s'].hex()}"
@@ -2548,14 +2527,36 @@ def cmd_dropzone_create(args) -> None:
     print("exactly one submission; your dropzone password opens it once.")
 
 
+def _dropzone_state(zone: dict) -> str:
+    """The browser's five states (`zoneState`), from the same fields."""
+    if zone.get('status') == 'expired':
+        return 'expired'
+    if zone.get('collected_at'):
+        return 'collected'
+    if zone.get('attempts_remaining') == 0:
+        return 'locked'
+    if zone.get('link_consumed_at'):
+        return 'ready'
+    return 'awaiting'
+
+
+# What `collect` says of a zone whose state leaves nothing to collect,
+# whether it learns that from the zone or from a later refusal.
+_COLLECTED = "this submission was already collected."
+_EXPIRED = "this dropzone has expired."
+_LOCKED = "too many incorrect passwords — this dropzone is locked."
+_UNCOLLECTABLE = {
+    'collected': _COLLECTED, 'expired': _EXPIRED, 'locked': _LOCKED}
+
+
 def cmd_dropzone_list(args) -> None:
-    """`buzz dropzone list` — your zones: status, link, submission, memo."""
+    """`buzz dropzone list` — your zones: state, link, submission, memo."""
     token, server = read_token_file(
         server_override=args.server, insecure=args.insecure)
 
     resp = _dropzone_request('GET', server, token, '/api/dropzones')
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
 
     zones = resp.json().get('dropzones', [])
     if not zones:
@@ -2568,7 +2569,7 @@ def cmd_dropzone_list(args) -> None:
         sub = zone.get('submission') or {}
         consumed = 'yes' if zone.get('link_consumed_at') else 'no'
         collected = 'yes' if zone.get('collected_at') else 'no'
-        print(f"{zone.get('id', ''):38} {zone.get('status', ''):10} "
+        print(f"{zone.get('id', ''):38} {_dropzone_state(zone):10} "
               f"{consumed:9} {collected:10} "
               f"{sub.get('type') or '-':12} {zone.get('memo') or ''}")
 
@@ -2590,11 +2591,14 @@ def cmd_dropzone_collect(args) -> None:
               file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
     zone = resp.json()
 
-    if zone.get('status') == 'expired':
-        print("Error: this dropzone has expired.", file=sys.stderr)
+    # Checked before asking for the password, as the collect page does: a
+    # zone in one of these states takes none.
+    refusal = _UNCOLLECTABLE.get(_dropzone_state(zone))
+    if refusal:
+        print(f"Error: {refusal}", file=sys.stderr)
         sys.exit(1)
     submission = zone.get('submission')
     if not submission:
@@ -2626,16 +2630,25 @@ def cmd_dropzone_collect(args) -> None:
             remaining = resp.json().get('attempts_remaining')
         except Exception:
             pass
-        suffix = (f" ({remaining} attempts remaining)"
-                  if remaining is not None else "")
+        suffix = ""
+        if remaining is not None:
+            noun = "attempt" if remaining == 1 else "attempts"
+            suffix = f" ({remaining} {noun} remaining)"
         print(f"Error: incorrect password{suffix}.", file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 409:
         print("Error: no submission has arrived yet.", file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 410:
-        print("Error: dropzone already released or expired.",
-              file=sys.stderr)
+        code = _error_body(resp).get('code')
+        if code == 'expired':
+            print(f"Error: {_EXPIRED}", file=sys.stderr)
+        elif code == 'released':
+            print("Error: this dropzone was already released — its "
+                  "submission can no longer be collected.", file=sys.stderr)
+        else:
+            print("Error: this submission can no longer be collected.",
+                  file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 429:
         # The rate limit answers 429 `rate_limited`, which passes in a
@@ -2645,11 +2658,10 @@ def cmd_dropzone_collect(args) -> None:
             print("Error: too many tries in a short time — wait a minute "
                   "and try again.", file=sys.stderr)
         else:
-            print("Error: too many attempts — this dropzone is locked.",
-                  file=sys.stderr)
+            print(f"Error: {_LOCKED}", file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
     try:
         ws = bytes.fromhex(resp.json().get('ws') or '')
     except ValueError:
@@ -2672,11 +2684,20 @@ def cmd_dropzone_collect(args) -> None:
         print("Error: dropzone is not released.", file=sys.stderr)
         sys.exit(1)
     if resp.status_code == 410:
-        print("Error: submission already collected (or expired).",
-              file=sys.stderr)
+        code = _error_body(resp).get('code')
+        if code == 'expired':
+            print(f"Error: {_EXPIRED}", file=sys.stderr)
+        elif code == 'claimed':
+            # The server rules out `collected` and `expired` first, so the
+            # submission is still there.
+            print("Error: the server did not accept the collect ticket.",
+                  file=sys.stderr)
+        else:
+            # `collected`, or a code this version doesn't know.
+            print(f"Error: {_COLLECTED}", file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
 
     total = int(resp.headers.get('Content-Length') or 0)
     chunks = []
@@ -2764,7 +2785,7 @@ def cmd_dropzone_delete(args) -> None:
               file=sys.stderr)
         sys.exit(1)
     if not resp.ok:
-        _dropzone_error(resp)
+        _server_refusal(resp)
 
     print(f"Dropzone {args.dropzone_id} deleted.")
 
@@ -3012,13 +3033,13 @@ def main():
         receipt_hash=receipt_hash,
     )
 
-    share_link = result.get('share_link') or f"{server}/view/{result['file_id']}"
+    drop_link = result.get('share_link') or f"{server}/view/{result['file_id']}"
 
-    print(f"\nShare link:     {share_link}")
+    print(f"\nDrop link:      {drop_link}")
     if password_generated:
         print(f"Password:       {password}")
     print()
-    print(f"One-click link: {build_one_click_link(share_link, password)}")
+    print(f"One-click link: {build_one_click_link(drop_link, password)}")
     print("  (embeds the password — whoever holds the link holds the key;")
     print("   convenient, but Slack history, previews and exports keep it too,")
     print("   so anyone reading it decrypts without ever touching /release)")
