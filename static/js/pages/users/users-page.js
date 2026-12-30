@@ -7,6 +7,7 @@
 import { copyWithFeedback } from '../../features/clipboard-feedback/index.js';
 import { confirmBeforeSubmit, confirmDialog } from '../../features/confirm-dialog/index.js';
 import { csrfToken } from '../../features/csrf/index.js';
+import { countCharacters } from '../../lib/count-characters.js';
 import { fullTime, parseTimestamp } from '../../lib/format.js';
 import { required, requiredClosest, requiredData } from '../../lib/required.js';
 import { readStrings } from '../../lib/strings.js';
@@ -83,10 +84,8 @@ export function initUsers(root, deps) {
         const error = required(card, '.token-error', 'p');
 
         const label = labelInput.value.trim();
-        // As the server counts: '🔑'.length is 2, [...'🔑'].length is 1 (#572).
-        const characterCount = [...label].length;
         const maxCharacters = Number(requiredData(labelInput, 'maxCharacters'));
-        if (characterCount > maxCharacters) {
+        if (countCharacters(label) > maxCharacters) {
             result.hidden = false;
             error.hidden = false;
             error.textContent = refusal('invalid_label');
