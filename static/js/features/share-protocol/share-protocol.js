@@ -117,7 +117,7 @@ import { bytesToHex, hexToBytes } from '../../lib/hex.js';
 // any other refusal is `handshake_refused` or `send_failed`. The page's
 // words for each are the `refusals` of templates/_composer_strings.html.
 const EXPLAINED_CODES = /** @type {const} */ ([
-    'file_too_large', 'type_not_allowed', 'rate_limited', 'csrf_failed', 'invalid_expiry',
+    'file_too_large', 'type_not_allowed', 'rate_limited', 'csrf_failed', 'invalid_expiry', 'invalid_memo',
     'notifications_unconfigured', 'account_email_missing', 'account_email_invalid',
     'notification_email_mismatch', 'login_required',
 ]);

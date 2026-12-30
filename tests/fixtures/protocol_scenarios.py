@@ -37,7 +37,7 @@ The server never checks crypto, so verifiers and receipt hashes are fixed
 import base64
 import hashlib
 
-from app import MIN_BLOB_LENGTH, SHARE_PROTOCOL_VERSION, _ENVELOPE_PREFIX_LENGTH
+from app import MEMO_MAX_LENGTH, MIN_BLOB_LENGTH, SHARE_PROTOCOL_VERSION, _ENVELOPE_PREFIX_LENGTH
 from fixture_env import CSRF_TOKEN
 
 V = '11' * 32
@@ -61,6 +61,9 @@ BEFORE_YEAR_1 = '0001-01-01T00:59:59.999+01:00'
 FIRST_EXPIRY = '0001-01-01T01:00:00.000+01:00'
 LAST_EXPIRY = '9999-12-31T22:59:59.999-01:00'
 AFTER_YEAR_9999 = '9999-12-31T23:00:00.000-01:00'
+# The longest memo (#571): emoji, two UTF-16 units each, and a line break as
+# a multipart form sends it, which counts as one character.
+LONGEST_MEMO = '🔑' * (MEMO_MAX_LENGTH - 2) + '\r\n🔑'
 MISSING_ID = '00000000-0000-4000-8000-00000000dead'
 
 # What the browser sends: features/share-protocol sets both on begin and on the
@@ -379,6 +382,18 @@ SCENARIOS = [
         'name': 'upload-expiry-passed',
         'steps': [begin(), {**upload_file('at-expiry', expiry=PAST_EXPIRY), 'sent_at': PAST_EXPIRY},
                   {**upload_file(expiry=PAST_EXPIRY), 'sent_at': BEFORE_PAST_EXPIRY}],
+    },
+    {
+        # A memo over the limit is refused, not cut, before the share is
+        # bound, so the same share finishes with a shorter one (#571).
+        'name': 'upload-memo-length',
+        'steps': [begin(), upload_file('too-long', private_note=LONGEST_MEMO + 'x'),
+                  upload_file(private_note=f' {LONGEST_MEMO} ')],
+    },
+    {
+        'name': 'dropzone-memo-length',
+        'steps': [dz_create('too-long', memo=LONGEST_MEMO + 'x'),
+                  dz_create(memo=f' {LONGEST_MEMO} '), dz_get()],
     },
     {
         'name': 'dropzone-expiry-passed',

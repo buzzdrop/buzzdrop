@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { countCharacters } from '../../../static/js/lib/count-characters.js';
 import * as shareCrypto from '../../../static/js/lib/crypto.js';
 import { isEnvelope } from './envelope.js';
 import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
@@ -156,6 +157,8 @@ import { bytesToHex, hexToBytes } from '../../../static/js/lib/hex.js';
 // progress the XHR adapter reports before it loads.
 const ORIGIN = 'http://localhost';
 const PROGRESS_STEPS = [0.5, 1];
+// app.py's limit on a memo, which the contract's memo-length scenarios hold it to.
+const MEMO_MAX_LENGTH = 200;
 
 /**
  * What app.py's ``b64decode(validate=True)`` accepts: the base64 alphabet in
@@ -171,6 +174,7 @@ const FORBIDDEN = { error: 'Forbidden', code: 'forbidden' };
 const NOT_FOUND = { error: 'Not found', code: 'not_found' };
 const INVALID_REQUEST = { error: 'Invalid request', code: 'invalid_request' };
 const INVALID_RECEIPT = { error: 'Invalid receipt', code: 'invalid_receipt' };
+const MEMO_TOO_LONG = { error: 'Memo too long', code: 'invalid_memo' };
 const RELEASED = { error: 'Already released', code: 'released' };
 const LOCKED = { error: 'Too many attempts', code: 'locked' };
 
@@ -373,6 +377,12 @@ function canonicalHex(value) {
 }
 
 /** An ISO time with a zone. */
+/**
+ * app.py's _normalize_memo: a multipart form sends a line break as CRLF.
+ * @param {string} raw
+ */
+const normalizeMemo = (raw) => raw.replaceAll('\r\n', '\n').trim();
+
 const EXACT_MOMENT = /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/;
 
 /**
@@ -696,6 +706,10 @@ export function makeProtocolFake(opts = {}) {
         const declaredProtocol = field('protocol');
         if (declaredProtocol !== shareCrypto.SHARE_FORMAT) {
             return json(400, { error: 'Unsupported share protocol version', code: 'protocol_mismatch', protocol: shareCrypto.SHARE_FORMAT });
+        }
+        // A longer memo is refused, not cut (#571).
+        if (countCharacters(normalizeMemo(field('private_note') ?? '')) > MEMO_MAX_LENGTH) {
+            return json(400, MEMO_TOO_LONG);
         }
         const notificationError = notificationPreferenceError(owner, field);
         if (notificationError) {
@@ -1060,8 +1074,10 @@ export function makeProtocolFake(opts = {}) {
         if (data.memo != null && /\p{Cs}/u.test(String(data.memo))) {
             return json(400, { error: 'Invalid dropzone', code: 'invalid_dropzone' });
         }
-        const memo = data.memo == null
-            ? null : (String(data.memo).trim().slice(0, 200) || null);
+        const memo = data.memo == null ? null : (normalizeMemo(String(data.memo)) || null);
+        if (memo && countCharacters(memo) > MEMO_MAX_LENGTH) {
+            return json(400, MEMO_TOO_LONG);
+        }
         const dropzoneId = crypto.randomUUID();
         state.dropzones.set(dropzoneId, {
             salt, ws, v, sv, owner, attempts: 0, expiryAt,

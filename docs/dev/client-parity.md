@@ -40,9 +40,8 @@ When a change touches a rule below, update its row in the same PR.
 
 | Rule | Browser | Server | CLI | Verdict |
 |---|---|---|---|---|
-| Dropzone memo | `maxlength=200`, counted in UTF-16 units | Cut to 200 code points without saying so | Sent as given, no warning (_tried_: 250 characters stored as 200) | **Bug** #571: refuse an over-long memo (`invalid_memo`) instead of cutting it, and check it in the CLI |
-| Drop memo | No limit on the field | No limit: a 5,000-character memo is stored (_tried_) | No `--memo` for drops | **Bug** #571: a drop's memo needs the dropzone memo's limit |
-| Counting | UTF-16 units: 200 units hold 100 emoji | Code points: 200 emoji | – | Part of the memo bug: count the same way (code points) in both. In the browser that is `countCharacters` (`static/js/lib/count-characters.js`), as for token labels |
+| Memo length (dropzone and drop) | Refused over 200 before anything is sent (`data-max-characters` on the field) | 400 `invalid_memo` over 200 (`MEMO_MAX_LENGTH`) | `buzz dropzone create --memo` refuses before anything is sent (`MEMO_MAX_LENGTH`, held to the server's by a test); no `--memo` for drops | Fixed by #571 |
+| Counting | Code points (`countCharacters`, `static/js/lib/count-characters.js`), as for token labels; a line break is one | Code points; a line break is one, though a form sends it as CRLF (`_normalize_memo`) | Code points, a line break is one | Fixed by #571 |
 
 ### Expiry
 

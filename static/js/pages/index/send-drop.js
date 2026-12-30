@@ -146,9 +146,9 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         if (uploadInProgress) return;
         // A new attempt: the last one's failure no longer applies.
         error.textContent = '';
-        const { ok: expiryOk, options } = settings.read(deps.now());
-        // Taken even when the expiry is refused below: the composer works out
-        // the room from the memo and email as they now stand, and a refused
+        const { refusal, options } = settings.read(deps.now());
+        // Taken even when the settings are refused below: the composer works
+        // out the room from the memo and email as they now stand, and a refused
         // press sends nothing, so its empty expiry never goes out.
         sendOptions = options;
         const payload = composer.getPayload();
@@ -156,10 +156,11 @@ export function initSendDrop(root, deps, { pageStrings, csrfToken }) {
         const password = passwordGate.input.value;
         if (!passwordGate.accept(password)) return;
         // A half-filled expiry, or one that has come, would go out as none
-        // or be born dead (#573): said before anything is sealed, after the
-        // composer and the password, as the New dropzone form does.
-        if (!expiryOk) {
-            error.textContent = refusals.text('invalid_expiry');
+        // or be born dead (#573), and the server refuses a memo over its
+        // limit (#571): said before anything is sealed, after the composer
+        // and the password, as the New dropzone form does.
+        if (refusal) {
+            error.textContent = refusals.text(refusal);
             return;
         }
 

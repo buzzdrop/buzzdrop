@@ -134,17 +134,32 @@ def _read_expiry(raw):
     except ValueError:
         return None, EXPIRY_NOT_A_MOMENT
 
+
+# The longest memo, a drop's (`private_note`) and a dropzone's alike (#571),
+# in Unicode code points. A longer one is refused, not cut.
+MEMO_MAX_LENGTH = 200
+
+
+def _normalize_memo(raw: str) -> str | None:
+    """A memo as it is counted and stored: no spaces around it, and each
+    line break as LF, since a multipart form sends it as CRLF and the page
+    counts it as one character. None when nothing is left."""
+    return raw.replace('\r\n', '\n').strip() or None
+
+
 # What /upload flashes for each refusal `code` when the request isn't the
 # page's XHR (#305). The JSON `error` stays English for API clients, while
 # these follow the glossary (CONTEXT.md) and match the composer's
 # `refusals` in templates/_composer_strings.html. A code missing here
-# falls back to the generic refusal, as the composer's does.
+# falls back to the generic refusal, as the composer's does. `%(max)s` is
+# MEMO_MAX_LENGTH, which `_fail` fills in.
 _DROP_NOT_ACCEPTED = i18n.gettext_noop('The server would not accept the drop. Please try again.')
 UPLOAD_REFUSAL_FLASHES = {
     'invalid_upload': _DROP_NOT_ACCEPTED,
     'share_unavailable': _DROP_NOT_ACCEPTED,
     'share_not_owned': _DROP_NOT_ACCEPTED,
     'invalid_expiry': i18n.gettext_noop('Choose a valid expiry time.'),
+    'invalid_memo': i18n.gettext_noop('A memo can be at most %(max)s characters.'),
     'type_not_allowed': i18n.gettext_noop('That file type is not allowed.'),
     'upload_failed': i18n.gettext_noop('Could not send the drop. Please try again.'),
     'notifications_unconfigured': i18n.gettext_noop('Open notifications are not configured on this server.'),
@@ -1153,7 +1168,7 @@ def _signed_in_page(view):
             user_dropzones=user_dropzones,
             allowed_extensions=sorted(current_app.config.get('ALLOWED_EXTENSIONS')),
             max_content_length=current_app.config.get('MAX_CONTENT_LENGTH'),
-            dropzone_memo_max_length=DROPZONE_MEMO_MAX_LENGTH,
+            memo_max_length=MEMO_MAX_LENGTH,
             configured_notification_email=current_user.get('email'),
             status_labels=status_labels(_),
             # Send or Collect (#410), then new or list within it (#491).
@@ -1551,13 +1566,13 @@ def api_limits():
     ``max_request_bytes`` caps the whole multipart request, not the file
     itself. The memo and label lengths describe the server-side fields
     in Unicode code points; they let clients stop before a create call
-    instead of learning the limit from a refusal or truncation.
+    instead of learning the limit from a refusal.
     """
     from tokens import TOKEN_LABEL_MAX_LENGTH
     return {
         'allowed_extensions': sorted(current_app.config['ALLOWED_EXTENSIONS']),
         'max_request_bytes': current_app.config['MAX_CONTENT_LENGTH'],
-        'dropzone_memo_max_length': DROPZONE_MEMO_MAX_LENGTH,
+        'memo_max_length': MEMO_MAX_LENGTH,
         'token_label_max_length': TOKEN_LABEL_MAX_LENGTH,
     }
 
@@ -1623,7 +1638,7 @@ def upload_file():
     # Check if this is a text note upload
     note_text = request.form.get('note_text')
     upload_type = request.form.get('type', 'file')
-    private_note = (request.form.get('private_note') or '').strip() or None
+    private_note = _normalize_memo(request.form.get('private_note') or '')
     # The page's XHR and an API client both read JSON; only a plain form
     # post gets a flash and a redirect (#577).
     wants_json = (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -1647,7 +1662,7 @@ def upload_file():
     def _fail(error, code, status=400, **fields):
         if wants_json:
             return {'error': error, 'code': code, **fields}, status
-        flash(_(UPLOAD_REFUSAL_FLASHES.get(code, _DROP_NOT_ACCEPTED)))
+        flash(_(UPLOAD_REFUSAL_FLASHES.get(code, _DROP_NOT_ACCEPTED), max=MEMO_MAX_LENGTH))
         return redirect(url_for('index'))
 
     # Same check as /upload/begin (#346): a client whose declared (or
@@ -1655,6 +1670,10 @@ def upload_file():
     if _declared_protocol_mismatch():
         return _fail('Unsupported share protocol version', 'protocol_mismatch',
                      protocol=SHARE_PROTOCOL_VERSION)
+
+    # Before the bind, so the same share can be sent with a shorter one.
+    if private_note and len(private_note) > MEMO_MAX_LENGTH:
+        return _fail('Memo too long', 'invalid_memo')
 
     # The language the drop-opened email is written in (#293): the page's,
     # or the default for a Bearer client, which has no page language.
@@ -2160,8 +2179,6 @@ _BKD1_MAGIC = b'BKD1'
 _DROPZONE_SALT_LENGTH = 32  # hex chars — 16 random bytes at zone creation
 # A wrapped key is iv(12) ‖ AES-GCM(32-byte key) = 60 bytes = 120 hex.
 _WRAPPED_KEY_HEX_LENGTH = 120
-# The memo is cut to this; the form's field allows no more.
-DROPZONE_MEMO_MAX_LENGTH = 200
 
 
 def _is_valid_wrapped_key(value) -> bool:
@@ -2411,7 +2428,9 @@ def create_dropzone():
     if memo_raw is not None:
         if _has_lone_surrogate(str(memo_raw)):  # #549
             return {'error': 'Invalid dropzone', 'code': 'invalid_dropzone'}, 400
-        memo = str(memo_raw).strip()[:DROPZONE_MEMO_MAX_LENGTH] or None
+        memo = _normalize_memo(str(memo_raw))
+        if memo and len(memo) > MEMO_MAX_LENGTH:
+            return {'error': 'Memo too long', 'code': 'invalid_memo'}, 400
 
     dropzone_id = file_repo.create_dropzone({
         'salt': salt,

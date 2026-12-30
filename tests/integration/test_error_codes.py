@@ -10,6 +10,7 @@ import pytest
 from flask import url_for
 
 import app as app_module
+from app import MEMO_MAX_LENGTH
 from auth import get_users
 from conftest import (
     CSRF_TOKEN, ENVELOPE, MOMENTS_IN_RANGE, MOMENTS_OUT_OF_RANGE, OVER_FLASKS_FIELD_LIMIT,
@@ -373,6 +374,18 @@ def test_flash_for_an_expiry_that_has_passed(client, key_release_upload, clock):
     login(client)
     _id, _h, _r, response = key_release_upload(data={'expiry': clock.iso()}, xhr=False)
     assert_flashed(client, response, 'Choose a valid expiry time.')
+
+
+@pytest.mark.parametrize('language, message', [
+    ('en', f'A memo can be at most {MEMO_MAX_LENGTH} characters.'),
+    ('pl', f'Dopisek może mieć najwyżej {MEMO_MAX_LENGTH} znaków.'),
+])
+def test_flash_for_a_memo_over_the_limit(client, key_release_upload, language, message):
+    login(client)
+    client.set_cookie('lang', language)
+    _id, _h, _r, response = key_release_upload(
+        data={'private_note': 'x' * (MEMO_MAX_LENGTH + 1)}, xhr=False)
+    assert_flashed(client, response, message)
 
 
 def test_flash_for_a_disallowed_type(client, key_release_upload):
