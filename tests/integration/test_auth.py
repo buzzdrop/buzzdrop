@@ -1,11 +1,11 @@
 import re
 from urllib.parse import urlparse
-from html.parser import HTMLParser
 
 import pytest
 from flask import session, url_for, get_flashed_messages
 
 from app import ERROR_TOAST_MS, SUCCESS_TOAST_MS
+from html_ancestors import Ancestors
 # Fixtures 'app', 'client' will be injected from conftest.py
 # The 'app' fixture in conftest.py sets up test users:
 # os.environ['FLASK_USER_1'] = 'testuser:password:false'
@@ -46,30 +46,6 @@ def test_login_successful_normal_user(client, app):
         assert sess['is_admin'] == False
     assert b'Logged in successfully' in response.data # Check flash message
 
-class _Ancestors(HTMLParser):
-    """Records the tags enclosing the first element matching each probe."""
-
-    VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
-            'link', 'meta', 'source', 'track', 'wbr'}
-
-    def __init__(self, probes):
-        super().__init__()
-        self.probes = probes  # name -> predicate(tag, attrs)
-        self.found = {}
-        self._stack = []
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        for name, matches in self.probes.items():
-            if name not in self.found and matches(tag, attrs):
-                self.found[name] = list(self._stack)
-        if tag not in self.VOID:
-            self._stack.append(tag)
-
-    def handle_endtag(self, tag):
-        if tag not in self.VOID and self._stack:
-            self._stack.pop()
-
 
 def test_login_flash_is_a_toast_outside_the_page_content(client):
     """The flash is laid over the page (#473), so it never moves the content."""
@@ -78,7 +54,7 @@ def test_login_flash_is_a_toast_outside_the_page_content(client):
         'username': 'testuser',
         'password': 'password'
     }, follow_redirects=True)
-    parser = _Ancestors({
+    parser = Ancestors({
         'toast': lambda tag, attrs: 'data-toast' in attrs,
     })
     parser.feed(response.get_data(as_text=True))
@@ -142,7 +118,7 @@ def test_login_refusal_shows_in_the_form_not_as_a_toast(client):
         'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'wrongpassword'})
     page = refused.get_data(as_text=True)
 
-    parser = _Ancestors({'error': lambda tag, attrs: attrs.get('id') == 'login-error'})
+    parser = Ancestors({'error': lambda tag, attrs: attrs.get('id') == 'login-error'})
     parser.feed(page)
     assert 'form' in parser.found['error']
     assert page.count('Invalid username or password') == 1

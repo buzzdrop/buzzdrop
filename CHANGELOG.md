@@ -12,7 +12,7 @@ None.
 
 ### Changed
 
-- **A refused sign-in says why in the login form, and the message stays until the next try** (#474). A wrong username or password, or too many tries, showed as a notification in the corner that closed on its own after 10 seconds. A screen reader now reads the message with both fields.
+- **A refused sign-in says why in the login form, and the message stays until the next try** (#474). A wrong username or password, or too many tries, showed as a notification in the corner that closed on its own after 10 seconds. A screen reader now reads the message with both fields. Changing the language clears it.
 
 ## 0.5.0 — 2026-12-30
 
