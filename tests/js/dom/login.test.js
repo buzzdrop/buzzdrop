@@ -9,6 +9,27 @@ describe('the login page', () => {
         expect(screen.getByRole('link', { name: 'See how Buzzdrop works' })).toHaveAttribute('href', 'https://buzzdrop.io/en/how-it-works/');
     });
 
+    it('ties a refused sign-in to both fields', () => {
+        openLoginPage({ refused: true });
+
+        const message = 'Invalid username or password';
+        expect(screen.getByRole('alert')).toHaveTextContent(message);
+        for (const field of ['Username', 'Password']) {
+            expect(screen.getByLabelText(field)).toBeInvalid();
+            expect(screen.getByLabelText(field)).toHaveAccessibleDescription(message);
+        }
+    });
+
+    it('shows no error before anything is sent', () => {
+        openLoginPage();
+
+        expect(screen.queryByRole('alert')).toBeNull();
+        for (const field of ['Username', 'Password']) {
+            expect(screen.getByLabelText(field)).not.toHaveAttribute('aria-invalid');
+            expect(screen.getByLabelText(field)).not.toHaveAccessibleDescription();
+        }
+    });
+
     it('scrubs a stray fragment from the URL without adding a history entry', () => {
         // `/` redirects here and a browser keeps the fragment across it: it
         // can only be a password leaked by a dead one-click link.

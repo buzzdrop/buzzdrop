@@ -152,7 +152,9 @@ def _normalize_memo(raw: str) -> str | None:
 # these follow the glossary (CONTEXT.md) and match the composer's
 # `refusals` in templates/_composer_strings.html. A code missing here
 # falls back to the generic refusal, as the composer's does. `%(max)s` is
-# MEMO_MAX_LENGTH, which `_fail` fills in.
+# MEMO_MAX_LENGTH, which `_fail` fills in. These stay toasts (#474): the
+# composer sends by XHR and shows its refusals inline, and without JS its
+# form has no submit button or text field, so only a hand-made form post gets a flash.
 _DROP_NOT_ACCEPTED = i18n.gettext_noop('The server would not accept the drop. Please try again.')
 UPLOAD_REFUSAL_FLASHES = {
     'invalid_upload': _DROP_NOT_ACCEPTED,
@@ -869,8 +871,7 @@ def handle_rate_limit(error):
         return {'error': message, 'code': 'rate_limited'}, 429
 
     if request.endpoint == 'login':
-        flash(_(RATE_LIMIT_EXCEEDED_MESSAGE))
-        return render_template('login.html'), 429
+        return render_template('login.html', login_error=_(RATE_LIMIT_EXCEEDED_MESSAGE)), 429
 
     return _error_page(429, '429', _('Slow down'), _(RATE_LIMIT_EXCEEDED_MESSAGE))
 

@@ -8,6 +8,7 @@ from flask_limiter.util import get_qualified_name
 from app import SHARE_PROTOCOL_VERSION, limiter
 from config import ProductionConfig
 from conftest import envelope
+from html_ancestors import Ancestors
 
 
 def login_user(client, username, password):
@@ -33,17 +34,28 @@ def restore_rate_limits(app):
 
 def test_login_rate_limit_blocks_repeated_attempts(client, app, restore_rate_limits):
     app.config['LOGIN_RATE_LIMIT'] = '1 per minute'
+    attempt = {'username': 'testuser', 'password': 'wrongpassword', 'csrf_token': 'test-csrf-token'}
 
-    first = client.post(url_for('login'), data={'username': 'testuser', 'password': 'wrongpassword', 'csrf_token': 'test-csrf-token'})
+    first = client.post(url_for('login'), data=attempt)
     assert first.status_code == 200
     assert b'Invalid username or password' in first.data
 
-    second = client.post(url_for('login'), data={'username': 'testuser', 'password': 'wrongpassword', 'csrf_token': 'test-csrf-token'})
+    second = client.post(url_for('login'), data=attempt)
+    page = second.get_data(as_text=True)
     assert second.status_code == 429
-    assert b'Too many requests. Please try again later.' in second.data
+    assert page.count('Too many requests. Please try again later.') == 1
+
+    # The reason shows in the form, not as a toast (#474).
+    parser = Ancestors({'error': lambda tag, attrs: attrs.get('id') == 'login-error'})
+    parser.feed(page)
+    assert 'form' in parser.found['error']
+    assert page.count('aria-describedby="login-error"') == 2
+    assert 'data-toast' not in page
+    # Nobody checked the username or password, so neither is marked wrong.
+    assert 'aria-invalid' not in page
 
 
-def test_login_rate_limit_flash_follows_the_language(client, app, restore_rate_limits):
+def test_login_rate_limit_error_follows_the_language(client, app, restore_rate_limits):
     app.config['LOGIN_RATE_LIMIT'] = '1 per minute'
     polish = {'Accept-Language': 'pl'}
     attempt = {'username': 'testuser', 'password': 'wrongpassword', 'csrf_token': 'test-csrf-token'}

@@ -41,7 +41,9 @@ Implement `auth.base.AuthBackend`:
   registry for `/users` and the API-token existence checks.
 - `login(request)` — own `/login`, GET and POST. Render `login.html` with
   `auth_backend` set (the template switches on it), redirect to an IdP, or
-  call `auth.session.start_session(profile)` and redirect to `index`.
+  call `auth.session.start_session(profile)` and redirect to `index`. Show a
+  refused sign-in in the form, not as a flash: pass its translated text as
+  `login_error`, and `credentials_refused=True` to mark both fields invalid.
 - `session_user(username, snapshot)` — resolve the session per request;
   return `None` to drop it.
 - Optionally: `supports_exchange = True` + `exchange(request)` for a

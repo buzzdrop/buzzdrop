@@ -321,7 +321,7 @@ def test_a_server_error_page_in_polish(app):
     assert 'Coś poszło nie tak' in body
 
 
-def test_login_and_logout_flashes_in_polish(client, csrf_form_data):
+def test_login_and_logout_messages_in_polish(client, csrf_form_data):
     client.set_cookie('lang', 'pl')
 
     response = client.post(url_for('login'), data={'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'nope'})

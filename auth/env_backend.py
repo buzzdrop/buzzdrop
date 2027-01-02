@@ -258,6 +258,7 @@ class EnvBackend(AuthBackend):
         # Where to go once signed in: the local path / sent along, else
         # home. The form posts back to this URL, so next survives the POST.
         after_login = _local_path(request.args.get('next')) or url_for('index')
+        login_error = None
         if request.method == 'POST':
             username = request.form.get('username')
             password = request.form.get('password')
@@ -271,8 +272,11 @@ class EnvBackend(AuthBackend):
                 })
                 flash(_('Logged in successfully'), 'success')
                 return redirect(after_login)
-            flash(_('Invalid username or password'))
-        return render_template('login.html', auth_backend=self.name)
+            login_error = _('Invalid username or password')
+        # Only a refused sign-in gets here with an error, so both fields are
+        # marked invalid; the rate limit (app.py) leaves them unmarked.
+        return render_template('login.html', auth_backend=self.name,
+                               login_error=login_error, credentials_refused=bool(login_error))
 
     def session_user(self, username: str, snapshot: dict):
         user = _env_users().get(username)
