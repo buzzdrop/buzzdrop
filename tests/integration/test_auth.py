@@ -86,14 +86,14 @@ def test_login_flash_is_a_toast_outside_the_page_content(client):
     assert 'main' not in parser.found['toast']
 
 
-@pytest.mark.parametrize('password, role, timeout', [
-    ('password', 'status', SUCCESS_TOAST_MS),
+@pytest.mark.parametrize('csrf_token, role, timeout', [
+    ('test-csrf-token', 'status', SUCCESS_TOAST_MS),
     ('wrong', 'alert', ERROR_TOAST_MS),
 ])
-def test_a_flash_carries_how_long_its_toast_stays(client, password, role, timeout):
+def test_a_flash_carries_how_long_its_toast_stays(client, csrf_token, role, timeout):
     """What the page script counts down (tests/js/dom/toasts.test.js)."""
     response = client.post(url_for('login'), data={
-        'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': password,
+        'csrf_token': csrf_token, 'username': 'testuser', 'password': 'password',
     }, follow_redirects=True)
 
     assert f'role="{role}" data-toast data-toast-timeout="{timeout}"' in response.get_data(as_text=True)
@@ -142,8 +142,9 @@ def test_login_refusal_shows_in_the_form_not_as_a_toast(client):
         'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'wrongpassword'})
     page = refused.get_data(as_text=True)
 
-    form = re.search(r'<form method="POST".*?</form>', page, re.S).group(0)
-    assert 'Invalid username or password' in form
+    parser = _Ancestors({'error': lambda tag, attrs: attrs.get('id') == 'login-error'})
+    parser.feed(page)
+    assert 'form' in parser.found['error']
     assert page.count('Invalid username or password') == 1
     assert 'data-toast' not in page
 

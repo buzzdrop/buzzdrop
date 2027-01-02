@@ -45,8 +45,9 @@ class AuthBackend(ABC):
         """
         Own /login entirely — GET and POST. Render the page
         (login.html reads ``auth_backend``, ``login_error``,
-        ``credentials_refused`` and the backend's context keys), redirect elsewhere (an OIDC authorize URL), or start a
-        session with ``auth.session.start_session`` and redirect.
+        ``credentials_refused`` and the backend's context keys), redirect
+        elsewhere (an OIDC authorize URL), or start a session with
+        ``auth.session.start_session`` and redirect.
         """
 
     def exchange(self, request):

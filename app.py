@@ -154,7 +154,7 @@ def _normalize_memo(raw: str) -> str | None:
 # falls back to the generic refusal, as the composer's does. `%(max)s` is
 # MEMO_MAX_LENGTH, which `_fail` fills in. These stay toasts (#474): the
 # composer sends by XHR and shows its refusals inline, and without JS its
-# form has no submit button, so only a hand-made form post gets a flash.
+# form has no submit button or text field, so only a hand-made form post gets a flash.
 _DROP_NOT_ACCEPTED = i18n.gettext_noop('The server would not accept the drop. Please try again.')
 UPLOAD_REFUSAL_FLASHES = {
     'invalid_upload': _DROP_NOT_ACCEPTED,
