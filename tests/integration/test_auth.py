@@ -137,6 +137,20 @@ def test_login_invalid_password(client):
         assert 'username' not in sess
     assert b'Invalid username or password' in response.data
 
+def test_login_refusal_shows_in_the_form_not_as_a_toast(client):
+    refused = client.post(url_for('login'), data={
+        'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'wrongpassword'})
+    page = refused.get_data(as_text=True)
+
+    form = re.search(r'<form method="POST".*?</form>', page, re.S).group(0)
+    assert 'Invalid username or password' in form
+    assert page.count('Invalid username or password') == 1
+    assert 'data-toast' not in page
+
+    # It answers that one try: opening the page again starts clean.
+    assert 'Invalid username or password' not in client.get(url_for('login')).get_data(as_text=True)
+
+
 def test_login_redirects_a_logged_in_user_to_index(client):
     client.post(url_for('login'), data={'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'password'})
 

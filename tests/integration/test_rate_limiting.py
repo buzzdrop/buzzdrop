@@ -1,4 +1,5 @@
 import io
+import re
 
 import limits
 import pytest
@@ -43,7 +44,22 @@ def test_login_rate_limit_blocks_repeated_attempts(client, app, restore_rate_lim
     assert b'Too many requests. Please try again later.' in second.data
 
 
-def test_login_rate_limit_flash_follows_the_language(client, app, restore_rate_limits):
+def test_login_rate_limit_shows_in_the_form_not_as_a_toast(client, app, restore_rate_limits):
+    app.config['LOGIN_RATE_LIMIT'] = '1 per minute'
+    attempt = {'username': 'testuser', 'password': 'wrongpassword', 'csrf_token': 'test-csrf-token'}
+
+    client.post(url_for('login'), data=attempt)
+    page = client.post(url_for('login'), data=attempt).get_data(as_text=True)
+
+    form = re.search(r'<form method="POST".*?</form>', page, re.S).group(0)
+    assert 'Too many requests. Please try again later.' in form
+    assert form.count('aria-describedby="login-error"') == 2
+    # Nobody checked the username or password, so neither is marked wrong.
+    assert 'aria-invalid' not in form
+    assert 'data-toast' not in page
+
+
+def test_login_rate_limit_error_follows_the_language(client, app, restore_rate_limits):
     app.config['LOGIN_RATE_LIMIT'] = '1 per minute'
     polish = {'Accept-Language': 'pl'}
     attempt = {'username': 'testuser', 'password': 'wrongpassword', 'csrf_token': 'test-csrf-token'}

@@ -215,6 +215,8 @@ def render_all():
 
     fixtures.append(_render('login--default', _client(), 'GET', '/login'))
     fixtures.append(_render('login--default.pl', _client(), 'GET', '/login', language='pl'))
+    fixtures.append(_render('login--refused', _client(), 'POST', '/login', data={
+        'username': 'testuser', 'password': 'nope', 'csrf_token': CSRF_TOKEN}))
     fixtures.append(_render('error--gone.pl', _client(), 'GET', f"/view/{SHARE_FILE['id']}",
                             status=404, language='pl'))
 

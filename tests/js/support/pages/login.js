@@ -8,6 +8,7 @@ export { screen } from './page.js';
 /**
  * @typedef {object} LoginOptions
  * @property {'en' | 'pl'} [language] - the language the browser asked for
+ * @property {boolean} [refused] - the page a wrong username or password gets (English only)
  * @property {string} [path] - the address, e.g. '/login#leaked'
  */
 
@@ -15,8 +16,8 @@ export { screen } from './page.js';
  * Open the login page, its script started.
  * @param {LoginOptions} [options]
  */
-export function openLoginPage({ language = 'en', path = '/login' } = {}) {
-    const page = openPage(inLanguage('login--default', language), { path });
+export function openLoginPage({ language = 'en', refused = false, path = '/login' } = {}) {
+    const page = openPage(refused ? 'login--refused' : inLanguage('login--default', language), { path });
     initLogin(page.window.document, {});
     return {
         language: page.language,

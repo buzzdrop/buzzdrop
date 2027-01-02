@@ -23,14 +23,20 @@
 
         <form method="POST" class="mt-8 space-y-5">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {# Why the last try failed (#474): a wrong username or password, or
+               too many tries. It stays until the next submit, and is read with
+               both fields, since the server doesn't say which one is wrong. #}
+            {% if login_error %}
+            <p id="login-error" class="file-error" role="alert">{{ login_error }}</p>
+            {% endif %}
             <div>
                 <label for="username" class="field-label">{{ _('Username') }}</label>
-                <input type="text" name="username" id="username" required autocomplete="username" autofocus class="field-input">
+                <input type="text" name="username" id="username" required autocomplete="username" autofocus class="field-input"{% if login_error %} aria-describedby="login-error"{% endif %}{% if credentials_refused %} aria-invalid="true"{% endif %}>
             </div>
 
             <div>
                 <label for="password" class="field-label">{{ _('Password') }}</label>
-                <input type="password" name="password" id="password" required autocomplete="current-password" class="field-input">
+                <input type="password" name="password" id="password" required autocomplete="current-password" class="field-input"{% if login_error %} aria-describedby="login-error"{% endif %}{% if credentials_refused %} aria-invalid="true"{% endif %}>
             </div>
 
             <button type="submit" class="btn-primary w-full">

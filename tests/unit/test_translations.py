@@ -273,7 +273,7 @@ def _login_page(client):
     return client.get(url_for('login'))
 
 
-def _login_with_a_flash(client):
+def _login_refused(client):
     return client.post(url_for('login'), data={'csrf_token': 'test-csrf-token', 'username': 'testuser', 'password': 'nope'})
 
 
@@ -419,7 +419,7 @@ def _method_not_allowed_page(client):
 # The pages converted so far; each i18n issue adds its own.
 CONVERTED_PAGES = {
     'login': _login_page,
-    'login with a flash': _login_with_a_flash,
+    'login refused': _login_refused,
     'drop is gone': _gone_page,
     'drop is gone, admin header and flash': _gone_page_as_admin_with_a_flash,
     'drop is gone, ephemeral instance': _gone_page_on_an_ephemeral_instance,
